@@ -5,168 +5,185 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.entity.state.CreeperRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-/**
- * Modelo 3D del Creeper Termonuclear: armadura pesada de obsidiana llorosa y basalto
- * con reactor central giratorio, celdas de combustible dorsales y escapes térmicos.
- */
 public class CreeperTermonuclearModel extends EntityModel<CreeperRenderState> {
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
             Identifier.fromNamespaceAndPath("ruleta_hardcore", "creeper_termonuclear"), "main");
 
+    public static final Identifier GLOW_TEXTURE =
+            Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/creeper_termonuclear_glow.png");
+
     private final ModelPart body;
+    private final ModelPart atomicCore;
     private final ModelPart reactorRotor;
-    private final ModelPart pauldronRight;
-    private final ModelPart pauldronLeft;
-    private final ModelPart reactorPack;
+    private final ModelPart chestDoorL;
+    private final ModelPart chestDoorR;
+    private final ModelPart shoulderL;
+    private final ModelPart shoulderR;
+    private final ModelPart bombTail;
+    private final ModelPart finTop;
+    private final ModelPart finBot;
+    private final ModelPart finLeft;
+    private final ModelPart finRight;
     private final ModelPart head;
-    private final ModelPart headVentR;
-    private final ModelPart headVentL;
-    private final ModelPart legFr;
+    private final ModelPart detonator;
     private final ModelPart legFl;
-    private final ModelPart legBr;
+    private final ModelPart legFr;
     private final ModelPart legBl;
+    private final ModelPart legBr;
 
     public CreeperTermonuclearModel(ModelPart root) {
         super(root);
         ModelPart rootPart = root.getChild("root");
         this.body = rootPart.getChild("body");
+        this.atomicCore = this.body.getChild("atomic_core");
         this.reactorRotor = this.body.getChild("reactor_rotor");
-        this.pauldronRight = this.body.getChild("pauldron_right");
-        this.pauldronLeft = this.body.getChild("pauldron_left");
-        this.reactorPack = this.body.getChild("reactor_pack");
+        this.chestDoorL = this.body.getChild("chest_door_l");
+        this.chestDoorR = this.body.getChild("chest_door_r");
+        this.shoulderL = this.body.getChild("shoulder_l");
+        this.shoulderR = this.body.getChild("shoulder_r");
+        this.bombTail = this.body.getChild("bomb_tail");
+        this.finTop = this.bombTail.getChild("fin_top");
+        this.finBot = this.bombTail.getChild("fin_bot");
+        this.finLeft = this.bombTail.getChild("fin_left");
+        this.finRight = this.bombTail.getChild("fin_right");
         this.head = this.body.getChild("head");
-        this.headVentR = this.head.getChild("head_vent_r");
-        this.headVentL = this.head.getChild("head_vent_l");
-        this.legFr = this.body.getChild("leg_fr");
+        this.detonator = this.head.getChild("detonator");
         this.legFl = this.body.getChild("leg_fl");
-        this.legBr = this.body.getChild("leg_br");
+        this.legFr = this.body.getChild("leg_fr");
         this.legBl = this.body.getChild("leg_bl");
+        this.legBr = this.body.getChild("leg_br");
     }
 
     public static LayerDefinition createBodyLayer() {
-		MeshDefinition meshdefinition = new MeshDefinition();
-		PartDefinition partdefinition = meshdefinition.getRoot();
+        MeshDefinition meshdefinition = new MeshDefinition();
+        PartDefinition partdefinition = meshdefinition.getRoot();
 
-		PartDefinition root = partdefinition.addOrReplaceChild("root", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
+        PartDefinition root = partdefinition.addOrReplaceChild("root", CubeListBuilder.create(), PartPose.offset(0.00F, 24.00F, 0.00F));
+        PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
+                .texOffs(50, 0).addBox(-5.00F, -3.50F, 1.00F, 10.00F, 7.00F, 4.00F, new CubeDeformation(0.00F))
+                .texOffs(79, 0).addBox(-6.00F, -3.50F, -3.00F, 2.00F, 7.00F, 6.00F, new CubeDeformation(0.00F))
+                .texOffs(96, 0).addBox(4.00F, -3.50F, -3.00F, 2.00F, 7.00F, 6.00F, new CubeDeformation(0.00F))
+                .texOffs(113, 0).addBox(-6.00F, -6.50F, -4.00F, 12.00F, 3.00F, 8.00F, new CubeDeformation(0.00F))
+                .texOffs(154, 0).addBox(-6.00F, 3.50F, -4.00F, 12.00F, 3.00F, 8.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, -12.50F, 0.00F));
+        body.addOrReplaceChild("atomic_core", CubeListBuilder.create()
+                .texOffs(0, 0).addBox(-3.00F, -3.50F, -2.50F, 6.00F, 7.00F, 5.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, 0.00F, -0.50F));
+        body.addOrReplaceChild("reactor_rotor", CubeListBuilder.create()
+                .texOffs(23, 0).addBox(-3.00F, -0.50F, -0.50F, 6.00F, 1.00F, 1.00F, new CubeDeformation(0.00F))
+                .texOffs(38, 0).addBox(-0.50F, -3.00F, -0.50F, 1.00F, 6.00F, 1.00F, new CubeDeformation(0.00F))
+                .texOffs(43, 0).addBox(-1.00F, -1.00F, -0.70F, 2.00F, 2.00F, 1.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, 0.00F, -2.90F));
+        body.addOrReplaceChild("chest_door_l", CubeListBuilder.create()
+                .texOffs(195, 0).addBox(0.00F, -3.50F, -0.50F, 4.00F, 7.00F, 1.00F, new CubeDeformation(0.00F)), PartPose.offset(-5.00F, 0.00F, -4.00F));
+        body.addOrReplaceChild("chest_door_r", CubeListBuilder.create()
+                .texOffs(206, 0).addBox(-4.00F, -3.50F, -0.50F, 4.00F, 7.00F, 1.00F, new CubeDeformation(0.00F)), PartPose.offset(5.00F, 0.00F, -4.00F));
+        body.addOrReplaceChild("shoulder_l", CubeListBuilder.create()
+                .texOffs(217, 0).addBox(-2.00F, -1.50F, -3.00F, 2.00F, 3.00F, 6.00F, new CubeDeformation(0.00F)), PartPose.offset(-6.00F, -4.00F, 0.00F));
+        body.addOrReplaceChild("shoulder_r", CubeListBuilder.create()
+                .texOffs(234, 0).addBox(0.00F, -1.50F, -3.00F, 2.00F, 3.00F, 6.00F, new CubeDeformation(0.00F)), PartPose.offset(6.00F, -4.00F, 0.00F));
+        PartDefinition bomb_tail = body.addOrReplaceChild("bomb_tail", CubeListBuilder.create()
+                .texOffs(0, 14).addBox(-3.00F, -3.00F, 0.00F, 6.00F, 6.00F, 3.00F, new CubeDeformation(0.00F))
+                .texOffs(19, 14).addBox(-4.00F, -2.50F, 2.00F, 8.00F, 5.00F, 3.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, 0.00F, 5.00F));
+        bomb_tail.addOrReplaceChild("fin_top", CubeListBuilder.create()
+                .texOffs(42, 14).addBox(-0.50F, -6.00F, -1.50F, 1.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, -2.50F, 1.50F));
+        bomb_tail.addOrReplaceChild("fin_bot", CubeListBuilder.create()
+                .texOffs(53, 14).addBox(-0.50F, 0.00F, -1.50F, 1.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, 2.50F, 1.50F));
+        bomb_tail.addOrReplaceChild("fin_left", CubeListBuilder.create()
+                .texOffs(64, 14).addBox(-6.00F, -0.50F, -1.50F, 6.00F, 1.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(-3.00F, 0.00F, 1.50F));
+        bomb_tail.addOrReplaceChild("fin_right", CubeListBuilder.create()
+                .texOffs(85, 14).addBox(0.00F, -0.50F, -1.50F, 6.00F, 1.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(3.00F, 0.00F, 1.50F));
+        PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create()
+                .texOffs(106, 14).addBox(-4.00F, -8.00F, -4.00F, 8.00F, 8.00F, 8.00F, new CubeDeformation(0.00F))
+                .texOffs(139, 14).addBox(-4.00F, -8.40F, -4.00F, 8.00F, 2.00F, 8.00F, new CubeDeformation(0.35F)), PartPose.offset(0.00F, -6.50F, 0.00F));
+        head.addOrReplaceChild("detonator", CubeListBuilder.create()
+                .texOffs(172, 14).addBox(-2.00F, -2.30F, -2.00F, 4.00F, 2.00F, 4.00F, new CubeDeformation(0.00F))
+                .texOffs(189, 14).addBox(-1.00F, -4.30F, -1.00F, 2.00F, 2.00F, 2.00F, new CubeDeformation(0.00F))
+                .texOffs(198, 14).addBox(-2.00F, -5.30F, -2.00F, 4.00F, 1.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(0.00F, -8.40F, 0.00F));
+        body.addOrReplaceChild("leg_fl", CubeListBuilder.create()
+                .texOffs(215, 14).addBox(-2.00F, 0.00F, -2.00F, 4.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(-3.00F, 6.50F, -4.00F));
+        body.addOrReplaceChild("leg_fr", CubeListBuilder.create()
+                .texOffs(232, 14).addBox(-2.00F, 0.00F, -2.00F, 4.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(3.00F, 6.50F, -4.00F));
+        body.addOrReplaceChild("leg_bl", CubeListBuilder.create()
+                .texOffs(0, 31).addBox(-2.00F, 0.00F, -2.00F, 4.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(-3.00F, 6.50F, 4.00F));
+        body.addOrReplaceChild("leg_br", CubeListBuilder.create()
+                .texOffs(17, 31).addBox(-2.00F, 0.00F, -2.00F, 4.00F, 6.00F, 4.00F, new CubeDeformation(0.00F)), PartPose.offset(3.00F, 6.50F, 4.00F));
 
-		PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(64, 48).addBox(-4.0F, -6.0F, -2.5F, 8.0F, 11.0F, 5.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 0).addBox(-4.6F, -5.5F, -3.05F, 4.0F, 10.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(10, 0).addBox(0.6F, -5.5F, -3.05F, 4.0F, 10.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 48).addBox(-4.5F, 3.2F, -3.15F, 9.0F, 2.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(64, 0).addBox(-5.0F, -6.2F, -3.35F, 10.0F, 2.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(20, 48).addBox(-2.0F, -2.8F, -3.35F, 4.0F, 1.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(30, 48).addBox(-2.0F, 0.9F, -3.35F, 4.0F, 1.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(88, 0).addBox(-5.0F, 3.8F, -3.5F, 10.0F, 2.0F, 7.0F, new CubeDeformation(0.0F))
-		.texOffs(64, 9).addBox(-4.85F, -4.7F, -2.0F, 1.0F, 9.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(74, 9).addBox(3.85F, -4.7F, -2.0F, 1.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -12.0F, 0.0F));
-
-		PartDefinition reactor_rotor = body.addOrReplaceChild("reactor_rotor", CubeListBuilder.create().texOffs(64, 108).addBox(-1.0F, -1.0F, -0.5F, 2.0F, 2.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(40, 48).addBox(-2.0F, -0.5F, -0.35F, 4.0F, 1.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(50, 48).addBox(-0.5F, -1.5F, -0.25F, 1.0F, 3.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -0.5F, -2.4F));
-
-		PartDefinition pauldron_right = body.addOrReplaceChild("pauldron_right", CubeListBuilder.create().texOffs(20, 0).addBox(-2.8F, -1.5F, -3.0F, 4.0F, 3.0F, 6.0F, new CubeDeformation(0.0F))
-		.texOffs(84, 9).addBox(-3.1F, 0.4F, -2.5F, 2.0F, 2.0F, 5.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 52).addBox(-2.7F, -2.2F, -0.8F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(70, 108).addBox(-2.2F, -4.3F, -0.3F, 2.0F, 3.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-5.0F, -5.0F, 0.0F, 0.0F, 0.0F, -0.2793F));
-
-		PartDefinition pauldron_left = body.addOrReplaceChild("pauldron_left", CubeListBuilder.create().texOffs(40, 0).addBox(-1.2F, -1.5F, -3.0F, 4.0F, 3.0F, 6.0F, new CubeDeformation(0.0F))
-		.texOffs(98, 9).addBox(1.1F, 0.4F, -2.5F, 2.0F, 2.0F, 5.0F, new CubeDeformation(0.0F))
-		.texOffs(12, 52).addBox(-0.3F, -2.2F, -0.8F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(78, 108).addBox(0.2F, -4.3F, -0.3F, 2.0F, 3.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(5.0F, -5.0F, 0.0F, 0.0F, 0.0F, 0.2793F));
-
-		PartDefinition reactor_pack = body.addOrReplaceChild("reactor_pack", CubeListBuilder.create().texOffs(64, 22).addBox(-3.5F, -4.5F, -0.9F, 7.0F, 9.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(90, 48).addBox(-3.3F, -4.0F, 0.1F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(98, 48).addBox(1.3F, -4.0F, 0.1F, 2.0F, 7.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(24, 52).addBox(-3.8F, -4.8F, -0.4F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(36, 52).addBox(0.8F, -4.8F, -0.4F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(48, 52).addBox(-3.8F, 2.8F, -0.4F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 56).addBox(0.8F, 2.8F, -0.4F, 3.0F, 1.0F, 3.0F, new CubeDeformation(0.0F))
-		.texOffs(86, 108).addBox(-1.0F, -3.5F, 0.5F, 2.0F, 6.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -1.0F, 3.2F));
-
-		PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 84).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.0F))
-		.texOffs(64, 84).addBox(-3.0F, -6.7F, -4.25F, 6.0F, 6.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 11).addBox(-5.0F, -9.2F, -4.8F, 10.0F, 2.0F, 10.0F, new CubeDeformation(0.0F))
-		.texOffs(82, 22).addBox(-2.0F, -10.6F, -3.5F, 4.0F, 2.0F, 8.0F, new CubeDeformation(0.0F))
-		.texOffs(12, 56).addBox(-4.5F, -8.2F, -5.15F, 9.0F, 2.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(40, 11).addBox(-5.2F, -7.1F, -3.8F, 2.0F, 7.0F, 7.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 25).addBox(3.2F, -7.1F, -3.8F, 2.0F, 7.0F, 7.0F, new CubeDeformation(0.0F))
-		.texOffs(106, 22).addBox(-4.5F, -7.3F, 3.15F, 9.0F, 7.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -6.0F, 0.0F));
-
-		PartDefinition head_vent_r = head.addOrReplaceChild("head_vent_r", CubeListBuilder.create().texOffs(34, 56).addBox(-1.1F, -2.9F, -0.9F, 2.0F, 3.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(92, 108).addBox(-0.6F, -4.4F, -0.4F, 1.0F, 2.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-3.0F, -8.0F, 2.5F, 0.384F, 0.0F, -0.2443F));
-
-		PartDefinition head_vent_l = head.addOrReplaceChild("head_vent_l", CubeListBuilder.create().texOffs(42, 56).addBox(-0.9F, -2.9F, -0.9F, 2.0F, 3.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(96, 108).addBox(-0.4F, -4.4F, -0.4F, 1.0F, 2.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.0F, -8.0F, 2.5F, 0.384F, 0.0F, 0.2443F));
-
-		PartDefinition leg_fr = body.addOrReplaceChild("leg_fr", CubeListBuilder.create().texOffs(32, 84).addBox(-2.0F, -0.3F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(18, 25).addBox(-2.5F, 0.6F, -2.6F, 5.0F, 3.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 61).addBox(-2.5F, 5.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offset(-2.7F, 5.0F, -3.3F));
-
-		PartDefinition leg_fl = body.addOrReplaceChild("leg_fl", CubeListBuilder.create().texOffs(48, 84).addBox(-2.0F, -0.3F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(36, 25).addBox(-2.5F, 0.6F, -2.6F, 5.0F, 3.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(20, 61).addBox(-2.5F, 5.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offset(2.7F, 5.0F, -3.3F));
-
-		PartDefinition leg_br = body.addOrReplaceChild("leg_br", CubeListBuilder.create().texOffs(0, 100).addBox(-2.0F, -0.3F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 39).addBox(-2.5F, 0.6F, -1.4F, 5.0F, 3.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(40, 61).addBox(-2.5F, 5.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offset(-3.1F, 5.0F, 3.3F));
-
-		PartDefinition leg_bl = body.addOrReplaceChild("leg_bl", CubeListBuilder.create().texOffs(16, 100).addBox(-2.0F, -0.3F, -2.0F, 4.0F, 6.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(18, 39).addBox(-2.5F, 0.6F, -1.4F, 5.0F, 3.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 68).addBox(-2.5F, 5.0F, -2.5F, 5.0F, 2.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offset(3.1F, 5.0F, 3.3F));
-
-		return LayerDefinition.create(meshdefinition, 128, 128);
-	}
+        return LayerDefinition.create(meshdefinition, 256, 256);
+    }
 
     @Override
     public void setupAnim(CreeperRenderState state) {
-        super.setupAnim(state);
-        this.resetPose();
+        this.root().getAllParts().forEach(ModelPart::resetPose);
 
-        float t = (state instanceof CreeperRenderStateAccessor acc && acc.ruleta$getAgeInTicks() > 0.0F)
-                ? acc.ruleta$getAgeInTicks()
-                : state.ageInTicks;
-        float pos = state.walkAnimationPos;
-        float speed = state.walkAnimationSpeed;
+        float age = state.ageInTicks;
+        int temp = 0;
+        if (state instanceof CreeperRenderStateAccessor acc) {
+            if (acc.ruleta$getAgeInTicks() > 0.0F) {
+                age = acc.ruleta$getAgeInTicks();
+            }
+            temp = acc.ruleta$getTemperaturaTermonuclear();
+        }
+        float heat = Mth.clamp(temp / 100.0F, 0.0F, 1.0F);
+        float swell = Math.max(state.swelling, heat > 0.70F ? (heat - 0.70F) / 0.30F : 0.0F);
 
-        // Seguimiento pesado de cabeza
-        this.head.yRot += state.yRot * Mth.DEG_TO_RAD;
-        this.head.xRot += state.xRot * Mth.DEG_TO_RAD * 0.85F;
+        this.head.yRot = state.yRot * ((float) Math.PI / 180.0F);
+        this.head.xRot = state.xRot * ((float) Math.PI / 180.0F);
 
-        // Marcha pesada tipo Creeper blindado en las 4 patas
-        float swingA = Mth.cos(pos * 0.6662F) * 1.15F * speed;
-        float swingB = Mth.cos(pos * 0.6662F + Mth.PI) * 1.15F * speed;
-        this.legFl.xRot += swingA;
-        this.legBr.xRot += swingA;
-        this.legFr.xRot += swingB;
-        this.legBl.xRot += swingB;
+        float limbSwing = state.walkAnimationPos;
+        float limbAmt = state.walkAnimationSpeed;
+        float swing = Mth.cos(limbSwing * 0.6662F) * 1.15F * limbAmt;
+        this.legFr.xRot = swing;
+        this.legBl.xRot = swing;
+        this.legFl.xRot = -swing;
+        this.legBr.xRot = -swing;
 
-        // Balanceo pesado del chasis y hombreras al caminar
-        this.body.y += Math.abs(Mth.sin(pos * 0.6662F)) * 0.65F * speed;
-        this.body.zRot += Mth.sin(pos * 0.6662F) * 0.04F * speed;
+        // Rotor central acelerando progresivamente con la carga nuclear
+        float rotorSpeed = 0.08F + heat * heat * 0.92F;
+        this.reactorRotor.zRot = age * rotorSpeed;
 
-        // Rotor del reactor termonuclear (se acelera drásticamente según temperatura real 0..100%)
-        int temp = (state instanceof CreeperRenderStateAccessor acc) ? acc.ruleta$getTemperaturaTermonuclear() : 0;
-        float tempNorm = Mth.clamp(temp / 100.0F, 0.0F, 1.0F);
-        float intensity = Mth.clamp(speed * 0.4F + tempNorm * 1.6F + (temp >= 70 ? 0.5F : 0.0F), 0.0F, 2.2F);
-        float heatRate = 0.10F + intensity * 0.32F;
-        this.reactorRotor.zRot = t * heatRate;
+        // Transformación mecánica (compuertas, aletas de ojiva, hombreras y detonador superior)
+        float open = Mth.clamp((heat - 0.20F) / 0.80F, 0.0F, 1.0F);
+        this.chestDoorL.yRot = open * 0.94F;
+        this.chestDoorR.yRot = -open * 0.94F;
 
-        // Pulsación térmica en hombreras, mochila y conductos (vibración crítica >70%)
-        float pulse = Mth.sin(t * (0.12F + intensity * 0.30F)) * (0.025F + intensity * 0.055F);
-        this.pauldronRight.zRot += -pulse;
-        this.pauldronLeft.zRot += pulse;
-        this.reactorPack.z += tempNorm > 0.15F ? Mth.sin(t * (0.35F + tempNorm * 0.85F)) * (0.12F + tempNorm * 0.25F) : 0.0F;
-        this.headVentR.xRot += pulse * 0.85F;
-        this.headVentL.xRot += pulse * 0.85F;
-        if (temp >= 70) {
-            float jitter = Mth.sin(t * 1.9F) * 0.04F * tempNorm;
-            this.body.zRot += jitter;
-            this.head.zRot -= jitter * 0.7F;
+        this.shoulderL.zRot = -open * 0.28F;
+        this.shoulderR.zRot = open * 0.28F;
+
+        this.finTop.xRot = -open * 0.42F;
+        this.finBot.xRot = open * 0.42F;
+        this.finLeft.yRot = -open * 0.40F;
+        this.finRight.yRot = open * 0.40F;
+        this.bombTail.z += open * 0.75F;
+
+        // Baliza detonadora nuclear elevándose sobre la cabeza
+        this.detonator.y -= open * 2.20F;
+
+        // Núcleo atómico latiendo y expandiéndose al abrir las compuertas
+        float corePulse = 1.0F + open * 0.14F + Mth.sin(age * (0.25F + heat * 0.85F)) * (0.03F + heat * 0.05F);
+        this.atomicCore.xScale = corePulse;
+        this.atomicCore.yScale = corePulse;
+        this.atomicCore.zScale = corePulse;
+
+        // Pulsación, hinchado y vibración crítica al acercarse a la detonación
+        if (heat > 0.45F || swell > 0.05F) {
+            float pulseFreq = 0.30F + heat * 0.95F;
+            float pulse = Mth.sin(age * pulseFreq);
+            float scalePulse = 1.0F + swell * 0.14F + pulse * (0.025F + swell * 0.055F);
+            this.body.xScale = scalePulse;
+            this.body.zScale = scalePulse;
+            this.body.yScale = 1.0F + swell * 0.06F - pulse * (0.015F + swell * 0.025F);
+            if (heat >= 0.75F) {
+                float shake = (heat - 0.70F) * 2.2F;
+                this.body.x += Mth.sin(age * 2.7F) * shake;
+                this.head.zRot += Mth.cos(age * 3.1F) * shake * 0.06F;
+            }
         }
     }
 }

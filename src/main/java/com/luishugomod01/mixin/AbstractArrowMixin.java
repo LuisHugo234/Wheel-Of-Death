@@ -102,13 +102,12 @@ public abstract class AbstractArrowMixin {
 
         if (!CursosActivos.isBrujaReflejante()) return;
 
-        if (hitResult.getEntity() instanceof Witch witch && witch.isAlive()) {
-            if (ThreadLocalRandom.current().nextFloat() < 0.30f) {
-                serverLevel.sendParticles(ParticleTypes.WITCH, witch.getX(), witch.getY() + 1.1, witch.getZ(), 35, 0.45, 0.55, 0.45, 0.08);
-                serverLevel.sendParticles(ParticleTypes.ENCHANT, witch.getX(), witch.getY() + 1.2, witch.getZ(), 40, 0.5, 0.5, 0.5, 0.4);
-                serverLevel.sendParticles(ParticleTypes.END_ROD, self.getX(), self.getY(), self.getZ(), 18, 0.25, 0.25, 0.25, 0.05);
-                serverLevel.playSound(null, witch.getX(), witch.getY(), witch.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.4f, 1.3f);
-                serverLevel.playSound(null, witch.getX(), witch.getY(), witch.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.HOSTILE, 1.2f, 1.2f);
+        if (hitResult.getEntity() instanceof LivingEntity defender && defender.isAlive()) {
+            boolean esBruja = defender instanceof Witch;
+            boolean tieneEscudoSupport = !esBruja && Ruleta_Hardcore.tieneEscudoReflejante(defender, serverLevel);
+            float chance = esBruja ? 0.30f : (tieneEscudoSupport ? 0.35f : 0.0f);
+            if (chance > 0.0f && ThreadLocalRandom.current().nextFloat() < chance) {
+                Ruleta_Hardcore.emitirDestelloEscudoMagico(serverLevel, defender, self.position());
 
                 Entity shooter = self.getOwner();
                 Vec3 vel = self.getDeltaMovement();
@@ -134,7 +133,7 @@ public abstract class AbstractArrowMixin {
                 }
 
                 if (!(self instanceof ThrownTrident)) {
-                    self.setOwner(witch);
+                    self.setOwner(defender);
                 }
                 self.setDeltaMovement(vx, vy, vz);
                 self.setYRot(self.getYRot() + 180.0f);

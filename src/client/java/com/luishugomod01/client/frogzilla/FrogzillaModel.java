@@ -152,6 +152,14 @@ public class FrogzillaModel extends EntityModel<FrogzillaRenderState> {
             this.tongue.visible = false;
         }
 
+        if (state.isBellyFlopping) {
+            this.body.xRot -= 0.28F;
+            this.leftArm.zRot += 0.45F;
+            this.rightArm.zRot -= 0.45F;
+            this.leftLeg.xRot += 0.55F;
+            this.rightLeg.xRot += 0.55F;
+        }
+
         // Panza hinchada mientras tiene un jugador devorado dentro
         if (state.hasSwallowed) {
             float pulse = 1.0F + Mth.sin(age * 0.42F) * 0.08F;

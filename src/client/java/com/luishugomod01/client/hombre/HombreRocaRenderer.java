@@ -21,6 +21,7 @@ public class HombreRocaRenderer extends MobRenderer<HombreRocaEntity, HombreRoca
         super.extractRenderState(entity, state, partialTicks);
         state.idleAnimationState.copyFrom(entity.idleAnimationState);
         state.throwAnimationState.copyFrom(entity.throwAnimationState);
+        state.slamAnimationState.copyFrom(entity.slamAnimationState);
     }
 
     @Override

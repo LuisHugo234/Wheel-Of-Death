@@ -22,7 +22,8 @@
 		"SmallFireballMixin",
 		"AnvilMenuMixin",
 		"IronGolemMixin",
-		"CraftingMenuMixin"
+		"CraftingMenuMixin",
+		"AbstractCubeMobMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

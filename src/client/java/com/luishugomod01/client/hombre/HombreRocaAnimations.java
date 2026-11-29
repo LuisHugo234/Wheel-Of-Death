@@ -190,4 +190,32 @@ public class HombreRocaAnimations {
         ))
         .build();
 
+    public static final AnimationDefinition SLAM = AnimationDefinition.Builder.withLength(1.15F)
+        .addAnimation("pelvis", new AnimationChannel(AnimationChannel.Targets.POSITION,
+            new Keyframe(0.0F, KeyframeAnimations.posVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.42F, KeyframeAnimations.posVec(0.0F, 2.2F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.60F, KeyframeAnimations.posVec(0.0F, -2.6F, -1.2F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.85F, KeyframeAnimations.posVec(0.0F, -1.0F, -0.4F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(1.15F, KeyframeAnimations.posVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM)
+        ))
+        .addAnimation("torso", new AnimationChannel(AnimationChannel.Targets.ROTATION,
+            new Keyframe(0.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.42F, KeyframeAnimations.degreeVec(-22.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.60F, KeyframeAnimations.degreeVec(36.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(1.15F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM)
+        ))
+        .addAnimation("right_arm", new AnimationChannel(AnimationChannel.Targets.ROTATION,
+            new Keyframe(0.0F, KeyframeAnimations.degreeVec(-12.0F, 0.0F, 12.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.42F, KeyframeAnimations.degreeVec(-145.0F, 0.0F, 8.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.60F, KeyframeAnimations.degreeVec(-25.0F, 0.0F, 6.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(1.15F, KeyframeAnimations.degreeVec(-12.0F, 0.0F, 12.0F), AnimationChannel.Interpolations.CATMULLROM)
+        ))
+        .addAnimation("left_arm", new AnimationChannel(AnimationChannel.Targets.ROTATION,
+            new Keyframe(0.0F, KeyframeAnimations.degreeVec(-6.0F, 0.0F, -8.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.42F, KeyframeAnimations.degreeVec(-145.0F, 0.0F, -8.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.60F, KeyframeAnimations.degreeVec(-25.0F, 0.0F, -6.0F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(1.15F, KeyframeAnimations.degreeVec(-6.0F, 0.0F, -8.0F), AnimationChannel.Interpolations.CATMULLROM)
+        ))
+        .build();
+
 }

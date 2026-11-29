@@ -27,6 +27,7 @@ public class FrogzillaRenderer extends MobRenderer<FrogzillaEntity, FrogzillaRen
         state.tongueBlocks = Mth.lerp(partialTicks, entity.clientPrevTongueBlocks, entity.clientTongueBlocks);
         state.tonguePitch = entity.getTonguePitch();
         state.hasSwallowed = entity.hasSwallowedPlayer();
+        state.isBellyFlopping = entity.isBellyFlopping();
         if (entity.isTongueLocked()) {
             state.bodyRot = entity.getTongueYaw();
             state.yRot = 0.0F;

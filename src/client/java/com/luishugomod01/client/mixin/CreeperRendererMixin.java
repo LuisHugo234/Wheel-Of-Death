@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.CreeperAvisponWingsLayer;
 import com.luishugomod01.client.CreeperRenderStateAccessor;
+import com.luishugomod01.client.CreeperTermonuclearGlowLayer;
 import com.luishugomod01.ruleta.CreeperCustomAccessor;
 import net.minecraft.client.renderer.entity.CreeperRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -37,6 +38,7 @@ public abstract class CreeperRendererMixin {
     private void ruleta$addWingsLayer(EntityRendererProvider.Context context, CallbackInfo ci) {
         if ((Object) this instanceof LivingEntityRendererAccessor accessor) {
             accessor.ruleta$addLayer(new CreeperAvisponWingsLayer((CreeperRenderer) (Object) this));
+            accessor.ruleta$addLayer(new CreeperTermonuclearGlowLayer((CreeperRenderer) (Object) this));
         }
     }
 

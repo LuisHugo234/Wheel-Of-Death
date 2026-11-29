@@ -57,6 +57,8 @@ public class FrogzillaEntity extends Monster {
             SynchedEntityData.defineId(FrogzillaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_HAS_SWALLOWED =
             SynchedEntityData.defineId(FrogzillaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_BELLY_FLOP =
+            SynchedEntityData.defineId(FrogzillaEntity.class, EntityDataSerializers.BOOLEAN);
 
     private static final Map<UUID, FrogzillaEntity> DEVOUR_BY_PLAYER = new ConcurrentHashMap<>();
 
@@ -85,6 +87,8 @@ public class FrogzillaEntity extends Monster {
     private int meleeCooldown = 0;
     private int biteAnimTicks = 0;
     private int hopCooldown = 0;
+    private boolean bellyFlopActive = false;
+    private int bellyFlopAirTicks = 0;
 
     private UUID devouredPlayerUuid = null;
     private int devourDamageTicker = 0;
@@ -122,6 +126,7 @@ public class FrogzillaEntity extends Monster {
         builder.define(DATA_TONGUE_PITCH, 0.0F);
         builder.define(DATA_TONGUE_LOCKED, false);
         builder.define(DATA_HAS_SWALLOWED, false);
+        builder.define(DATA_BELLY_FLOP, false);
     }
 
     @Override
@@ -158,6 +163,10 @@ public class FrogzillaEntity extends Monster {
 
     public boolean hasSwallowedPlayer() {
         return this.entityData.get(DATA_HAS_SWALLOWED);
+    }
+
+    public boolean isBellyFlopping() {
+        return this.entityData.get(DATA_BELLY_FLOP);
     }
 
     public static void registrarPulsacionEscape(ServerPlayer player) {
@@ -256,6 +265,35 @@ public class FrogzillaEntity extends Monster {
 
         if (this.devouredPlayerUuid != null) {
             actualizarJugadorDevorado();
+        }
+
+        if (this.bellyFlopActive) {
+            this.bellyFlopAirTicks++;
+            if (this.bellyFlopAirTicks > 4 && (this.onGround() || this.bellyFlopAirTicks > 35)) {
+                this.bellyFlopActive = false;
+                this.bellyFlopAirTicks = 0;
+                this.entityData.set(DATA_BELLY_FLOP, false);
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2.0F, 0.48F);
+                    sl.sendParticles(ParticleTypes.ITEM_SLIME,
+                            this.getX(), this.getY() + 0.3, this.getZ(), 32, 1.8, 0.25, 1.8, 0.16);
+                    for (LivingEntity victim : sl.getEntitiesOfClass(
+                            LivingEntity.class,
+                            this.getBoundingBox().inflate(3.8, 1.5, 3.8),
+                            e -> e != this && e.isAlive() && !(e instanceof Player p && (p.isCreative() || p.isSpectator())))) {
+                        if (victim.distanceToSqr(this) <= 14.44) {
+                            victim.hurtServer(sl, this.damageSources().mobAttack(this), 4.0F);
+                            Vec3 push = victim.position().subtract(this.position()).multiply(1.0, 0.0, 1.0);
+                            push = push.lengthSqr() > 1.0E-4 ? push.normalize() : new Vec3(1.0, 0.0, 0.0);
+                            victim.setDeltaMovement(push.x * 1.15, 0.42, push.z * 1.15);
+                            if (victim instanceof ServerPlayer sp) {
+                                sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -562,6 +600,15 @@ public class FrogzillaEntity extends Monster {
             serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
                     escapoORescatado ? SoundEvents.FROG_HURT : SoundEvents.FROG_EAT,
                     SoundSource.HOSTILE, 1.8F, escapoORescatado ? 0.85F : 0.50F);
+
+            if (escapoORescatado && this.isAlive()) {
+                this.bellyFlopActive = true;
+                this.bellyFlopAirTicks = 0;
+                this.entityData.set(DATA_BELLY_FLOP, true);
+                this.setDeltaMovement(forward.x * 0.48, 0.62, forward.z * 0.48);
+                serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.FROG_LONG_JUMP, SoundSource.HOSTILE, 1.8F, 0.48F);
+            }
         }
     }
 

@@ -234,7 +234,7 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarTelaranaAlFallo());
 
         registrar("brujareflejante", NivelRuleta.NIVEL_2, "Bruja Reflejante",
-                "Las brujas tienen un 30% de probabilidad de repeler proyectiles: cualquier flecha o tridente que le disparen rebota en un escudo mágico visible y sale disparado de vuelta hacia el jugador.",
+                "Las brujas tienen 30% de probabilidad de repeler proyectiles con un escudo mágico y mantienen escudos reflejantes activos en hasta 3 mobs hostiles cercanos hasta que la bruja muera.",
                 (level, player) -> CursosActivos.activarBrujaReflejante());
 
         registrar("gritoprimal", NivelRuleta.NIVEL_2, "Grito Primal",
@@ -311,7 +311,7 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarCreeperAvispon());
 
         registrar("hombreroca", NivelRuleta.NIVEL_3, "Hombre Roca",
-                "Aparece de día y de noche en cualquier bioma (80 HP, 4 de armadura, 50% resistencia al empuje) para atormentar a los jugadores arrojando rocas gigantes que infligen 13 de daño directo (6 en área pequeña), gran empuje, Lentitud II por 2.5s y desactivan el escudo por 2s.",
+                "Aparece de día y de noche en cualquier bioma (80 HP, 4 de armadura, 50% resistencia al empuje) arrojando rocas gigantes (13 daño directo, Lentitud II y desactiva escudo) y desatando un golpe sísmico al suelo con empuje si te acercas cuerpo a cuerpo.",
                 (level, player) -> CursosActivos.activarHombreRoca());
 
         registrar("brujasnigromantes", NivelRuleta.NIVEL_3, "Brujas Nigromantes",
@@ -319,7 +319,7 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarBrujasNigromantes());
 
         registrar("phantomsraptores", NivelRuleta.NIVEL_3, "Phantoms Raptores",
-                "Phantoms rojizos más grandes que tienen un 15% de probabilidad al atacar de levantar al jugador hasta 8 bloques de altura y soltarlo.",
+                "Un 35% de los Phantoms aparecen como Phantoms Raptores rojizos más grandes que te atrapan y elevan hasta 13 bloques de altura en cada golpe.",
                 (level, player) -> CursosActivos.activarPhantomsRaptores());
 
         // --- NIVEL 4 ---
@@ -344,7 +344,7 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarEscopeta());
 
         registrar("reydeloprofundo", NivelRuleta.NIVEL_4, "Rey de lo Profundo",
-                "El Elder Guardian posee 100 de vida y su rayo da Debilidad I (+1 por cada golpe recibido) por 20 segundos.",
+                "El Elder Guardian posee 170 HP, su rayo aplica Debilidad acumulativa por 20s, atrae nadadores con una corriente de remolino e invoca 2 Guardianes escolta al 50% de vida.",
                 (level, player) -> CursosActivos.activarReyDeLoProfundo());
 
         registrar("ataqueslimes", NivelRuleta.NIVEL_4, "Ataque a los Slimes",
@@ -469,11 +469,11 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarEclipseSolar());
 
         registrar("elverdugo", NivelRuleta.NIVEL_6, "El Verdugo (Piglin Executioner)",
-                "15% de Piglins Brutos aparecen gigantes (x1.5), 80 HP, Hacha de Netherite Filo VI y sus golpes críticos desarman al jugador.",
+                "15% de Piglins Brutos aparecen gigantes (x1.5), 160 HP, Hacha de Netherite Filo VI, desarman en críticos y por debajo del 50% HP ejecutan un giro 360° que rompe escudos.",
                 (level, player) -> CursosActivos.activarElVerdugo());
 
         registrar("maresacidos", NivelRuleta.NIVEL_6, "Mares Ácidos",
-                "El agua del Overworld se vuelve corrosiva verde: sumergirse inflige 2 corazones de daño por segundo y triplica el desgaste de la armadura.",
+                "El agua del Overworld se vuelve corrosiva verde: sumergirse inflige 2 corazones/s, triplica el desgaste de armadura y corroe hasta romper barcos de madera tras ~11s.",
                 (level, player) -> CursosActivos.activarMaresAcidos());
 
         registrar("parecequevallover", NivelRuleta.NIVEL_6, "Parece que va´ llover",

@@ -17,6 +17,7 @@ import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
+import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
 import com.luishugomod01.network.RuletaAnimacionPayload;
@@ -410,6 +411,23 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, Long> ULTIMA_BAJADA_CORDURA = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_SONIDO_CORDURA = new HashMap<>();
     private static final Map<UUID, Long> ULTIMA_ALUCINACION_CORDURA = new HashMap<>();
+    private static final Map<UUID, UUID> ESCUDO_REFLEJANTE_BRUJA = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_AURA_BRUJA_REFLEJANTE = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_PISOTON_RAVAGER = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_CHILLIDO_MURCIELAGO = new HashMap<>();
+    private static final Map<UUID, Boolean> SLIME_GIGANTE_EN_AIRE = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMA_ONDA_SLIME_GIGANTE = new HashMap<>();
+    private static final Map<Integer, Integer> BARCOS_ACIDOS_SEGUNDOS = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_GIRO_VERDUGO = new HashMap<>();
+    private static final Map<UUID, Integer> VERDUGO_GIRO_WINDUP = new HashMap<>();
+    private static final Map<Integer, Integer> COLOSO_SEGUNDO_PULSO = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_ANILLO_NIGROMANTE = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_PARPADEO_ENDERMITE = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_SALTO_BERSERKER = new HashMap<>();
+    private static final Map<UUID, Long> BERSERKER_SALTO_ACTIVO = new HashMap<>();
+
+    private record HieloTemporal(ServerLevel level, BlockPos pos, BlockState prevState, long expiryTick) {}
+    private static final List<HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new ArrayList<>();
 
     public record VorticeAntimateria(ServerLevel level, double x, double y, double z, long tickFin) {}
     private static final List<VorticeAntimateria> VORTICES_ANTIMATERIA = new ArrayList<>();
@@ -437,6 +455,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(AbrirMenuRevivirPayload.TYPE, AbrirMenuRevivirPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FrogzillaDevourSyncPayload.TYPE, FrogzillaDevourSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RanaCamaraRollPayload.TYPE, RanaCamaraRollPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OndaSueloPayload.TYPE, OndaSueloPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -814,6 +833,18 @@ public class Ruleta_Hardcore implements ModInitializer {
                         limpiarBossBars();
                         ULTIMO_GRITO_ENDERMAN.clear();
                         ULTIMO_PARPADEO_SOMBRA.clear();
+                        ESCUDO_REFLEJANTE_BRUJA.clear();
+                        ULTIMO_AURA_BRUJA_REFLEJANTE.clear();
+                        BERSERKER_SALTO_ACTIVO.clear();
+                        for (HieloTemporal ht : HIELO_TEMPORAL_NIGROMANTE) {
+                            if (ht.level().isLoaded(ht.pos())) {
+                                BlockState st = ht.level().getBlockState(ht.pos());
+                                if (st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE)) {
+                                    ht.level().setBlock(ht.pos(), ht.prevState().isAir() ? Blocks.AIR.defaultBlockState() : ht.prevState(), Block.UPDATE_ALL);
+                                }
+                            }
+                        }
+                        HIELO_TEMPORAL_NIGROMANTE.clear();
                         CORDURA_JUGADOR.clear();
                         ULTIMA_BAJADA_CORDURA.clear();
                         ULTIMO_SONIDO_CORDURA.clear();
@@ -1003,7 +1034,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // KA-BOOM (Nivel 5): los Shulkers explotan 3 segundos (60 ticks) después de morir
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
-            if (!blocked && damageTaken > 0.0F
+            if (!blocked
                     && CursosActivos.isPhantomsRaptores()
                     && entity instanceof ServerPlayer sp
                     && sp.isAlive() && !sp.isCreative() && !sp.isSpectator()
@@ -1013,12 +1044,20 @@ public class Ruleta_Hardcore implements ModInitializer {
                     && !phantom.entityTags().contains("phantom_alfa")
                     && !RAPTOS_PHANTOM.containsKey(sp.getUUID())
                     && sp.level() instanceof ServerLevel sLvl) {
-                if (ThreadLocalRandom.current().nextFloat() < 0.15f) {
-                    long expiry = sLvl.getServer().getTickCount() + 45L;
-                    RAPTOS_PHANTOM.put(sp.getUUID(), new RaptoPhantom(phantom.getUUID(), sp.getY() + 8.0, expiry));
-                    sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
-                            SoundEvents.PHANTOM_SWOOP, SoundSource.HOSTILE, 1.5f, 0.75f);
-                    sp.sendOverlayMessage(Component.literal("§4🦅 ¡Un Phantom Raptor te ha atrapado en el aire!"));
+                long expiry = sLvl.getServer().getTickCount() + 65L;
+                RAPTOS_PHANTOM.put(sp.getUUID(), new RaptoPhantom(phantom.getUUID(), sp.getY() + 13.0, expiry));
+                sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                        SoundEvents.PHANTOM_SWOOP, SoundSource.HOSTILE, 1.5f, 0.75f);
+            }
+            if (entity instanceof Stray stray && stray.isAlive()
+                    && stray.entityTags().contains("nigromante_criptas")
+                    && stray.getHealth() <= stray.getMaxHealth() * 0.40F
+                    && stray.level() instanceof ServerLevel sLvl
+                    && sLvl.getServer() != null) {
+                Player target = sLvl.getNearestPlayer(stray.getX(), stray.getY(), stray.getZ(), 20.0,
+                        e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator());
+                if (target != null) {
+                    conjurarAnilloHieloNigromante(stray, target, sLvl, sLvl.getServer().getTickCount());
                 }
             }
         });
@@ -1145,6 +1184,25 @@ public class Ruleta_Hardcore implements ModInitializer {
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, golem.getX(), golem.getY() + 1.5, golem.getZ(), 2, 0.5, 0.5, 0.5, 0.0);
                 serverLevel.sendParticles(ParticleTypes.LAVA, golem.getX(), golem.getY() + 1.5, golem.getZ(), 40, 1.0, 1.0, 1.0, 0.2);
                 serverLevel.playSound(null, golem.getX(), golem.getY(), golem.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.5f);
+            }
+
+            // Bruja Reflejante (Nivel 2): Al morir la bruja, remover inmediatamente el escudo reflejante de los mobs que protegía
+            if (entity instanceof Witch witch && witch.level() instanceof ServerLevel serverLevel) {
+                UUID witchId = witch.getUUID();
+                ULTIMO_AURA_BRUJA_REFLEJANTE.remove(witchId);
+                Iterator<Map.Entry<UUID, UUID>> sIt = ESCUDO_REFLEJANTE_BRUJA.entrySet().iterator();
+                while (sIt.hasNext()) {
+                    Map.Entry<UUID, UUID> entry = sIt.next();
+                    if (witchId.equals(entry.getValue())) {
+                        Entity protegido = serverLevel.getEntity(entry.getKey());
+                        if (protegido != null && protegido.isAlive()) {
+                            serverLevel.sendParticles(ParticleTypes.WITCH, protegido.getX(), protegido.getY() + 1.0, protegido.getZ(), 16, 0.35, 0.45, 0.35, 0.05);
+                            serverLevel.playSound(null, protegido.getX(), protegido.getY(), protegido.getZ(),
+                                    SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.1f, 1.25f);
+                        }
+                        sIt.remove();
+                    }
+                }
             }
         });
 
@@ -1348,10 +1406,11 @@ public class Ruleta_Hardcore implements ModInitializer {
             if (entity instanceof Phantom phantom) {
                 if (CursosActivos.isPhantomAlfa()) {
                     evaluarPhantomAlfa(phantom);
-                } else if (CursosActivos.isPhantomsRaptores()
+                }
+                if (CursosActivos.isPhantomsRaptores()
                         && !phantom.entityTags().contains("phantom_alfa")
                         && !phantom.entityTags().contains("phantom_raptor_evaluado")) {
-                    configurarPhantomRaptor(phantom);
+                    evaluarPhantomRaptor(phantom);
                 }
             }
             if (entity instanceof ElderGuardian elderGuardian && CursosActivos.isReyDeLoProfundo()) {
@@ -1752,6 +1811,23 @@ public class Ruleta_Hardcore implements ModInitializer {
                         }
                         sLvl.sendParticles(ParticleTypes.ITEM_SLIME, player.getX(), player.getY() + 0.6, player.getZ(), 14, 0.35, 0.45, 0.35, 0.05);
                         sLvl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LAVA_EXTINGUISH, SoundSource.PLAYERS, 0.65f, 1.3f);
+                    } else if (player.level().dimension().equals(Level.OVERWORLD)
+                            && player.getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat boat
+                            && boat.isInWater()) {
+                        ServerLevel sLvl = (ServerLevel) player.level();
+                        int boatId = boat.getId();
+                        int segs = BARCOS_ACIDOS_SEGUNDOS.getOrDefault(boatId, 0) + 1;
+                        sLvl.sendParticles(ParticleTypes.ITEM_SLIME, boat.getX(), boat.getY() + 0.3, boat.getZ(), 10, 0.5, 0.15, 0.5, 0.04);
+                        sLvl.sendParticles(ParticleTypes.SMOKE, boat.getX(), boat.getY() + 0.4, boat.getZ(), 5, 0.4, 0.1, 0.4, 0.02);
+                        sLvl.playSound(null, boat.getX(), boat.getY(), boat.getZ(), SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.4f);
+                        if (segs >= 11) {
+                            BARCOS_ACIDOS_SEGUNDOS.remove(boatId);
+                            sLvl.playSound(null, boat.getX(), boat.getY(), boat.getZ(), SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 1.4f, 0.7f);
+                            boat.discard();
+                            player.sendOverlayMessage(Component.literal("§2☠ ¡El mar ácido ha corroído y destruido tu barco!"));
+                        } else {
+                            BARCOS_ACIDOS_SEGUNDOS.put(boatId, segs);
+                        }
                     }
                 }
             }
@@ -2345,6 +2421,27 @@ public class Ruleta_Hardcore implements ModInitializer {
                 }
             }
 
+            if (!HIELO_TEMPORAL_NIGROMANTE.isEmpty() && currentTick % 5 == 0) {
+                Iterator<HieloTemporal> hIt = HIELO_TEMPORAL_NIGROMANTE.iterator();
+                while (hIt.hasNext()) {
+                    HieloTemporal ht = hIt.next();
+                    if (currentTick >= ht.expiryTick()) {
+                        if (ht.level().isLoaded(ht.pos())) {
+                            BlockState st = ht.level().getBlockState(ht.pos());
+                            if (st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE)) {
+                                BlockState restore = (ht.prevState().is(Blocks.PACKED_ICE) || ht.prevState().is(Blocks.BLUE_ICE))
+                                        ? Blocks.AIR.defaultBlockState() : ht.prevState();
+                                ht.level().setBlock(ht.pos(), restore, Block.UPDATE_ALL);
+                                ht.level().sendParticles(ParticleTypes.SNOWFLAKE,
+                                        ht.pos().getX() + 0.5, ht.pos().getY() + 0.5, ht.pos().getZ() + 0.5,
+                                        4, 0.25, 0.25, 0.25, 0.02);
+                            }
+                        }
+                        hIt.remove();
+                    }
+                }
+            }
+
             boolean tick2 = (currentTick % 2 == 0);
             boolean tick4 = (currentTick % 4 == 0);
             boolean tick5 = (currentTick % 5 == 0);
@@ -2369,6 +2466,23 @@ public class Ruleta_Hardcore implements ModInitializer {
 
                 for (Entity entity : lvl.getAllEntities()) {
                     if (!entity.isAlive()) continue;
+
+                    if (entity instanceof net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball sf
+                            && sf.entityTags().contains("brasa_coloso")) {
+                        lvl.sendParticles(ParticleTypes.FLAME, sf.getX(), sf.getY(), sf.getZ(), 3, 0.12, 0.12, 0.12, 0.02);
+                        lvl.sendParticles(ParticleTypes.LAVA, sf.getX(), sf.getY(), sf.getZ(), 1, 0.05, 0.05, 0.05, 0.0);
+                        continue;
+                    }
+
+                    if (tick10 && CursosActivos.isBrujaReflejante() && entity instanceof LivingEntity livingShield
+                            && tieneEscudoReflejante(livingShield, lvl)) {
+                        double ang = (currentTick * 0.25) % (Math.PI * 2.0);
+                        lvl.sendParticles(ParticleTypes.END_ROD,
+                                livingShield.getX() + Math.cos(ang) * 0.75,
+                                livingShield.getY() + livingShield.getBbHeight() * 0.6,
+                                livingShield.getZ() + Math.sin(ang) * 0.75,
+                                1, 0.02, 0.02, 0.02, 0.0);
+                    }
 
                     if (entity.entityTags().contains("alucinacion_cordura")) {
                         if (entity instanceof Creeper c) {
@@ -2505,12 +2619,12 @@ public class Ruleta_Hardcore implements ModInitializer {
                         if (tick40 && CursosActivos.isResistenciaFisica()) {
                             aplicarResistenciaFisica(vindicator);
                         }
-                        if (tick10) {
+                        if (tick2) {
                             if (CursosActivos.isBerserker() && !vindicator.entityTags().contains("berserker_equipado")) {
                                 prepararBerserker(vindicator, lvl);
                             }
                             if (vindicator.entityTags().contains("berserker_equipado")) {
-                                procesarCarreraFreneticaBerserker(vindicator, lvl);
+                                procesarCarreraFreneticaBerserker(vindicator, lvl, currentTick);
                             }
                         }
                         if (tick40 && CursosActivos.isAdivinaQuien() && !vindicator.entityTags().contains("illusioner_spawn_evaluado")) {
@@ -2582,17 +2696,58 @@ public class Ruleta_Hardcore implements ModInitializer {
                                     if (tick20 && bat.position().distanceToSqr(target.getEyePosition()) <= 3.6) {
                                         target.hurtServer(lvl, lvl.damageSources().mobAttack(bat), 4.0f);
                                     }
+                                    if (tick10 && bat.distanceToSqr(target) <= 42.25) {
+                                        long lastScreech = ULTIMO_CHILLIDO_MURCIELAGO.getOrDefault(bat.getUUID(), -300L);
+                                        if (currentTick - lastScreech >= 200L) {
+                                            ULTIMO_CHILLIDO_MURCIELAGO.put(bat.getUUID(), currentTick);
+                                            target.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 40, 0));
+                                            lvl.playSound(null, bat.getX(), bat.getY(), bat.getZ(),
+                                                    SoundEvents.BAT_AMBIENT, SoundSource.HOSTILE, 1.3f, 1.85f);
+                                            for (Bat otro : lvl.getEntitiesOfClass(Bat.class, bat.getBoundingBox().inflate(16.0), Entity::isAlive)) {
+                                                if (otro.isResting()) otro.setResting(false);
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     } else if (tick20 && CursosActivos.isAbejasAsesinas() && entity instanceof Bee bee) {
                         aplicarAbejaAsesina(bee, lvl);
-                    } else if (tick40 && entity instanceof Ravager ravager) {
-                        if (CursosActivos.isCargaPesada()) {
-                            aplicarCargaPesada(ravager);
+                    } else if (entity instanceof Ravager ravager) {
+                        if (tick40) {
+                            if (CursosActivos.isCargaPesada()) {
+                                aplicarCargaPesada(ravager);
+                            }
+                            if (CursosActivos.isAdivinaQuien() && !ravager.entityTags().contains("illusioner_spawn_evaluado")) {
+                                raidersIllusioner.add(ravager);
+                            }
                         }
-                        if (CursosActivos.isAdivinaQuien() && !ravager.entityTags().contains("illusioner_spawn_evaluado")) {
-                            raidersIllusioner.add(ravager);
+                        if (tick10 && CursosActivos.isCargaPesada()) {
+                            long lastStomp = ULTIMO_PISOTON_RAVAGER.getOrDefault(ravager.getUUID(), -200L);
+                            if (currentTick - lastStomp >= 160L) {
+                                Player cercano = lvl.getNearestPlayer(ravager.getX(), ravager.getY(), ravager.getZ(), 6.0,
+                                        e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator());
+                                if (cercano != null) {
+                                    ULTIMO_PISOTON_RAVAGER.put(ravager.getUUID(), currentTick);
+                                    lvl.playSound(null, ravager.getX(), ravager.getY(), ravager.getZ(),
+                                            SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.8f, 0.7f);
+                                    lvl.sendParticles(ParticleTypes.CLOUD, ravager.getX(), ravager.getY() + 0.3, ravager.getZ(),
+                                            26, 2.5, 0.3, 2.5, 0.08);
+                                    for (ServerPlayer sp : lvl.getEntitiesOfClass(ServerPlayer.class, ravager.getBoundingBox().inflate(6.0),
+                                            p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+                                        Vec3 push = sp.position().subtract(ravager.position()).multiply(1.0, 0.0, 1.0);
+                                        push = push.lengthSqr() > 1.0E-4 ? push.normalize().scale(1.15) : new Vec3(1.0, 0.0, 0.0);
+                                        sp.setDeltaMovement(push.x, 0.38, push.z);
+                                        sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                                        if (sp.isBlocking()) {
+                                            sp.getCooldowns().addCooldown(sp.getUseItem(), 40);
+                                            sp.stopUsingItem();
+                                            lvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                                    SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.1f, 0.9f);
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } else if (tick40 && CursosActivos.isVexGrandes() && entity instanceof Vex vex && !vex.entityTags().contains("vex_grande_aplicado")) {
                         aplicarVexGrande(vex);
@@ -2620,8 +2775,74 @@ public class Ruleta_Hardcore implements ModInitializer {
                         if (CursosActivos.isFiloMortal() && zombie.getClass() == Zombie.class && !zombie.entityTags().contains("filo_mortal_equipado")) {
                             equiparEspadaFiloMortal(zombie, lvl);
                         }
-                    } else if (tick40 && CursosActivos.isReyDeLoProfundo() && entity instanceof ElderGuardian elder && !elder.entityTags().contains("rey_profundo_aplicado")) {
-                        aplicarReyDeLoProfundo(elder);
+                    } else if (entity instanceof ElderGuardian elder) {
+                        if (tick40 && CursosActivos.isReyDeLoProfundo() && !elder.entityTags().contains("rey_profundo_aplicado")) {
+                            aplicarReyDeLoProfundo(elder);
+                        }
+                        if (CursosActivos.isReyDeLoProfundo() || elder.entityTags().contains("rey_profundo_aplicado")) {
+                            if (tick2) {
+                                List<ServerPlayer> victimasAgua = lvl.getEntitiesOfClass(ServerPlayer.class, elder.getBoundingBox().inflate(16.0),
+                                        p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && (p.isInWater() || p.isUnderWater() || p.isPassenger()));
+                                if (!victimasAgua.isEmpty()) {
+                                    // Anillos espirales visibles del remolino acuático alrededor del Rey de lo Profundo
+                                    double baseAng = (currentTick * 0.22) % (Math.PI * 2.0);
+                                    double[] radii = {3.2, 6.5, 10.5};
+                                    for (int ri = 0; ri < radii.length; ri++) {
+                                        double r = radii[ri];
+                                        for (int arm = 0; arm < 3; arm++) {
+                                            double a = baseAng * (1.3 - ri * 0.2) + (Math.PI * 2.0 * arm) / 3.0;
+                                            double px = elder.getX() + Math.cos(a) * r;
+                                            double pz = elder.getZ() + Math.sin(a) * r;
+                                            lvl.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, px, elder.getY() + 0.5, pz, 1, 0.12, 0.35, 0.12, 0.02);
+                                            if (tick4) {
+                                                lvl.sendParticles(ParticleTypes.NAUTILUS, px, elder.getY() + 0.9, pz, 1, 0.08, 0.15, 0.08, 0.02);
+                                            }
+                                        }
+                                    }
+                                    if (tick30) {
+                                        lvl.playSound(null, elder.getX(), elder.getY(), elder.getZ(),
+                                                SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, SoundSource.HOSTILE, 1.8f, 0.65f);
+                                    }
+                                    for (ServerPlayer sp : victimasAgua) {
+                                        Vec3 toElder = elder.position().subtract(sp.position());
+                                        double d = toElder.length();
+                                        if (d > 2.2 && d <= 16.0) {
+                                            Vec3 inward = toElder.scale(1.0 / d);
+                                            Vec3 tangent = new Vec3(-inward.z, 0.0, inward.x);
+                                            double factor = 0.65 + 0.35 * (1.0 - Math.min(1.0, d / 16.0));
+                                            Vec3 vel = sp.getDeltaMovement().add(
+                                                    inward.x * 0.095 * factor + tangent.x * 0.075 * factor,
+                                                    inward.y * 0.055 * factor,
+                                                    inward.z * 0.095 * factor + tangent.z * 0.075 * factor
+                                            );
+                                            if (vel.lengthSqr() > 0.42) {
+                                                vel = vel.normalize().scale(0.64);
+                                            }
+                                            sp.setDeltaMovement(vel);
+                                            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                                            lvl.sendParticles(ParticleTypes.BUBBLE, sp.getX(), sp.getY() + 0.8, sp.getZ(), 4, 0.35, 0.35, 0.35, 0.05);
+                                        }
+                                    }
+                                }
+                            }
+                            if (tick20 && elder.getHealth() <= elder.getMaxHealth() * 0.5F && !elder.entityTags().contains("rey_profundo_escoltas")) {
+                                elder.addTag("rey_profundo_escoltas");
+                                EntityType<?> gType = BuiltInRegistries.ENTITY_TYPE
+                                        .getOptional(Identifier.fromNamespaceAndPath("minecraft", "guardian")).orElse(null);
+                                if (gType != null) {
+                                    for (int i = 0; i < 2; i++) {
+                                        Entity g = gType.create(lvl, EntitySpawnReason.MOB_SUMMONED);
+                                        if (g != null) {
+                                            double ang = i * Math.PI;
+                                            g.setPos(elder.getX() + Math.cos(ang) * 2.2, elder.getY(), elder.getZ() + Math.sin(ang) * 2.2);
+                                            lvl.addFreshEntity(g);
+                                        }
+                                    }
+                                    lvl.playSound(null, elder.getX(), elder.getY(), elder.getZ(),
+                                            SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.HOSTILE, 1.4f, 0.8f);
+                                }
+                            }
+                        }
                     } else if (tick40 && entity instanceof Pillager pillager) {
                         if (CursosActivos.isEscopeta() && !pillager.entityTags().contains("escopeta_equipada")) {
                             equiparEscopetaPillager(pillager, lvl);
@@ -2633,8 +2854,13 @@ public class Ruleta_Hardcore implements ModInitializer {
                         prepararIllusioner(illusioner, lvl);
                     } else if (tick40 && CursosActivos.isAdivinaQuien() && entity instanceof Raider raider && !(entity instanceof Witch) && !raider.entityTags().contains("illusioner_spawn_evaluado")) {
                         raidersIllusioner.add(raider);
-                    } else if (tick40 && CursosActivos.isElVerdugo() && entity instanceof PiglinBrute brute && !brute.entityTags().contains("piglin_verdugo_evaluado")) {
-                        evaluarVerdugo(brute, lvl);
+                    } else if (entity instanceof PiglinBrute brute) {
+                        if (tick40 && CursosActivos.isElVerdugo() && !brute.entityTags().contains("piglin_verdugo_evaluado")) {
+                            evaluarVerdugo(brute, lvl);
+                        }
+                        if (brute.entityTags().contains("piglin_verdugo") && brute.getHealth() <= brute.getMaxHealth() * 0.5F) {
+                            procesarGiroVerdugo(brute, lvl, currentTick);
+                        }
                     } else if (tick10 && entity instanceof Phantom phantom) {
                         if (CursosActivos.isPhantomAlfa() && !phantom.entityTags().contains("phantom_alfa_evaluado")) {
                             evaluarPhantomAlfa(phantom);
@@ -2645,7 +2871,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         if (CursosActivos.isPhantomsRaptores()
                                 && !phantom.entityTags().contains("phantom_alfa")
                                 && !phantom.entityTags().contains("phantom_raptor_evaluado")) {
-                            configurarPhantomRaptor(phantom);
+                            evaluarPhantomRaptor(phantom);
                         }
                     } else if (tick40 && CursosActivos.isSpiderman() && entity instanceof Spider spider && !spider.entityTags().contains("spiderman_aplicado")) {
                         aplicarSpiderman(spider);
@@ -2681,31 +2907,82 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 && !ws.entityTags().contains("cazador_igneo")) {
                             prepararIntrusoCalaverico(ws, lvl);
                         }
-                    } else if (tick60 && CursosActivos.isAtaqueSlimes() && entity instanceof Slime slime
-                            && slime.entityTags().contains("slime_gigante_pantano") && slime.onGround()) {
-                        Player nearest = lvl.getNearestPlayer(
-                                slime.getX(), slime.getY(), slime.getZ(),
-                                32.0,
-                                e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
-                        );
-                        double vx = slime.getDeltaMovement().x;
-                        double vz = slime.getDeltaMovement().z;
-                        if (nearest != null) {
-                            double dx = nearest.getX() - slime.getX();
-                            double dz = nearest.getZ() - slime.getZ();
-                            double horiz = Math.sqrt(dx * dx + dz * dz);
-                            if (horiz > 0.01) {
-                                vx = (dx / horiz) * 0.95;
-                                vz = (dz / horiz) * 0.95;
+                    } else if (entity instanceof Slime slime
+                            && (slime.entityTags().contains("slime_gigante_pantano") || slime.entityTags().contains("slime_gigante"))) {
+                        UUID sid = slime.getUUID();
+                        boolean estabaEnAire = SLIME_GIGANTE_EN_AIRE.getOrDefault(sid, false);
+                        if (!slime.onGround()) {
+                            SLIME_GIGANTE_EN_AIRE.put(sid, true);
+                        } else if (estabaEnAire) {
+                            SLIME_GIGANTE_EN_AIRE.put(sid, false);
+                            long lastWave = ULTIMA_ONDA_SLIME_GIGANTE.getOrDefault(sid, -100L);
+                            if (currentTick - lastWave >= 18L) {
+                                ULTIMA_ONDA_SLIME_GIGANTE.put(sid, currentTick);
+                                double lx = slime.getX();
+                                double ly = slime.getY();
+                                if (lvl.getFluidState(slime.blockPosition()).is(net.minecraft.tags.FluidTags.WATER)
+                                        && lvl.getBlockState(slime.blockPosition().above()).isAir()) {
+                                    ly = slime.getBlockY() + 0.88;
+                                }
+                                double lz = slime.getZ();
+                                lvl.sendParticles(ParticleTypes.ITEM_SLIME, lx, ly + 0.4, lz, 55, 3.2, 0.35, 3.2, 0.22);
+                                lvl.playSound(null, lx, ly, lz, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 2.4f, 0.45f);
+
+                                // Onda circular 3D tipo Ritual de Revivir expandiéndose de 2.8 a 12.5 bloques y desvaneciéndose
+                                final double radioOnda = 12.5;
+                                OndaSueloPayload ondaPayload = new OndaSueloPayload(
+                                        lvl.dimension().identifier().toString(),
+                                        lx, ly, lz,
+                                        2.8f, (float) radioOnda,
+                                        1150,
+                                        0x3CFF4A
+                                );
+                                for (ServerPlayer viewer : lvl.players()) {
+                                    if (viewer.distanceToSqr(lx, ly, lz) <= 96.0 * 96.0) {
+                                        ServerPlayNetworking.send(viewer, ondaPayload);
+                                    }
+                                }
+
+                                AABB waveBox = new AABB(
+                                        lx - radioOnda, slime.getY() - 3.5, lz - radioOnda,
+                                        lx + radioOnda, slime.getY() + 4.5, lz + radioOnda
+                                );
+                                for (ServerPlayer sp : lvl.getEntitiesOfClass(ServerPlayer.class, waveBox,
+                                        p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+                                    double dx = sp.getX() - lx;
+                                    double dz = sp.getZ() - lz;
+                                    if (dx * dx + dz * dz <= radioOnda * radioOnda) {
+                                        sp.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 2));
+                                    }
+                                }
                             }
                         }
-                        slime.setDeltaMovement(vx, 1.45, vz);
-                        lvl.getChunkSource().sendToTrackingPlayers(slime, new ClientboundSetEntityMotionPacket(slime));
-                        lvl.playSound(null, slime.getX(), slime.getY(), slime.getZ(),
-                                SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 2.0f, 0.5f);
-                        lvl.sendParticles(ParticleTypes.ITEM_SLIME,
-                                slime.getX(), slime.getY() + 0.5, slime.getZ(),
-                                35, 1.5, 0.4, 1.5, 0.15);
+                        if (tick60 && slime.onGround()) {
+                            Player nearest = lvl.getNearestPlayer(
+                                    slime.getX(), slime.getY(), slime.getZ(),
+                                    32.0,
+                                    e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
+                            );
+                            double vx = slime.getDeltaMovement().x;
+                            double vz = slime.getDeltaMovement().z;
+                            if (nearest != null) {
+                                double dx = nearest.getX() - slime.getX();
+                                double dz = nearest.getZ() - slime.getZ();
+                                double horiz = Math.sqrt(dx * dx + dz * dz);
+                                if (horiz > 0.01) {
+                                    vx = (dx / horiz) * 0.95;
+                                    vz = (dz / horiz) * 0.95;
+                                }
+                            }
+                            slime.setDeltaMovement(vx, 1.45, vz);
+                            SLIME_GIGANTE_EN_AIRE.put(sid, true);
+                            lvl.getChunkSource().sendToTrackingPlayers(slime, new ClientboundSetEntityMotionPacket(slime));
+                            lvl.playSound(null, slime.getX(), slime.getY(), slime.getZ(),
+                                    SoundEvents.SLIME_JUMP, SoundSource.HOSTILE, 2.0f, 0.5f);
+                            lvl.sendParticles(ParticleTypes.ITEM_SLIME,
+                                    slime.getX(), slime.getY() + 0.5, slime.getZ(),
+                                    35, 1.5, 0.4, 1.5, 0.15);
+                        }
                     }
                 }
 
@@ -3648,6 +3925,18 @@ public class Ruleta_Hardcore implements ModInitializer {
         BOSS_BARS_ACTIVOS.clear();
     }
 
+    public static void evaluarPhantomRaptor(Phantom phantom) {
+        if (!CursosActivos.isPhantomsRaptores()) return;
+        if (phantom.entityTags().contains("phantom_alfa") || phantom.entityTags().contains("phantom_raptor")) return;
+        if (phantom.entityTags().contains("phantom_raptor_evaluado")) return;
+        phantom.addTag("phantom_raptor_evaluado");
+
+        // 35% de probabilidad de aparecer como Phantom Raptor, manteniendo Phantoms normales y sin bloquear Phantom Alfa
+        if (ThreadLocalRandom.current().nextFloat() < 0.35f) {
+            configurarPhantomRaptor(phantom);
+        }
+    }
+
     public static void configurarPhantomRaptor(Phantom phantom) {
         phantom.addTag("phantom_raptor_evaluado");
         phantom.addTag("phantom_raptor");
@@ -3687,6 +3976,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     || !tieneLineaFisicaRana(sLvl, sp, sp.getEyePosition(), sp.getEyePosition().add(0.0, 1.1, 0.0))) {
                 sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
                         SoundEvents.PHANTOM_BITE, SoundSource.HOSTILE, 1.3f, 0.7f);
+                sp.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 1));
                 sp.setDeltaMovement(0.0, -0.15, 0.0);
                 sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
                 it.remove();
@@ -3727,6 +4017,11 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 ESQUELETO_ARCO_ORIGINAL.put(id, skeleton.getMainHandItem().copy());
                                 skeleton.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
                                 skeleton.reassessWeaponGoal();
+                                Vec3 lunge = nearest.position().subtract(skeleton.position()).multiply(1.0, 0.0, 1.0);
+                                if (lunge.lengthSqr() > 1.0E-4) {
+                                    lunge = lunge.normalize().scale(0.62);
+                                    skeleton.setDeltaMovement(lunge.x, 0.22, lunge.z);
+                                }
                                 lvl.playSound(null, skeleton.getX(), skeleton.getY(), skeleton.getZ(),
                                         SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.HOSTILE, 0.9f, 1.2f);
                             }
@@ -3737,6 +4032,50 @@ public class Ruleta_Hardcore implements ModInitializer {
                         if (arcoOriginal != null) {
                             skeleton.setItemSlot(EquipmentSlot.MAINHAND, arcoOriginal);
                             skeleton.reassessWeaponGoal();
+                        }
+                    }
+                }
+
+                // Bruja Reflejante (Nivel 2): Support mágico que mantiene escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera
+                if (CursosActivos.isBrujaReflejante() && currentTick % 20 == 0 && entity instanceof Witch witch) {
+                    UUID witchId = witch.getUUID();
+                    long lastAura = ULTIMO_AURA_BRUJA_REFLEJANTE.getOrDefault(witchId, -200L);
+                    if (currentTick - lastAura >= 40L) {
+                        ULTIMO_AURA_BRUJA_REFLEJANTE.put(witchId, currentTick);
+                        int actuales = 0;
+                        Iterator<Map.Entry<UUID, UUID>> checkIt = ESCUDO_REFLEJANTE_BRUJA.entrySet().iterator();
+                        while (checkIt.hasNext()) {
+                            Map.Entry<UUID, UUID> e = checkIt.next();
+                            if (witchId.equals(e.getValue())) {
+                                Entity prot = lvl.getEntity(e.getKey());
+                                if (prot instanceof LivingEntity le && le.isAlive()) {
+                                    actuales++;
+                                } else {
+                                    checkIt.remove();
+                                }
+                            }
+                        }
+                        if (actuales < 3) {
+                            List<Monster> aliados = lvl.getEntitiesOfClass(
+                                    Monster.class,
+                                    witch.getBoundingBox().inflate(12.0),
+                                    m -> !(m instanceof Witch) && m.isAlive() && !tieneEscudoReflejante(m, lvl)
+                            );
+                            if (!aliados.isEmpty()) {
+                                aliados.sort(Comparator.comparingDouble(witch::distanceToSqr));
+                                int nuevos = 0;
+                                for (Monster aliado : aliados) {
+                                    if (actuales + nuevos >= 3) break;
+                                    ESCUDO_REFLEJANTE_BRUJA.put(aliado.getUUID(), witchId);
+                                    lvl.sendParticles(ParticleTypes.ENCHANT, aliado.getX(), aliado.getY() + 1.1, aliado.getZ(), 18, 0.35, 0.45, 0.35, 0.2);
+                                    nuevos++;
+                                }
+                                if (nuevos > 0) {
+                                    lvl.sendParticles(ParticleTypes.WITCH, witch.getX(), witch.getY() + 1.0, witch.getZ(), 18, 0.5, 0.4, 0.5, 0.05);
+                                    lvl.playSound(null, witch.getX(), witch.getY(), witch.getZ(),
+                                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.2f, 1.25f);
+                                }
+                            }
                         }
                     }
                 }
@@ -3880,8 +4219,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         elderGuardian.addTag("rey_profundo_aplicado");
         AttributeInstance healthAttr = elderGuardian.getAttribute(Attributes.MAX_HEALTH);
         if (healthAttr != null) {
-            healthAttr.setBaseValue(100.0);
-            elderGuardian.setHealth(100.0f);
+            healthAttr.setBaseValue(170.0);
+            elderGuardian.setHealth(170.0f);
         }
     }
 
@@ -3926,10 +4265,26 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         boolean menosDe25Vida = golem.getHealth() < (golem.getMaxHealth() * 0.25f);
         if (menosDe25Vida) {
-            // Al tener menos del 25% de vida, ataca a cualquier ser con vida a su alrededor
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, golem.getX(), golem.getY() + 1.5, golem.getZ(), 8, 0.5, 0.6, 0.5, 0.06);
             LivingEntity currentTarget = golem.getTarget();
             if (currentTarget != null && currentTarget.isAlive() && currentTarget != golem
                     && !(currentTarget instanceof Player p && (p.isCreative() || p.isSpectator()))) {
+                double dy = currentTarget.getY() - golem.getY();
+                if (dy >= 1.5 && dy <= 4.0 && golem.distanceToSqr(currentTarget) <= 16.0 && golem.onGround()) {
+                    BlockPos basePilar = currentTarget.blockPosition().below();
+                    for (int yOff = 0; yOff >= -2; yOff--) {
+                        BlockPos bp = basePilar.offset(0, yOff, 0);
+                        BlockState bs = level.getBlockState(bp);
+                        if (!bs.isAir() && bs.getDestroySpeed(level, bp) >= 0.0F && bs.getDestroySpeed(level, bp) < 20.0F) {
+                            level.destroyBlock(bp, true);
+                        }
+                    }
+                    Vec3 leap = currentTarget.position().subtract(golem.position()).multiply(1.0, 0.0, 1.0);
+                    leap = leap.lengthSqr() > 1.0E-4 ? leap.normalize().scale(0.45) : Vec3.ZERO;
+                    golem.setDeltaMovement(leap.x, 0.52, leap.z);
+                    level.playSound(null, golem.getX(), golem.getY(), golem.getZ(),
+                            SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 1.4f, 0.65f);
+                }
                 return;
             }
             List<LivingEntity> cercanos = level.getEntitiesOfClass(
@@ -4462,8 +4817,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         }
         AttributeInstance hpAttr = brute.getAttribute(Attributes.MAX_HEALTH);
         if (hpAttr != null) {
-            hpAttr.setBaseValue(100.0);
-            brute.setHealth(100.0f);
+            hpAttr.setBaseValue(160.0);
+            brute.setHealth(160.0f);
         }
 
         ItemStack axe = new ItemStack(Items.NETHERITE_AXE);
@@ -4476,13 +4831,70 @@ public class Ruleta_Hardcore implements ModInitializer {
         brute.setDropChance(EquipmentSlot.MAINHAND, 0.08f);
     }
 
+    private static void procesarGiroVerdugo(PiglinBrute brute, ServerLevel level, long currentTick) {
+        UUID id = brute.getUUID();
+        int windup = VERDUGO_GIRO_WINDUP.getOrDefault(id, 0);
+        if (windup > 0) {
+            windup--;
+            VERDUGO_GIRO_WINDUP.put(id, windup);
+            brute.getNavigation().stop();
+            brute.setYRot(brute.getYRot() + 32.0F);
+            brute.yBodyRot = brute.getYRot();
+            double ang = (windup * 0.65);
+            level.sendParticles(ParticleTypes.CRIT,
+                    brute.getX() + Math.cos(ang) * 2.2, brute.getY() + 1.1, brute.getZ() + Math.sin(ang) * 2.2,
+                    4, 0.15, 0.15, 0.15, 0.05);
+            if (windup == 0) {
+                VERDUGO_GIRO_WINDUP.remove(id);
+                ULTIMO_GIRO_VERDUGO.put(id, currentTick);
+                level.playSound(null, brute.getX(), brute.getY(), brute.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 2.0f, 0.55f);
+                level.sendParticles(ParticleTypes.SWEEP_ATTACK, brute.getX(), brute.getY() + 1.1, brute.getZ(), 10, 2.2, 0.2, 2.2, 0.0);
+                for (ServerPlayer sp : level.getEntitiesOfClass(ServerPlayer.class, brute.getBoundingBox().inflate(4.5),
+                        p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+                    if (sp.distanceToSqr(brute) <= 20.25) {
+                        if (sp.isBlocking()) {
+                            sp.getCooldowns().addCooldown(sp.getUseItem(), 100);
+                            sp.stopUsingItem();
+                            level.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.3f, 0.8f);
+                        }
+                        sp.hurtServer(level, level.damageSources().mobAttack(brute), 10.0F);
+                        Vec3 push = sp.position().subtract(brute.position()).multiply(1.0, 0.0, 1.0);
+                        push = push.lengthSqr() > 1.0E-4 ? push.normalize().scale(1.35) : new Vec3(1.0, 0.0, 0.0);
+                        sp.setDeltaMovement(push.x, 0.42, push.z);
+                        sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                    }
+                }
+            }
+            return;
+        }
+
+        long lastSpin = ULTIMO_GIRO_VERDUGO.getOrDefault(id, -300L);
+        if (currentTick - lastSpin >= 180L) {
+            Player cercano = level.getNearestPlayer(brute.getX(), brute.getY(), brute.getZ(), 4.5,
+                    e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator());
+            if (cercano != null) {
+                VERDUGO_GIRO_WINDUP.put(id, 20);
+                level.playSound(null, brute.getX(), brute.getY(), brute.getZ(),
+                        SoundEvents.PIGLIN_BRUTE_ANGRY, SoundSource.HOSTILE, 1.8f, 0.55f);
+            }
+        }
+    }
+
     public static void evaluarPhantomAlfa(Phantom phantom) {
         if (!CursosActivos.isPhantomAlfa()) return;
         if (phantom.entityTags().contains("phantom_alfa_evaluado") || phantom.entityTags().contains("phantom_raptor")) return;
-        if (CursosActivos.isPhantomsRaptores() && ThreadLocalRandom.current().nextFloat() < 0.50f) {
-            phantom.addTag("phantom_alfa_evaluado");
-            configurarPhantomRaptor(phantom);
-            return;
+        phantom.addTag("phantom_alfa_evaluado");
+        if (CursosActivos.isPhantomsRaptores()) {
+            float roll = ThreadLocalRandom.current().nextFloat();
+            if (roll < 0.35f) {
+                configurarPhantomRaptor(phantom);
+                return;
+            } else if (roll < 0.60f) {
+                phantom.addTag("phantom_raptor_evaluado");
+                return;
+            }
         }
         configurarPhantomAlfa(phantom);
     }
@@ -4701,6 +5113,49 @@ public class Ruleta_Hardcore implements ModInitializer {
         double dz = target.getZ() - endermite.getZ();
         double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist < 2.5 || dist > 20.0) return;
+
+        // Parpadeo corto tipo Enderman (cada ~6s) ÚNICAMENTE cuando el jugador realmente está huyendo
+        if (dist >= 8.0 && dist <= 22.0) {
+            long lastBlink = ULTIMO_PARPADEO_ENDERMITE.getOrDefault(endermite.getUUID(), -200L);
+            if (currentTick - lastBlink >= 120L) {
+                Vec3 known = target.getKnownMovement();
+                Vec3 horizMove = new Vec3(known.x, 0.0, known.z);
+                double horizSpeed = horizMove.length();
+                double horizDist = Math.sqrt(dx * dx + dz * dz);
+                if (horizSpeed >= 0.11 && horizDist > 0.5) {
+                    Vec3 fleeDir = horizMove.scale(1.0 / horizSpeed);
+                    Vec3 awayFromMite = new Vec3(dx / horizDist, 0.0, dz / horizDist);
+                    // Solo parpadea si el vector de movimiento del jugador se aleja claramente del Giga-Endermite
+                    if (fleeDir.dot(awayFromMite) >= 0.55) {
+                        double bx = target.getX() + fleeDir.x * 3.8;
+                        double bz = target.getZ() + fleeDir.z * 3.8;
+                        double moveDistSq = (bx - endermite.getX()) * (bx - endermite.getX())
+                                + (bz - endermite.getZ()) * (bz - endermite.getZ());
+                        if (moveDistSq >= 20.25) {
+                            BlockPos baseDest = new BlockPos((int) Math.floor(bx), (int) Math.floor(target.getY()), (int) Math.floor(bz));
+                            BlockPos validDest = null;
+                            for (int oy = 1; oy >= -2; oy--) {
+                                BlockPos cand = baseDest.offset(0, oy, 0);
+                                if (level.getBlockState(cand.below()).isSolid()
+                                        && !level.getBlockState(cand).isSolid()
+                                        && !level.getBlockState(cand.above()).isSolid()) {
+                                    validDest = cand;
+                                    break;
+                                }
+                            }
+                            if (validDest != null) {
+                                ULTIMO_PARPADEO_ENDERMITE.put(endermite.getUUID(), currentTick);
+                                level.sendParticles(ParticleTypes.PORTAL, endermite.getX(), endermite.getY() + 0.8, endermite.getZ(), 28, 0.6, 0.6, 0.6, 0.2);
+                                endermite.teleportTo(bx, validDest.getY(), bz);
+                                level.sendParticles(ParticleTypes.REVERSE_PORTAL, bx, validDest.getY() + 0.8, bz, 32, 0.6, 0.6, 0.6, 0.15);
+                                level.playSound(null, bx, validDest.getY(), bz, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.4f, 0.65f);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         long phase = currentTick % 80;
         if (phase == 40) {
@@ -6237,21 +6692,70 @@ public class Ruleta_Hardcore implements ModInitializer {
         vindicator.setDropChance(EquipmentSlot.HEAD, 0.03f);
     }
 
-    public static void procesarCarreraFreneticaBerserker(Vindicator vindicator, ServerLevel level) {
+    public static void procesarCarreraFreneticaBerserker(Vindicator vindicator, ServerLevel level, long currentTick) {
         Player nearest = level.getNearestPlayer(
                 vindicator.getX(), vindicator.getY(), vindicator.getZ(),
-                15.0,
+                16.0,
                 e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
         );
+        UUID vid = vindicator.getUUID();
         if (nearest != null) {
-            if (vindicator.getTarget() == null || !vindicator.getTarget().isAlive()) {
+            if (vindicator.getTarget() != nearest) {
                 vindicator.setTarget(nearest);
             }
-            // Carrera Frenética (+60% de velocidad = Speed III)
-            vindicator.addEffect(new MobEffectInstance(MobEffects.SPEED, 30, 2, false, false));
-            level.sendParticles(ParticleTypes.ANGRY_VILLAGER,
-                    vindicator.getX(), vindicator.getY() + 1.8, vindicator.getZ(),
-                    1, 0.2, 0.2, 0.2, 0.0);
+            // Mantener postura agresiva para que NUNCA esconda el hacha al fallar el pathfinding contra un pilar
+            vindicator.setAggressive(true);
+
+            double dy = nearest.getY() - vindicator.getY();
+            double dx = nearest.getX() - vindicator.getX();
+            double dz = nearest.getZ() - vindicator.getZ();
+            double hDistSq = dx * dx + dz * dz;
+
+            if (dy >= 1.4 && dy <= 4.2 && hDistSq <= 25.0 && vindicator.onGround()) {
+                long lastLeap = ULTIMO_SALTO_BERSERKER.getOrDefault(vid, -200L);
+                if (currentTick - lastLeap >= 65L) {
+                    ULTIMO_SALTO_BERSERKER.put(vid, currentTick);
+                    BERSERKER_SALTO_ACTIVO.put(vid, currentTick + 28L);
+                    Vec3 dir = new Vec3(dx, 0.0, dz);
+                    dir = dir.lengthSqr() > 1.0E-4 ? dir.normalize().scale(0.48) : Vec3.ZERO;
+                    vindicator.lookAt(EntityAnchorArgument.Anchor.EYES, nearest.getEyePosition());
+                    vindicator.setDeltaMovement(dir.x, 0.78, dir.z);
+                    level.getChunkSource().sendToTrackingPlayers(vindicator, new ClientboundSetEntityMotionPacket(vindicator));
+                    level.playSound(null, vindicator.getX(), vindicator.getY(), vindicator.getZ(),
+                            SoundEvents.VINDICATOR_CELEBRATE, SoundSource.HOSTILE, 1.3f, 0.8f);
+                }
+            }
+
+            // Golpe aéreo durante el salto anti-pilares para alcanzar y derribar jugadores sobre pilares de 3 bloques
+            Long leapUntil = BERSERKER_SALTO_ACTIVO.get(vid);
+            if (leapUntil != null) {
+                if (currentTick > leapUntil || (vindicator.onGround() && currentTick > ULTIMO_SALTO_BERSERKER.getOrDefault(vid, 0L) + 6L)) {
+                    BERSERKER_SALTO_ACTIVO.remove(vid);
+                } else {
+                    vindicator.lookAt(EntityAnchorArgument.Anchor.EYES, nearest.getEyePosition());
+                    boolean enAlcanceAereo = vindicator.getBoundingBox().inflate(1.35, 1.15, 1.35).intersects(nearest.getBoundingBox());
+                    if (enAlcanceAereo && tieneLineaFisicaRana(level, vindicator, vindicator.getEyePosition(), nearest.getEyePosition())) {
+                        BERSERKER_SALTO_ACTIVO.remove(vid);
+                        vindicator.swingForAttack(net.minecraft.world.InteractionHand.MAIN_HAND);
+                        vindicator.doHurtTarget(level, nearest);
+                        if (nearest instanceof ServerPlayer sp) {
+                            Vec3 kb = new Vec3(dx, 0.0, dz);
+                            kb = kb.lengthSqr() > 1.0E-4 ? kb.normalize().scale(0.75) : new Vec3(0.5, 0.0, 0.0);
+                            sp.setDeltaMovement(kb.x, 0.36, kb.z);
+                            sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                        }
+                    }
+                }
+            }
+
+            if (currentTick % 10 == 0) {
+                vindicator.addEffect(new MobEffectInstance(MobEffects.SPEED, 35, 2, false, false));
+                level.sendParticles(ParticleTypes.ANGRY_VILLAGER,
+                        vindicator.getX(), vindicator.getY() + 1.8, vindicator.getZ(),
+                        1, 0.2, 0.2, 0.2, 0.0);
+            }
+        } else {
+            BERSERKER_SALTO_ACTIVO.remove(vid);
         }
     }
 
@@ -6356,7 +6860,12 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
         }
 
-        // 2. Invoca periódicamente mini-strays congelados armados con hachas de piedra (cada 6 segundos = 120 ticks)
+        // 2. Por debajo del 40% de vida, conjura un anillo temporal de pilares de hielo (4s) alrededor del jugador
+        if (nigromante.getHealth() <= nigromante.getMaxHealth() * 0.40F && dist <= 20.0) {
+            conjurarAnilloHieloNigromante(nigromante, target, level, currentTick);
+        }
+
+        // 3. Invoca periódicamente mini-strays congelados armados con hachas de piedra (cada 6 segundos = 120 ticks)
         if (currentTick % 120 == 0) {
             List<Stray> minions = level.getEntitiesOfClass(
                     Stray.class,
@@ -6624,6 +7133,16 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         double bellyX = creeper.getX();
         double bellyY = creeper.getY() + 0.65;
+        if (temp >= 70) {
+            level.sendParticles(ParticleTypes.FLAME, bellyX, creeper.getY() + 1.85, creeper.getZ(), 6, 0.35, 0.25, 0.35, 0.06);
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, bellyX, creeper.getY() + 1.95, creeper.getZ(), 3, 0.25, 0.15, 0.25, 0.04);
+        }
+        if (temp >= 85 && currentTick % 10 == 0) {
+            float pitch = 1.0F + ((temp - 85) / 15.0F) * 0.9F;
+            level.playSound(null, creeper.getX(), creeper.getY(), creeper.getZ(),
+                    SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 1.3F, pitch);
+            level.sendParticles(ParticleTypes.LAVA, bellyX, creeper.getY() + 1.2, creeper.getZ(), 5, 0.4, 0.4, 0.4, 0.08);
+        }
         double bellyZ = creeper.getZ();
         double headY = creeper.getY() + 1.6;
 
@@ -6967,7 +7486,131 @@ public class Ruleta_Hardcore implements ModInitializer {
         colosoSlamCooldowns.clear();
         colosoSlamWindups.clear();
         colosoAntiTowerCooldowns.clear();
+        COLOSO_SEGUNDO_PULSO.clear();
+        ESCUDO_REFLEJANTE_BRUJA.clear();
+        ULTIMO_AURA_BRUJA_REFLEJANTE.clear();
+        ULTIMO_PISOTON_RAVAGER.clear();
+        ULTIMO_CHILLIDO_MURCIELAGO.clear();
+        SLIME_GIGANTE_EN_AIRE.clear();
+        ULTIMA_ONDA_SLIME_GIGANTE.clear();
+        BARCOS_ACIDOS_SEGUNDOS.clear();
+        ULTIMO_GIRO_VERDUGO.clear();
+        VERDUGO_GIRO_WINDUP.clear();
+        ULTIMO_ANILLO_NIGROMANTE.clear();
+        ULTIMO_PARPADEO_ENDERMITE.clear();
+        ULTIMO_SALTO_BERSERKER.clear();
+        BERSERKER_SALTO_ACTIVO.clear();
+        HIELO_TEMPORAL_NIGROMANTE.clear();
         RITUALES_REVIVIR_ACTIVOS.clear();
+    }
+
+    private static void conjurarAnilloHieloNigromante(Stray nigromante, Player target, ServerLevel level, long currentTick) {
+        long lastRing = ULTIMO_ANILLO_NIGROMANTE.getOrDefault(nigromante.getUUID(), -400L);
+        if (currentTick - lastRing < 180L) return;
+        ULTIMO_ANILLO_NIGROMANTE.put(nigromante.getUUID(), currentTick);
+
+        BlockPos center = target.blockPosition();
+        long expira = currentTick + 80L;
+        int[][] offsets = {
+                {2, 0}, {-2, 0}, {0, 2}, {0, -2},
+                {2, 1}, {2, -1}, {-2, 1}, {-2, -1},
+                {1, 2}, {-1, 2}, {1, -2}, {-1, -2}
+        };
+        int colocados = 0;
+        for (int[] off : offsets) {
+            BlockPos baseCol = center.offset(off[0], 0, off[1]);
+            BlockPos groundBase = null;
+            for (int dy = 1; dy >= -2; dy--) {
+                BlockPos cand = baseCol.offset(0, dy, 0);
+                BlockState below = level.getBlockState(cand.below());
+                BlockState cur = level.getBlockState(cand);
+                if (level.isLoaded(cand) && !below.isAir() && below.isSolid()
+                        && (cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(cand) == null) {
+                    groundBase = cand;
+                    break;
+                }
+            }
+            if (groundBase == null) continue;
+            for (int h = 0; h < 3; h++) {
+                BlockPos bp = groundBase.above(h);
+                if (!level.isLoaded(bp) || level.getBlockEntity(bp) != null) continue;
+                BlockState prev = level.getBlockState(bp);
+                if (prev.isAir() || prev.canBeReplaced()) {
+                    BlockState iceBlock = (h == 2) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState();
+                    level.setBlock(bp, iceBlock, Block.UPDATE_ALL);
+                    HIELO_TEMPORAL_NIGROMANTE.add(new HieloTemporal(level, bp, prev, expira));
+                    colocados++;
+                }
+            }
+        }
+        if (colocados > 0) {
+            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.GLASS_PLACE, SoundSource.HOSTILE, 1.8f, 0.6f);
+            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.HOSTILE, 1.5f, 1.35f);
+            level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + 1.2, target.getZ(), 48, 2.2, 1.2, 2.2, 0.06);
+        }
+    }
+
+    public static boolean tieneEscudoReflejante(LivingEntity entity, ServerLevel level) {
+        UUID witchId = ESCUDO_REFLEJANTE_BRUJA.get(entity.getUUID());
+        if (witchId == null) return false;
+        Entity witchEnt = level.getEntity(witchId);
+        if (witchEnt instanceof Witch witch && witch.isAlive()) {
+            return true;
+        }
+        ESCUDO_REFLEJANTE_BRUJA.remove(entity.getUUID());
+        return false;
+    }
+
+    public static void emitirDestelloEscudoMagico(ServerLevel level, LivingEntity defender, Vec3 impactPos) {
+        level.sendParticles(ParticleTypes.WITCH, defender.getX(), defender.getY() + 1.1, defender.getZ(), 28, 0.45, 0.55, 0.45, 0.08);
+        level.sendParticles(ParticleTypes.ENCHANT, defender.getX(), defender.getY() + 1.2, defender.getZ(), 36, 0.55, 0.55, 0.55, 0.35);
+        level.sendParticles(ParticleTypes.END_ROD, impactPos.x, impactPos.y, impactPos.z, 22, 0.30, 0.30, 0.30, 0.08);
+        level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.4f, 1.35f);
+        level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.3f, 1.3f);
+    }
+
+    private static void lanzarBrasasColoso(IronGolem golem, LivingEntity target, ServerLevel level) {
+        double sx = golem.getX();
+        double sy = golem.getY() + 2.1;
+        double sz = golem.getZ();
+
+        Vec3 baseHoriz;
+        double targetGroundY;
+        if (target != null && target.isAlive()) {
+            Vec3 toTgt = new Vec3(target.getX() - sx, 0.0, target.getZ() - sz);
+            baseHoriz = toTgt.lengthSqr() > 1.0E-4 ? toTgt.normalize() : golem.getViewVector(1.0F).multiply(1.0, 0.0, 1.0).normalize();
+            targetGroundY = target.getY() + 0.35;
+        } else {
+            Vec3 v = golem.getViewVector(1.0F);
+            baseHoriz = new Vec3(v.x, 0.0, v.z).lengthSqr() > 1.0E-4 ? new Vec3(v.x, 0.0, v.z).normalize() : new Vec3(1.0, 0.0, 0.0);
+            targetGroundY = golem.getY() + 0.2;
+        }
+
+        double horizDist = (target != null) ? Math.max(4.0, Math.min(9.0, Math.sqrt((target.getX() - sx) * (target.getX() - sx) + (target.getZ() - sz) * (target.getZ() - sz)))) : 5.5;
+        level.playSound(null, sx, sy, sz, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 2.0f, 0.55f);
+        level.sendParticles(ParticleTypes.LAVA, sx, sy, sz, 18, 0.6, 0.4, 0.6, 0.12);
+
+        double[] fanDegs = {-28.0, 0.0, 28.0};
+        for (double deg : fanDegs) {
+            double rad = Math.toRadians(deg);
+            double cos = Math.cos(rad);
+            double sin = Math.sin(rad);
+            double rx = baseHoriz.x * cos - baseHoriz.z * sin;
+            double rz = baseHoriz.x * sin + baseHoriz.z * cos;
+
+            // Apuntar hacia el suelo en abanico frontal para que las 3 brasas estallen visiblemente en el campo de batalla
+            double aimX = sx + rx * horizDist;
+            double aimZ = sz + rz * horizDist;
+            Vec3 dir = new Vec3(aimX - sx, targetGroundY - sy, aimZ - sz).normalize();
+
+            net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball ember =
+                    new net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball(level, golem, dir);
+            ember.addTag("brasa_coloso");
+            ember.setPos(sx + rx * 1.35, sy, sz + rz * 1.35);
+            level.addFreshEntity(ember);
+        }
     }
 
     private static void purgarMapasEntidadesMuertas(MinecraftServer server) {
@@ -6984,6 +7627,20 @@ public class Ruleta_Hardcore implements ModInitializer {
         colosoSlamCooldowns.keySet().retainAll(idsVivos);
         colosoSlamWindups.keySet().retainAll(idsVivos);
         colosoAntiTowerCooldowns.keySet().retainAll(idsVivos);
+        COLOSO_SEGUNDO_PULSO.keySet().retainAll(idsVivos);
+        BARCOS_ACIDOS_SEGUNDOS.keySet().retainAll(idsVivos);
+        ESCUDO_REFLEJANTE_BRUJA.entrySet().removeIf(e -> !uuidsVivos.contains(e.getKey()) || !uuidsVivos.contains(e.getValue()));
+        ULTIMO_AURA_BRUJA_REFLEJANTE.keySet().retainAll(uuidsVivos);
+        ULTIMO_PISOTON_RAVAGER.keySet().retainAll(uuidsVivos);
+        ULTIMO_CHILLIDO_MURCIELAGO.keySet().retainAll(uuidsVivos);
+        SLIME_GIGANTE_EN_AIRE.keySet().retainAll(uuidsVivos);
+        ULTIMA_ONDA_SLIME_GIGANTE.keySet().retainAll(uuidsVivos);
+        ULTIMO_GIRO_VERDUGO.keySet().retainAll(uuidsVivos);
+        VERDUGO_GIRO_WINDUP.keySet().retainAll(uuidsVivos);
+        ULTIMO_ANILLO_NIGROMANTE.keySet().retainAll(uuidsVivos);
+        ULTIMO_PARPADEO_ENDERMITE.keySet().retainAll(uuidsVivos);
+        ULTIMO_SALTO_BERSERKER.keySet().retainAll(uuidsVivos);
+        BERSERKER_SALTO_ACTIVO.keySet().retainAll(uuidsVivos);
         ULTIMA_INVOCACION_BRUJA.keySet().retainAll(uuidsVivos);
         ESQUELETO_ARCO_ORIGINAL.keySet().retainAll(uuidsVivos);
         ESQUELETO_EVALUADO_MELEE.retainAll(uuidsVivos);
@@ -7352,11 +8009,28 @@ public class Ruleta_Hardcore implements ModInitializer {
             level.sendParticles(ParticleTypes.LAVA, golem.getX(), golem.getY() + 0.1, golem.getZ(), 3, 0.5, 0.1, 0.5, 0.05);
 
             if (slamWindup == 0) {
-                // ¡MOMENTO DE IMPACTO DEL GOLPE SÍSMICO!
                 ejecutarImpactoSismicoColoso(golem, level);
-                colosoSlamCooldowns.put(golemId, 180); // 9 segundos de enfriamiento
+                if (golem.getHealth() <= golem.getMaxHealth() * 0.40F) {
+                    COLOSO_SEGUNDO_PULSO.put(golemId, 22);
+                    lanzarBrasasColoso(golem, target, level);
+                }
+                colosoSlamCooldowns.put(golemId, 180);
             }
             return;
+        }
+
+        int segundoPulso = COLOSO_SEGUNDO_PULSO.getOrDefault(golemId, 0);
+        if (segundoPulso > 0) {
+            segundoPulso--;
+            if (segundoPulso == 0) {
+                COLOSO_SEGUNDO_PULSO.remove(golemId);
+                ejecutarImpactoSismicoColoso(golem, level);
+            } else {
+                COLOSO_SEGUNDO_PULSO.put(golemId, segundoPulso);
+                if (segundoPulso % 4 == 0) {
+                    level.sendParticles(ParticleTypes.FLAME, golem.getX(), golem.getY() + 0.25, golem.getZ(), 10, 1.2, 0.15, 1.2, 0.05);
+                }
+            }
         }
 
         if (slamCooldown > 0) {

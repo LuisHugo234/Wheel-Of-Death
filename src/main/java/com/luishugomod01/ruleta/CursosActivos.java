@@ -830,7 +830,7 @@ public class CursosActivos {
             lista.add(Component.literal("  §f🕸 TELARAÑA AL FALLO:§r Cuando una araña salta sobre ti, coloca una telaraña temporal en tus pies por 2.5 segundos."));
         }
         if (brujaReflejante) {
-            lista.add(Component.literal("  §d🔮 BRUJA REFLEJANTE:§r Las brujas tienen un 30% de probabilidad de reflejar flechas y tridentes de vuelta hacia ti."));
+            lista.add(Component.literal("  §d🔮 BRUJA REFLEJANTE:§r Las brujas tienen 30% de reflejar proyectiles y mantienen un escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera."));
         }
         if (gritoPrimal) {
             lista.add(Component.literal("  §5🔊 GRITO PRIMAL:§r Los Endermans aturden al jugador que atacan y lo dejan sordo por 30s tras enojarse."));
@@ -1028,7 +1028,7 @@ public class CursosActivos {
             lista.add(Component.literal("  §5☠ BRUJAS NIGROMANTES:§r Las brujas invocan grupos de 3 zombis bebés con mitad de vida en combate cada 20 segundos."));
         }
         if (phantomsRaptores) {
-            lista.add(Component.literal("  §4🦅 PHANTOMS RAPTORES:§r Phantoms rojizos más grandes con 15% de probabilidad al atacar de levantarte hasta 8 bloques y soltarte."));
+            lista.add(Component.literal("  §4🦅 PHANTOMS RAPTORES:§r 35% de los Phantoms aparecen como Raptores rojizos que siempre te elevan hasta 13 bloques en cada golpe."));
         }
         return lista;
     }
@@ -1076,7 +1076,7 @@ public class CursosActivos {
         if (infestacionMinera) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Infestación Minera", "En las paredes de las Mineshafts se generan bloques de lepisma."));
         if (mineriaInestable) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Minería Inestable", "5% de probabilidad de pequeña explosión sin destruir bloques al minar."));
         if (telaranaAlFallo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Telaraña al Fallo", "Cuando una araña salta sobre un jugador, coloca una telaraña temporal por 2.5s."));
-        if (brujaReflejante) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Bruja Reflejante", "30% de probabilidad de que las brujas repelan proyectiles de vuelta hacia el jugador."));
+        if (brujaReflejante) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Bruja Reflejante", "30% de reflejar proyectiles y mantiene escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera."));
         if (gritoPrimal) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Grito Primal", "Los Endermans aturden al jugador que atacan y lo dejan sordo durante 30 segundos tras enojarse."));
 
         // Nivel 3
@@ -1099,7 +1099,7 @@ public class CursosActivos {
         if (creeperAvispon) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(3, "Creeper Avispón", "Pequeños creepers voladores del tamaño de una abeja bebé. Al detonar no rompen bloques e infligen 2/3 de daño."));
         if (hombreRoca) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(3, "Hombre Roca", "Aparece día y noche (80 HP, 4 armadura) arrojando rocas gigantes que infligen 13 de daño, Lentitud II y desactivan escudo."));
         if (brujasNigromantes) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(3, "Brujas Nigromantes", "Las brujas invocan grupos de 3 zombis bebés con mitad de vida durante el combate cada 20 segundos."));
-        if (phantomsRaptores) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(3, "Phantoms Raptores", "Phantoms rojizos más grandes que tienen 15% de probabilidad al atacar de levantarte hasta 8 bloques y soltarte."));
+        if (phantomsRaptores) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(3, "Phantoms Raptores", "35% de los Phantoms aparecen como Raptores rojizos que te elevan hasta 13 bloques en cada golpe."));
 
         // Nivel 4
         if (danoColateral) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Daño Colateral", "Las Ender Pearls hacen x3 su daño original e ignoran armadura."));
@@ -1107,7 +1107,7 @@ public class CursosActivos {
         if (contaminacion) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "¿Contaminación?", "Por encima de la capa 160 hay niebla verde que inflige Veneno V."));
         if (congelacionProfunda) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Congelación Profunda", "Estar en nieve sin calor por >15s reduce velocidad a la mitad y causa daño."));
         if (escopeta) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Escopeta", "Pillagers armados con Multidisparo VI, Carga Rápida II y Perforación V."));
-        if (reyDeLoProfundo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Rey de lo Profundo", "Elder Guardian con 100 HP y rayo acumulativo de Debilidad."));
+        if (reyDeLoProfundo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Rey de lo Profundo", "Elder Guardian (170 HP) con rayo acumulativo, remolino acuático y 2 Guardianes escolta al 50% HP."));
         if (ataqueSlimes) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Ataque a los Slimes", "5% de probabilidad de Slime Gigante en pantanos con x2.5 de daño y mega salto."));
         if (tensionMuscular) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Tensión Muscular", "Tensar arco/ballesta >3s provoca fatiga, temblor de puntería y Debilidad II."));
         if (colosalFusion) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Colosal de Fusión", "Magma Cubes colosales en el Nether que crean cráteres de magma al aterrizar y lanzan crías al morir."));

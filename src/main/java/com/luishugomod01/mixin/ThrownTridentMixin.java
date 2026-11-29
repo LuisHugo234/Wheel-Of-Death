@@ -64,42 +64,41 @@ public abstract class ThrownTridentMixin {
             return;
         }
 
-        if (CursosActivos.isBrujaReflejante()
-                && hitResult.getEntity() instanceof Witch witch
-                && witch.isAlive()
-                && ThreadLocalRandom.current().nextFloat() < 0.30f) {
-            serverLevel.sendParticles(ParticleTypes.WITCH, witch.getX(), witch.getY() + 1.1, witch.getZ(), 35, 0.45, 0.55, 0.45, 0.08);
-            serverLevel.sendParticles(ParticleTypes.ENCHANT, witch.getX(), witch.getY() + 1.2, witch.getZ(), 40, 0.5, 0.5, 0.5, 0.4);
-            serverLevel.playSound(null, witch.getX(), witch.getY(), witch.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.4f, 1.3f);
-            serverLevel.playSound(null, witch.getX(), witch.getY(), witch.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.HOSTILE, 1.2f, 1.2f);
+        if (CursosActivos.isBrujaReflejante() && hitResult.getEntity() instanceof LivingEntity defender && defender.isAlive()) {
+            boolean esBruja = defender instanceof Witch;
+            boolean tieneEscudoSupport = !esBruja && Ruleta_Hardcore.tieneEscudoReflejante(defender, serverLevel);
+            float chance = esBruja ? 0.30f : (tieneEscudoSupport ? 0.35f : 0.0f);
+            if (chance > 0.0f && ThreadLocalRandom.current().nextFloat() < chance) {
+                Ruleta_Hardcore.emitirDestelloEscudoMagico(serverLevel, defender, self.position());
 
-            Entity shooter = self.getOwner();
-            Vec3 vel = self.getDeltaMovement();
-            double speed = Math.max(1.6, vel.length());
-            double vx;
-            double vy;
-            double vz;
-            if (shooter instanceof LivingEntity target && target.isAlive()) {
-                double dx = target.getX() - self.getX();
-                double dy = (target.getEyeY() - 0.15) - self.getY();
-                double dz = target.getZ() - self.getZ();
-                double dist = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
-                vx = (dx / dist) * speed;
-                vy = (dy / dist) * speed + 0.08;
-                vz = (dz / dist) * speed;
-                self.setPos(self.getX() + (dx / dist) * 0.7, self.getY() + (dy / dist) * 0.4, self.getZ() + (dz / dist) * 0.7);
-            } else {
-                vx = -vel.x;
-                vy = -vel.y + 0.1;
-                vz = -vel.z;
-                self.setPos(self.getX() + vx * 0.4, self.getY() + vy * 0.4, self.getZ() + vz * 0.4);
+                Entity shooter = self.getOwner();
+                Vec3 vel = self.getDeltaMovement();
+                double speed = Math.max(1.6, vel.length());
+                double vx;
+                double vy;
+                double vz;
+                if (shooter instanceof LivingEntity target && target.isAlive()) {
+                    double dx = target.getX() - self.getX();
+                    double dy = (target.getEyeY() - 0.15) - self.getY();
+                    double dz = target.getZ() - self.getZ();
+                    double dist = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+                    vx = (dx / dist) * speed;
+                    vy = (dy / dist) * speed + 0.08;
+                    vz = (dz / dist) * speed;
+                    self.setPos(self.getX() + (dx / dist) * 0.7, self.getY() + (dy / dist) * 0.4, self.getZ() + (dz / dist) * 0.7);
+                } else {
+                    vx = -vel.x;
+                    vy = -vel.y + 0.1;
+                    vz = -vel.z;
+                    self.setPos(self.getX() + vx * 0.4, self.getY() + vy * 0.4, self.getZ() + vz * 0.4);
+                }
+                self.setDeltaMovement(vx, vy, vz);
+                self.setYRot(self.getYRot() + 180.0f);
+                self.setXRot(-self.getXRot());
+                serverLevel.getChunkSource().sendToTrackingPlayers(self, new ClientboundSetEntityMotionPacket(self));
+                ci.cancel();
+                return;
             }
-            self.setDeltaMovement(vx, vy, vz);
-            self.setYRot(self.getYRot() + 180.0f);
-            self.setXRot(-self.getXRot());
-            serverLevel.getChunkSource().sendToTrackingPlayers(self, new ClientboundSetEntityMotionPacket(self));
-            ci.cancel();
-            return;
         }
 
         if (!ruleta$esTridentePykete(self) || !(self.getOwner() instanceof Drowned)) {

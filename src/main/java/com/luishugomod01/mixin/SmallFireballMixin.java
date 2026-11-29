@@ -7,6 +7,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
@@ -26,10 +28,67 @@ import java.util.List;
 public abstract class SmallFireballMixin {
 
     @Inject(method = "onHit", at = @At("HEAD"))
-    private void ruleta$torbellinoIgneo(HitResult hitResult, CallbackInfo ci) {
+    private void ruleta$torbellinoIgneoYBrasasColoso(HitResult hitResult, CallbackInfo ci) {
         SmallFireball self = (SmallFireball) (Object) this;
-        if (!CursosActivos.isTorbellinoIgneo()) return;
         if (!(self.level() instanceof ServerLevel serverLevel)) return;
+
+        // Brasas de Magma Radiales del Coloso de Ruina (Fase 2 < 40% HP)
+        if (self.entityTags().contains("brasa_coloso")) {
+            Vec3 hitPos = hitResult.getLocation();
+            double hx = hitPos.x();
+            double hy = hitPos.y();
+            double hz = hitPos.z();
+
+            serverLevel.sendParticles(ParticleTypes.LAVA, hx, hy + 0.25, hz, 20, 0.55, 0.35, 0.55, 0.12);
+            serverLevel.sendParticles(ParticleTypes.FLAME, hx, hy + 0.25, hz, 28, 0.65, 0.35, 0.65, 0.08);
+            serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, hx, hy + 0.3, hz, 8, 0.45, 0.25, 0.45, 0.03);
+            serverLevel.playSound(null, hx, hy, hz, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.4f, 0.65f);
+            serverLevel.playSound(null, hx, hy, hz, SoundEvents.LAVA_POP, SoundSource.HOSTILE, 1.6f, 0.7f);
+
+            List<LivingEntity> victims = serverLevel.getEntitiesOfClass(
+                    LivingEntity.class,
+                    self.getBoundingBox().inflate(2.4),
+                    e -> e.isAlive() && !(e instanceof IronGolem) && !(e instanceof Player p && (p.isCreative() || p.isSpectator()))
+            );
+            for (LivingEntity v : victims) {
+                v.igniteForTicks(80);
+                if (self.getOwner() instanceof IronGolem golem) {
+                    v.hurtServer(serverLevel, serverLevel.damageSources().mobProjectile(self, golem), 7.0f);
+                } else {
+                    v.hurtServer(serverLevel, serverLevel.damageSources().onFire(), 7.0f);
+                }
+            }
+
+            BlockPos center = BlockPos.containing(hx, hy, hz);
+            List<BlockPos> firePositions = new ArrayList<>(5);
+            int[][] offs = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (int[] off : offs) {
+                BlockPos check = center.offset(off[0], 0, off[1]);
+                if (!serverLevel.getBlockState(check).isAir()) {
+                    check = check.above();
+                } else if (serverLevel.getBlockState(check.below()).isAir()) {
+                    check = check.below();
+                }
+                if (serverLevel.isLoaded(check) && serverLevel.getBlockState(check).isAir()
+                        && !serverLevel.getBlockState(check.below()).isAir()) {
+                    serverLevel.setBlock(check, Blocks.FIRE.defaultBlockState(), 3);
+                    firePositions.add(check);
+                }
+            }
+            if (!firePositions.isEmpty() && serverLevel.getServer() != null) {
+                long clearTick = serverLevel.getServer().getTickCount() + 70L;
+                Ruleta_Hardcore.programarTarea(clearTick, () -> {
+                    for (BlockPos fp : firePositions) {
+                        if (serverLevel.isLoaded(fp) && serverLevel.getBlockState(fp).is(Blocks.FIRE)) {
+                            serverLevel.setBlock(fp, Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                });
+            }
+            return;
+        }
+
+        if (!CursosActivos.isTorbellinoIgneo()) return;
         if (!(self.getOwner() instanceof Blaze)) return;
 
         Vec3 hitPos = hitResult.getLocation();

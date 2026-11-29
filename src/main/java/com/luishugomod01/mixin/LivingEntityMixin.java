@@ -189,13 +189,15 @@ public abstract class LivingEntityMixin {
     private void ruleta$efectosPostGolpe(ServerLevel level, DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
 
-        // Cuccos Salvajes: al golpear a un pollo, éste y los pollos cercanos se vuelven agresivos contra el jugador
         if (CursosActivos.isCuccosSalvajes() && cir.getReturnValueZ()
                 && self instanceof Chicken chicken && damageSource.getEntity() instanceof Player) {
             chicken.addTag("cucco_enfurecido");
-            List<Chicken> flock = level.getEntitiesOfClass(Chicken.class, chicken.getBoundingBox().inflate(16.0), Entity::isAlive);
+            List<Chicken> flock = level.getEntitiesOfClass(Chicken.class, chicken.getBoundingBox().inflate(18.0), Entity::isAlive);
             for (Chicken c : flock) {
                 c.addTag("cucco_enfurecido");
+            }
+            if (flock.size() > 1) {
+                chicken.playAmbientSound();
             }
         }
 

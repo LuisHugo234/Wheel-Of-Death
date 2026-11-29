@@ -41,6 +41,7 @@ public class HombreRocaModel extends EntityModel<HombreRocaRenderState> {
     public final KeyframeAnimation idleAnimation;
     public final KeyframeAnimation walkAnimation;
     public final KeyframeAnimation throwRockAnimation;
+    public final KeyframeAnimation slamAnimation;
 
     public HombreRocaModel(ModelPart root) {
         super(root);
@@ -66,6 +67,7 @@ public class HombreRocaModel extends EntityModel<HombreRocaRenderState> {
         this.idleAnimation = HombreRocaAnimations.IDLE.bake(root);
         this.walkAnimation = HombreRocaAnimations.WALK.bake(root);
         this.throwRockAnimation = HombreRocaAnimations.THROW_ROCK.bake(root);
+        this.slamAnimation = HombreRocaAnimations.SLAM.bake(root);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -175,6 +177,7 @@ public class HombreRocaModel extends EntityModel<HombreRocaRenderState> {
         this.idleAnimation.apply(state.idleAnimationState, state.ageInTicks);
         this.walkAnimation.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.0F, 2.5F);
         this.throwRockAnimation.apply(state.throwAnimationState, state.ageInTicks);
+        this.slamAnimation.apply(state.slamAnimationState, state.ageInTicks);
         this.head.yRot += state.yRot * ((float) Math.PI / 180.0F) * 0.5F;
         this.head.xRot += state.xRot * ((float) Math.PI / 180.0F) * 0.5F;
     }

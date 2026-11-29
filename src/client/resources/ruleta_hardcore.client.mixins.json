@@ -31,7 +31,9 @@
 		"GameRendererMixin",
 		"MouseHandlerMixin",
 		"KeyboardInputMixin",
-		"LevelRendererMixin"
+		"LevelRendererMixin",
+		"BiomeWaterColorMixin",
+		"BiomeColorsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -7,4 +7,5 @@ public class FrogzillaRenderState extends LivingEntityRenderState {
     public float tongueBlocks = 0.0F;
     public float tonguePitch = 0.0F;
     public boolean hasSwallowed = false;
+    public boolean isBellyFlopping = false;
 }

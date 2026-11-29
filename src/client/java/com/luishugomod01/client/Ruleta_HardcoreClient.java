@@ -27,6 +27,7 @@ import com.luishugomod01.client.nigromante.NigromanteModel;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
+import com.luishugomod01.client.vfx.GroundShockwaveWorldRenderer;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.gui.RevivirJugadorScreen;
 import com.luishugomod01.network.AbrirMenuAdminPayload;
@@ -35,6 +36,7 @@ import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
+import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
 import com.luishugomod01.network.RuletaAnimacionPayload;
@@ -176,6 +178,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> RanaCamaraClientState.aplicarRotacion(payload.targetRollDegrees(), payload.durationTicks()));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(OndaSueloPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> GroundShockwaveWorldRenderer.addWave(payload));
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
             FrogzillaClientState.tick(client);
@@ -188,6 +194,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             EventCinematicOverlay.reset();
             FrogzillaClientState.reset();
             RanaCamaraClientState.reset();
+            GroundShockwaveWorldRenderer.reset();
         });
     }
 }

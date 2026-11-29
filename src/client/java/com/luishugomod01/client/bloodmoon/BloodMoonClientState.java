@@ -23,6 +23,7 @@ public final class BloodMoonClientState {
     private static volatile boolean serverContaminacionActive = false;
     private static volatile boolean serverCuevasTenebrosasActive = false;
     private static volatile boolean serverMaresAcidosActive = false;
+    private static boolean lastAppliedMaresAcidosTint = false;
     private static volatile boolean serverGritoPrimalActive = false;
     private static volatile boolean serverSombraParpadeanteActive = false;
     private static volatile boolean serverReyDeLoProfundoActive = false;
@@ -65,6 +66,7 @@ public final class BloodMoonClientState {
             boolean reyDeLoProfundoActive,
             int sorderaTicks
     ) {
+        boolean maresChanged = (serverMaresAcidosActive != maresAcidosActive);
         setServerActive(active);
         setServerEclipseActive(eclipseActive);
         serverContaminacionActive = contaminacionActive;
@@ -73,6 +75,16 @@ public final class BloodMoonClientState {
         serverGritoPrimalActive = gritoPrimalActive;
         serverSombraParpadeanteActive = sombraParpadeanteActive;
         serverReyDeLoProfundoActive = reyDeLoProfundoActive;
+        if (maresChanged) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.level != null) {
+                lastAppliedMaresAcidosTint = maresAcidosActive && mc.level.dimension().equals(Level.OVERWORLD);
+                mc.level.clearTintCaches();
+                if (mc.levelExtractor != null) {
+                    mc.levelExtractor.allChanged();
+                }
+            }
+        }
         if (sorderaTicks > 0) {
             sorderaTicksRemaining = Math.max(sorderaTicksRemaining, sorderaTicks);
             Minecraft mc = Minecraft.getInstance();
@@ -211,6 +223,7 @@ public final class BloodMoonClientState {
         serverContaminacionActive = false;
         serverCuevasTenebrosasActive = false;
         serverMaresAcidosActive = false;
+        lastAppliedMaresAcidosTint = false;
         serverGritoPrimalActive = false;
         serverSombraParpadeanteActive = false;
         serverReyDeLoProfundoActive = false;
@@ -338,6 +351,13 @@ public final class BloodMoonClientState {
         }
 
         if (!level.dimension().equals(Level.OVERWORLD)) {
+            if (lastAppliedMaresAcidosTint) {
+                lastAppliedMaresAcidosTint = false;
+                level.clearTintCaches();
+                if (client.levelExtractor != null) {
+                    client.levelExtractor.allChanged();
+                }
+            }
             bloodMoonIntensity = 0.0f;
             prevBloodMoonIntensity = 0.0f;
             currentRenderIntensity = 0.0f;
@@ -345,6 +365,15 @@ public final class BloodMoonClientState {
             prevEclipseIntensity = 0.0f;
             currentEclipseRenderIntensity = 0.0f;
             return;
+        }
+
+        boolean desiredAcidTint = serverMaresAcidosActive;
+        if (lastAppliedMaresAcidosTint != desiredAcidTint) {
+            lastAppliedMaresAcidosTint = desiredAcidTint;
+            level.clearTintCaches();
+            if (client.levelExtractor != null) {
+                client.levelExtractor.allChanged();
+            }
         }
 
         long clockTime = level.getOverworldClockTime();
@@ -452,6 +481,31 @@ public final class BloodMoonClientState {
         // Partículas de humo y esporas tóxicas para ¿Contaminación? sobre la capa Y=160
         if (!client.isPaused() && serverContaminacionActive && player.getY() > 155.0) {
             generarParticulasContaminacion(level, player);
+        }
+
+        // Vapor y burbujeo corrosivo sobre la superficie del agua en Mares Ácidos
+        if (!client.isPaused() && serverMaresAcidosActive && level.getGameTime() % 3L == 0L) {
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            for (int i = 0; i < 5; i++) {
+                int ox = rng.nextInt(-14, 15);
+                int oz = rng.nextInt(-14, 15);
+                BlockPos base = player.blockPosition().offset(ox, 0, oz);
+                for (int dy = 2; dy >= -4; dy--) {
+                    BlockPos check = base.offset(0, dy, 0);
+                    if (level.getFluidState(check).is(net.minecraft.tags.FluidTags.WATER)
+                            && level.getBlockState(check.above()).isAir()) {
+                        double px = check.getX() + rng.nextDouble();
+                        double py = check.getY() + 0.92;
+                        double pz = check.getZ() + rng.nextDouble();
+                        if (rng.nextBoolean()) {
+                            level.addParticle(ParticleTypes.ITEM_SLIME, px, py, pz, 0.0, 0.04, 0.0);
+                        } else {
+                            level.addParticle(ParticleTypes.SMOKE, px, py, pz, 0.0, 0.025, 0.0);
+                        }
+                        break;
+                    }
+                }
+            }
         }
     }
 

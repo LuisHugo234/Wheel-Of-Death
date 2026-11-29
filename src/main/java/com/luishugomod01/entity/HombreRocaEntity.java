@@ -43,12 +43,17 @@ public class HombreRocaEntity extends Monster {
 
     protected static final EntityDataAccessor<Boolean> DATA_THROWING =
             SynchedEntityData.defineId(HombreRocaEntity.class, EntityDataSerializers.BOOLEAN);
+    protected static final EntityDataAccessor<Boolean> DATA_SLAMMING =
+            SynchedEntityData.defineId(HombreRocaEntity.class, EntityDataSerializers.BOOLEAN);
 
     public final AnimationState idleAnimationState = new AnimationState();
     public final AnimationState throwAnimationState = new AnimationState();
+    public final AnimationState slamAnimationState = new AnimationState();
 
     private int throwTicks = 0;
     private int throwCooldown = 35;
+    private int slamTicks = 0;
+    private int slamCooldown = 40;
     private int meleeCooldown = 0;
 
     public HombreRocaEntity(EntityType<? extends Monster> entityType, Level level) {
@@ -70,6 +75,7 @@ public class HombreRocaEntity extends Monster {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_THROWING, false);
+        builder.define(DATA_SLAMMING, false);
     }
 
     @Override
@@ -93,6 +99,14 @@ public class HombreRocaEntity extends Monster {
         this.entityData.set(DATA_THROWING, throwing);
     }
 
+    public boolean isSlamming() {
+        return this.entityData.get(DATA_SLAMMING);
+    }
+
+    public void setSlamming(boolean slamming) {
+        this.entityData.set(DATA_SLAMMING, slamming);
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -104,15 +118,35 @@ public class HombreRocaEntity extends Monster {
             } else {
                 this.throwAnimationState.stop();
             }
+            if (this.isSlamming()) {
+                this.slamAnimationState.startIfStopped(this.tickCount);
+            } else {
+                this.slamAnimationState.stop();
+            }
         } else {
             if (this.throwCooldown > 0) {
                 this.throwCooldown--;
+            }
+            if (this.slamCooldown > 0) {
+                this.slamCooldown--;
             }
             if (this.meleeCooldown > 0) {
                 this.meleeCooldown--;
             }
 
-            if (this.isThrowing()) {
+            if (this.isSlamming()) {
+                this.slamTicks--;
+                LivingEntity target = this.getTarget();
+                if (target != null && target.isAlive()) {
+                    this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                }
+                if (this.slamTicks == 11) {
+                    this.executeSeismicSlam();
+                }
+                if (this.slamTicks <= 0) {
+                    this.setSlamming(false);
+                }
+            } else if (this.isThrowing()) {
                 this.throwTicks--;
                 LivingEntity target = this.getTarget();
                 if (target != null && target.isAlive()) {
@@ -124,6 +158,47 @@ public class HombreRocaEntity extends Monster {
                 }
                 if (this.throwTicks <= 0) {
                     this.setThrowing(false);
+                }
+            }
+        }
+    }
+
+    public void startSlamAttack() {
+        this.setSlamming(true);
+        this.slamTicks = 23; // 1.15s == duración de SLAM
+        this.slamCooldown = 90;
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.1F, 0.62F);
+        }
+    }
+
+    private void executeSeismicSlam() {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.5F, 0.72F);
+        serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                this.getX(), this.getY() + 0.2, this.getZ(), 28, 2.2, 0.25, 2.2, 0.06);
+        serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                this.getX(), this.getY() + 0.2, this.getZ(), 18, 2.0, 0.2, 2.0, 0.08);
+
+        for (LivingEntity victim : serverLevel.getEntitiesOfClass(
+                LivingEntity.class,
+                this.getBoundingBox().inflate(4.2, 1.8, 4.2),
+                e -> e != this && e.isAlive() && !(e instanceof Player p && (p.isCreative() || p.isSpectator())))) {
+            if (victim.distanceToSqr(this) <= 17.64) {
+                victim.hurtServer(serverLevel, this.damageSources().mobAttack(this), 6.0F);
+                Vec3 push = victim.position().subtract(this.position()).multiply(1.0, 0.0, 1.0);
+                if (push.lengthSqr() < 1.0E-4) {
+                    push = new Vec3(1.0, 0.0, 0.0);
+                } else {
+                    push = push.normalize();
+                }
+                victim.setDeltaMovement(push.x * 1.25, 0.42, push.z * 1.25);
+                if (victim instanceof ServerPlayer sp) {
+                    sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
                 }
             }
         }
@@ -275,9 +350,15 @@ public class HombreRocaEntity extends Monster {
             boolean canSee = this.mob.getSensing().hasLineOfSight(target);
             this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-            if (this.mob.isThrowing()) {
+            if (this.mob.isThrowing() || this.mob.isSlamming()) {
                 this.mob.getNavigation().stop();
                 this.mob.getMoveControl().strafe(0.0F, 0.0F);
+                return;
+            }
+
+            // Golpe sísmico al suelo si el jugador se queda cuerpo a cuerpo (< 3.5 bloques)
+            if (canSee && distSqr <= 12.25 && this.mob.slamCooldown <= 0) {
+                this.mob.startSlamAttack();
                 return;
             }
 
