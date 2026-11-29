@@ -64,11 +64,10 @@ public abstract class ThrownTridentMixin {
             return;
         }
 
-        if (CursosActivos.isBrujaReflejante() && hitResult.getEntity() instanceof LivingEntity defender && defender.isAlive()) {
-            boolean esBruja = defender instanceof Witch;
-            boolean tieneEscudoSupport = !esBruja && Ruleta_Hardcore.tieneEscudoReflejante(defender, serverLevel);
-            float chance = esBruja ? 0.30f : (tieneEscudoSupport ? 0.35f : 0.0f);
-            if (chance > 0.0f && ThreadLocalRandom.current().nextFloat() < chance) {
+        if (CursosActivos.isBrujaReflejante() && hitResult.getEntity() instanceof LivingEntity defender && defender.isAlive()
+                && !(self.getOwner() instanceof net.minecraft.world.entity.monster.Enemy)) {
+            boolean tieneEscudo = (defender instanceof Witch) || Ruleta_Hardcore.tieneEscudoReflejante(defender, serverLevel);
+            if (tieneEscudo) {
                 Ruleta_Hardcore.emitirDestelloEscudoMagico(serverLevel, defender, self.position());
 
                 Entity shooter = self.getOwner();

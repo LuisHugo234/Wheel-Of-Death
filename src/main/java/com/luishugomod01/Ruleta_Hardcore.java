@@ -16,6 +16,7 @@ import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
+import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -427,7 +428,7 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, Long> BERSERKER_SALTO_ACTIVO = new HashMap<>();
 
     private record HieloTemporal(ServerLevel level, BlockPos pos, BlockState prevState, long expiryTick) {}
-    private static final List<HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new ArrayList<>();
+    private static final Map<net.minecraft.core.GlobalPos, HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new HashMap<>();
 
     public record VorticeAntimateria(ServerLevel level, double x, double y, double z, long tickFin) {}
     private static final List<VorticeAntimateria> VORTICES_ANTIMATERIA = new ArrayList<>();
@@ -456,6 +457,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(FrogzillaDevourSyncPayload.TYPE, FrogzillaDevourSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RanaCamaraRollPayload.TYPE, RanaCamaraRollPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OndaSueloPayload.TYPE, OndaSueloPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ImpactoEscudoPayload.TYPE, ImpactoEscudoPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -555,6 +557,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STARTED.register(RuletaPersistencia::cargar);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            restaurarTodoHieloTemporal();
             limpiarBossBars();
             proximoTickGiroAutomaticoPermitido = 0L;
             RuletaPersistencia.guardar(server);
@@ -836,15 +839,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ESCUDO_REFLEJANTE_BRUJA.clear();
                         ULTIMO_AURA_BRUJA_REFLEJANTE.clear();
                         BERSERKER_SALTO_ACTIVO.clear();
-                        for (HieloTemporal ht : HIELO_TEMPORAL_NIGROMANTE) {
-                            if (ht.level().isLoaded(ht.pos())) {
-                                BlockState st = ht.level().getBlockState(ht.pos());
-                                if (st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE)) {
-                                    ht.level().setBlock(ht.pos(), ht.prevState().isAir() ? Blocks.AIR.defaultBlockState() : ht.prevState(), Block.UPDATE_ALL);
-                                }
-                            }
-                        }
-                        HIELO_TEMPORAL_NIGROMANTE.clear();
+                        restaurarTodoHieloTemporal();
                         CORDURA_JUGADOR.clear();
                         ULTIMA_BAJADA_CORDURA.clear();
                         ULTIMO_SONIDO_CORDURA.clear();
@@ -1186,7 +1181,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 serverLevel.playSound(null, golem.getX(), golem.getY(), golem.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.5f);
             }
 
-            // Bruja Reflejante (Nivel 2): Al morir la bruja, remover inmediatamente el escudo reflejante de los mobs que protegía
+            // Bruja Reflejante (Nivel 2): liberar slot si muere un mob protegido, o remover los 3 escudos si muere la bruja
+            ESCUDO_REFLEJANTE_BRUJA.remove(entity.getUUID());
             if (entity instanceof Witch witch && witch.level() instanceof ServerLevel serverLevel) {
                 UUID witchId = witch.getUUID();
                 ULTIMO_AURA_BRUJA_REFLEJANTE.remove(witchId);
@@ -1196,9 +1192,21 @@ public class Ruleta_Hardcore implements ModInitializer {
                     if (witchId.equals(entry.getValue())) {
                         Entity protegido = serverLevel.getEntity(entry.getKey());
                         if (protegido != null && protegido.isAlive()) {
-                            serverLevel.sendParticles(ParticleTypes.WITCH, protegido.getX(), protegido.getY() + 1.0, protegido.getZ(), 16, 0.35, 0.45, 0.35, 0.05);
+                            if (protegido instanceof com.luishugomod01.ruleta.EscudoReflejanteAccessor acc) {
+                                acc.ruleta$setEscudoReflejante(false);
+                            }
                             serverLevel.playSound(null, protegido.getX(), protegido.getY(), protegido.getZ(),
-                                    SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.1f, 1.25f);
+                                    SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.2f, 1.25f);
+                            OndaSueloPayload shatterWave = new OndaSueloPayload(
+                                    serverLevel.dimension().identifier().toString(),
+                                    protegido.getX(), protegido.getY(), protegido.getZ(),
+                                    0.45f, 2.2f, 420, 0x18DCFF
+                            );
+                            for (ServerPlayer viewer : serverLevel.players()) {
+                                if (viewer.distanceToSqr(protegido) <= 64.0 * 64.0) {
+                                    ServerPlayNetworking.send(viewer, shatterWave);
+                                }
+                            }
                         }
                         sIt.remove();
                     }
@@ -1892,8 +1900,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 procesarArrastresPykete(server);
             }
 
-            // Esqueletos con Espada (Nivel 1) y Brujas Nigromantes (Nivel 3)
-            if ((CursosActivos.isEsqueletosConEspada() || CursosActivos.isBrujasNigromantes()) && currentTick % 5 == 0) {
+            // Esqueletos con Espada (Nivel 1), Bruja Reflejante (Nivel 2) y Brujas Nigromantes (Nivel 3)
+            if ((CursosActivos.isEsqueletosConEspada() || CursosActivos.isBrujaReflejante() || CursosActivos.isBrujasNigromantes()) && currentTick % 5 == 0) {
                 procesarEsqueletosYBrujas(server, currentTick);
             }
 
@@ -2422,9 +2430,9 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
 
             if (!HIELO_TEMPORAL_NIGROMANTE.isEmpty() && currentTick % 5 == 0) {
-                Iterator<HieloTemporal> hIt = HIELO_TEMPORAL_NIGROMANTE.iterator();
+                Iterator<Map.Entry<net.minecraft.core.GlobalPos, HieloTemporal>> hIt = HIELO_TEMPORAL_NIGROMANTE.entrySet().iterator();
                 while (hIt.hasNext()) {
-                    HieloTemporal ht = hIt.next();
+                    HieloTemporal ht = hIt.next().getValue();
                     if (currentTick >= ht.expiryTick()) {
                         if (ht.level().isLoaded(ht.pos())) {
                             BlockState st = ht.level().getBlockState(ht.pos());
@@ -2434,10 +2442,12 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 ht.level().setBlock(ht.pos(), restore, Block.UPDATE_ALL);
                                 ht.level().sendParticles(ParticleTypes.SNOWFLAKE,
                                         ht.pos().getX() + 0.5, ht.pos().getY() + 0.5, ht.pos().getZ() + 0.5,
-                                        4, 0.25, 0.25, 0.25, 0.02);
+                                        3, 0.25, 0.25, 0.25, 0.02);
                             }
+                            hIt.remove();
+                        } else if (currentTick >= ht.expiryTick() + 12000L) {
+                            hIt.remove();
                         }
-                        hIt.remove();
                     }
                 }
             }
@@ -2472,16 +2482,6 @@ public class Ruleta_Hardcore implements ModInitializer {
                         lvl.sendParticles(ParticleTypes.FLAME, sf.getX(), sf.getY(), sf.getZ(), 3, 0.12, 0.12, 0.12, 0.02);
                         lvl.sendParticles(ParticleTypes.LAVA, sf.getX(), sf.getY(), sf.getZ(), 1, 0.05, 0.05, 0.05, 0.0);
                         continue;
-                    }
-
-                    if (tick10 && CursosActivos.isBrujaReflejante() && entity instanceof LivingEntity livingShield
-                            && tieneEscudoReflejante(livingShield, lvl)) {
-                        double ang = (currentTick * 0.25) % (Math.PI * 2.0);
-                        lvl.sendParticles(ParticleTypes.END_ROD,
-                                livingShield.getX() + Math.cos(ang) * 0.75,
-                                livingShield.getY() + livingShield.getBbHeight() * 0.6,
-                                livingShield.getZ() + Math.sin(ang) * 0.75,
-                                1, 0.02, 0.02, 0.02, 0.0);
                     }
 
                     if (entity.entityTags().contains("alucinacion_cordura")) {
@@ -4036,45 +4036,53 @@ public class Ruleta_Hardcore implements ModInitializer {
                     }
                 }
 
-                // Bruja Reflejante (Nivel 2): Support mágico que mantiene escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera
-                if (CursosActivos.isBrujaReflejante() && currentTick % 20 == 0 && entity instanceof Witch witch) {
+                // Bruja Reflejante (Nivel 2): Support mágico con domo permanente que comparte hasta a 3 mobs cercanos (reasignando al morir alguno)
+                if (CursosActivos.isBrujaReflejante() && currentTick % 10 == 0 && entity instanceof Witch witch) {
+                    if (witch instanceof com.luishugomod01.ruleta.EscudoReflejanteAccessor wAcc && !wAcc.ruleta$hasEscudoReflejante()) {
+                        wAcc.ruleta$setEscudoReflejante(true);
+                    }
                     UUID witchId = witch.getUUID();
-                    long lastAura = ULTIMO_AURA_BRUJA_REFLEJANTE.getOrDefault(witchId, -200L);
-                    if (currentTick - lastAura >= 40L) {
-                        ULTIMO_AURA_BRUJA_REFLEJANTE.put(witchId, currentTick);
-                        int actuales = 0;
-                        Iterator<Map.Entry<UUID, UUID>> checkIt = ESCUDO_REFLEJANTE_BRUJA.entrySet().iterator();
-                        while (checkIt.hasNext()) {
-                            Map.Entry<UUID, UUID> e = checkIt.next();
-                            if (witchId.equals(e.getValue())) {
-                                Entity prot = lvl.getEntity(e.getKey());
-                                if (prot instanceof LivingEntity le && le.isAlive()) {
-                                    actuales++;
-                                } else {
-                                    checkIt.remove();
+                    int actuales = 0;
+                    Iterator<Map.Entry<UUID, UUID>> checkIt = ESCUDO_REFLEJANTE_BRUJA.entrySet().iterator();
+                    while (checkIt.hasNext()) {
+                        Map.Entry<UUID, UUID> e = checkIt.next();
+                        if (witchId.equals(e.getValue())) {
+                            Entity prot = lvl.getEntity(e.getKey());
+                            if (prot instanceof Mob m && m instanceof net.minecraft.world.entity.monster.Enemy
+                                    && m.isAlive() && witch.distanceToSqr(m) <= 24.0 * 24.0) {
+                                if (m instanceof com.luishugomod01.ruleta.EscudoReflejanteAccessor mAcc && !mAcc.ruleta$hasEscudoReflejante()) {
+                                    mAcc.ruleta$setEscudoReflejante(true);
                                 }
+                                actuales++;
+                            } else {
+                                if (prot instanceof com.luishugomod01.ruleta.EscudoReflejanteAccessor mAcc) {
+                                    mAcc.ruleta$setEscudoReflejante(false);
+                                }
+                                checkIt.remove();
                             }
                         }
-                        if (actuales < 3) {
-                            List<Monster> aliados = lvl.getEntitiesOfClass(
-                                    Monster.class,
-                                    witch.getBoundingBox().inflate(12.0),
-                                    m -> !(m instanceof Witch) && m.isAlive() && !tieneEscudoReflejante(m, lvl)
-                            );
-                            if (!aliados.isEmpty()) {
-                                aliados.sort(Comparator.comparingDouble(witch::distanceToSqr));
-                                int nuevos = 0;
-                                for (Monster aliado : aliados) {
-                                    if (actuales + nuevos >= 3) break;
-                                    ESCUDO_REFLEJANTE_BRUJA.put(aliado.getUUID(), witchId);
-                                    lvl.sendParticles(ParticleTypes.ENCHANT, aliado.getX(), aliado.getY() + 1.1, aliado.getZ(), 18, 0.35, 0.45, 0.35, 0.2);
-                                    nuevos++;
+                    }
+                    if (actuales < 3) {
+                        List<Mob> aliados = lvl.getEntitiesOfClass(
+                                Mob.class,
+                                witch.getBoundingBox().inflate(14.0),
+                                m -> m instanceof net.minecraft.world.entity.monster.Enemy
+                                        && !(m instanceof Witch) && m.isAlive() && !tieneEscudoReflejante(m, lvl)
+                        );
+                        if (!aliados.isEmpty()) {
+                            aliados.sort(Comparator.comparingDouble(witch::distanceToSqr));
+                            int nuevos = 0;
+                            for (Mob aliado : aliados) {
+                                if (actuales + nuevos >= 3) break;
+                                ESCUDO_REFLEJANTE_BRUJA.put(aliado.getUUID(), witchId);
+                                if (aliado instanceof com.luishugomod01.ruleta.EscudoReflejanteAccessor mAcc) {
+                                    mAcc.ruleta$setEscudoReflejante(true);
                                 }
-                                if (nuevos > 0) {
-                                    lvl.sendParticles(ParticleTypes.WITCH, witch.getX(), witch.getY() + 1.0, witch.getZ(), 18, 0.5, 0.4, 0.5, 0.05);
-                                    lvl.playSound(null, witch.getX(), witch.getY(), witch.getZ(),
-                                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.2f, 1.25f);
-                                }
+                                nuevos++;
+                            }
+                            if (nuevos > 0) {
+                                lvl.playSound(null, witch.getX(), witch.getY(), witch.getZ(),
+                                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.2f, 1.25f);
                             }
                         }
                     }
@@ -5441,7 +5449,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     if (!level.isLoaded(pos)) continue;
                     BlockState state = level.getBlockState(pos);
                     BlockState above = level.getBlockState(pos.above());
-                    if (!state.isAir() && !state.is(Blocks.BEDROCK)
+                    if (!state.isAir() && !esBloqueContenedorOEspecial(level, pos, state)
                             && state.isFaceSturdy(level, pos, Direction.UP)
                             && (above.isAir() || above.canBeReplaced())) {
                         level.setBlock(pos, Blocks.PACKED_ICE.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -6845,17 +6853,12 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
             target.setTicksFrozen(Math.max(target.getTicksFrozen(), 100));
 
+            long expiraSuelo = currentTick + 90L;
             for (int ox = -1; ox <= 1; ox++) {
                 for (int oz = -1; oz <= 1; oz++) {
                     BlockPos floorPos = target.blockPosition().below().offset(ox, 0, oz);
                     if (!level.isLoaded(floorPos)) continue;
-                    BlockState floorState = level.getBlockState(floorPos);
-                    if (!floorState.isAir() && !floorState.is(Blocks.BEDROCK)
-                            && !floorState.is(Blocks.BLUE_ICE) && !floorState.is(Blocks.PACKED_ICE)
-                            && level.getBlockEntity(floorPos) == null
-                            && floorState.isFaceSturdy(level, floorPos, Direction.UP)) {
-                        level.setBlock(floorPos, Blocks.BLUE_ICE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
+                    colocarHieloTemporalNigromante(level, floorPos, Blocks.BLUE_ICE.defaultBlockState(), expiraSuelo, true);
                 }
             }
         }
@@ -7504,6 +7507,91 @@ public class Ruleta_Hardcore implements ModInitializer {
         RITUALES_REVIVIR_ACTIVOS.clear();
     }
 
+    private static boolean esBloqueContenedorOEspecial(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.hasBlockEntity() || level.getBlockEntity(pos) != null) return true;
+        if (state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock) return true;
+        if (state.getDestroySpeed(level, pos) < 0.0F) return true;
+        return state.is(Blocks.BEDROCK)
+                || state.is(BlockTags.DRAGON_IMMUNE)
+                || state.is(BlockTags.WITHER_IMMUNE)
+                || state.is(BlockTags.SHULKER_BOXES)
+                || state.is(BlockTags.DOORS)
+                || state.is(BlockTags.TRAPDOORS)
+                || state.is(BlockTags.BEDS)
+                || state.is(BlockTags.PORTALS)
+                || state.is(Blocks.CHEST)
+                || state.is(Blocks.TRAPPED_CHEST)
+                || state.is(Blocks.ENDER_CHEST)
+                || state.is(Blocks.BARREL)
+                || state.is(Blocks.HOPPER)
+                || state.is(Blocks.DISPENSER)
+                || state.is(Blocks.DROPPER)
+                || state.is(Blocks.SPAWNER)
+                || state.is(Blocks.TRIAL_SPAWNER)
+                || state.is(Blocks.VAULT);
+    }
+
+    private static boolean colocarHieloTemporalNigromante(
+            ServerLevel level,
+            BlockPos pos,
+            BlockState iceState,
+            long expiryTick,
+            boolean requiereSueloSolido
+    ) {
+        BlockPos immPos = pos.immutable();
+        net.minecraft.core.GlobalPos gp = net.minecraft.core.GlobalPos.of(level.dimension(), immPos);
+        BlockState current = level.getBlockState(immPos);
+
+        HieloTemporal existing = HIELO_TEMPORAL_NIGROMANTE.get(gp);
+        if (existing != null) {
+            if (current.is(Blocks.BLUE_ICE) || current.is(Blocks.PACKED_ICE)) {
+                HIELO_TEMPORAL_NIGROMANTE.put(gp, new HieloTemporal(
+                        existing.level(),
+                        immPos,
+                        existing.prevState(),
+                        Math.max(existing.expiryTick(), expiryTick)
+                ));
+                return false;
+            } else {
+                HIELO_TEMPORAL_NIGROMANTE.remove(gp);
+            }
+        }
+
+        if (esBloqueContenedorOEspecial(level, immPos, current)) {
+            return false;
+        }
+        if (current.is(Blocks.BLUE_ICE) || current.is(Blocks.PACKED_ICE) || current.is(Blocks.ICE) || current.is(Blocks.FROSTED_ICE)) {
+            return false;
+        }
+        if (requiereSueloSolido) {
+            if (current.isAir() || !current.isFaceSturdy(level, immPos, Direction.UP)) {
+                return false;
+            }
+        } else {
+            if (!current.isAir() && !current.canBeReplaced()) {
+                return false;
+            }
+        }
+
+        level.setBlock(immPos, iceState, Block.UPDATE_ALL);
+        HIELO_TEMPORAL_NIGROMANTE.put(gp, new HieloTemporal(level, immPos, current, expiryTick));
+        return true;
+    }
+
+    private static void restaurarTodoHieloTemporal() {
+        for (HieloTemporal ht : HIELO_TEMPORAL_NIGROMANTE.values()) {
+            if (ht.level().isLoaded(ht.pos())) {
+                BlockState st = ht.level().getBlockState(ht.pos());
+                if (st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE)) {
+                    BlockState restore = (ht.prevState().is(Blocks.PACKED_ICE) || ht.prevState().is(Blocks.BLUE_ICE))
+                            ? Blocks.AIR.defaultBlockState() : ht.prevState();
+                    ht.level().setBlock(ht.pos(), restore, Block.UPDATE_ALL);
+                }
+            }
+        }
+        HIELO_TEMPORAL_NIGROMANTE.clear();
+    }
+
     private static void conjurarAnilloHieloNigromante(Stray nigromante, Player target, ServerLevel level, long currentTick) {
         long lastRing = ULTIMO_ANILLO_NIGROMANTE.getOrDefault(nigromante.getUUID(), -400L);
         if (currentTick - lastRing < 180L) return;
@@ -7525,7 +7613,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 BlockState below = level.getBlockState(cand.below());
                 BlockState cur = level.getBlockState(cand);
                 if (level.isLoaded(cand) && !below.isAir() && below.isSolid()
-                        && (cur.isAir() || cur.canBeReplaced()) && level.getBlockEntity(cand) == null) {
+                        && (cur.isAir() || cur.canBeReplaced())
+                        && !esBloqueContenedorOEspecial(level, cand, cur)) {
                     groundBase = cand;
                     break;
                 }
@@ -7533,12 +7622,9 @@ public class Ruleta_Hardcore implements ModInitializer {
             if (groundBase == null) continue;
             for (int h = 0; h < 3; h++) {
                 BlockPos bp = groundBase.above(h);
-                if (!level.isLoaded(bp) || level.getBlockEntity(bp) != null) continue;
-                BlockState prev = level.getBlockState(bp);
-                if (prev.isAir() || prev.canBeReplaced()) {
-                    BlockState iceBlock = (h == 2) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState();
-                    level.setBlock(bp, iceBlock, Block.UPDATE_ALL);
-                    HIELO_TEMPORAL_NIGROMANTE.add(new HieloTemporal(level, bp, prev, expira));
+                if (!level.isLoaded(bp)) continue;
+                BlockState iceBlock = (h == 2) ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState();
+                if (colocarHieloTemporalNigromante(level, bp, iceBlock, expira, false)) {
                     colocados++;
                 }
             }
@@ -7564,11 +7650,41 @@ public class Ruleta_Hardcore implements ModInitializer {
     }
 
     public static void emitirDestelloEscudoMagico(ServerLevel level, LivingEntity defender, Vec3 impactPos) {
-        level.sendParticles(ParticleTypes.WITCH, defender.getX(), defender.getY() + 1.1, defender.getZ(), 28, 0.45, 0.55, 0.45, 0.08);
-        level.sendParticles(ParticleTypes.ENCHANT, defender.getX(), defender.getY() + 1.2, defender.getZ(), 36, 0.55, 0.55, 0.55, 0.35);
-        level.sendParticles(ParticleTypes.END_ROD, impactPos.x, impactPos.y, impactPos.z, 22, 0.30, 0.30, 0.30, 0.08);
         level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.4f, 1.35f);
-        level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.3f, 1.3f);
+        level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.35f, 1.35f);
+
+        Vec3 center = new Vec3(defender.getX(), defender.getY() + defender.getBbHeight() * 0.52, defender.getZ());
+        Vec3 hitDir = impactPos.subtract(center);
+        if (hitDir.lengthSqr() < 1.0E-4) {
+            hitDir = defender.getViewVector(1.0F);
+        } else {
+            hitDir = hitDir.normalize();
+        }
+
+        int sourceWitchEntityId = -1;
+        UUID wUuid = ESCUDO_REFLEJANTE_BRUJA.get(defender.getUUID());
+        if (wUuid != null && level.getEntity(wUuid) instanceof Witch w && w.isAlive()) {
+            sourceWitchEntityId = w.getId();
+        }
+
+        ImpactoEscudoPayload shieldImpact = new ImpactoEscudoPayload(
+                defender.getId(),
+                sourceWitchEntityId,
+                (float) hitDir.x,
+                (float) hitDir.y,
+                (float) hitDir.z
+        );
+        OndaSueloPayload deflectWave = new OndaSueloPayload(
+                level.dimension().identifier().toString(),
+                defender.getX(), defender.getY(), defender.getZ(),
+                0.45f, Math.max(1.75f, defender.getBbWidth() * 1.7f), 360, 0x18DCFF
+        );
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(defender) <= 72.0 * 72.0) {
+                ServerPlayNetworking.send(viewer, shieldImpact);
+                ServerPlayNetworking.send(viewer, deflectWave);
+            }
+        }
     }
 
     private static void lanzarBrasasColoso(IronGolem golem, LivingEntity target, ServerLevel level) {

@@ -23,7 +23,8 @@
 		"AnvilMenuMixin",
 		"IronGolemMixin",
 		"CraftingMenuMixin",
-		"AbstractCubeMobMixin"
+		"AbstractCubeMobMixin",
+		"ProjectileMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -234,7 +234,7 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarTelaranaAlFallo());
 
         registrar("brujareflejante", NivelRuleta.NIVEL_2, "Bruja Reflejante",
-                "Las brujas tienen 30% de probabilidad de repeler proyectiles con un escudo mágico y mantienen escudos reflejantes activos en hasta 3 mobs hostiles cercanos hasta que la bruja muera.",
+                "Las brujas poseen un domo mágico reflejante permanente contra proyectiles y lo comparten con hasta 3 mobs hostiles cercanos (reasignándolo si muere alguno) hasta que la bruja muera.",
                 (level, player) -> CursosActivos.activarBrujaReflejante());
 
         registrar("gritoprimal", NivelRuleta.NIVEL_2, "Grito Primal",

@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.ritual.ReviveRitualWorldRenderer;
 import com.luishugomod01.client.vfx.GroundShockwaveWorldRenderer;
+import com.luishugomod01.client.vfx.ReflectShieldWorldRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -27,5 +28,6 @@ public abstract class LevelRendererMixin {
         PoseStack poseStack = new PoseStack();
         ReviveRitualWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         GroundShockwaveWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        ReflectShieldWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
     }
 }

@@ -830,7 +830,7 @@ public class CursosActivos {
             lista.add(Component.literal("  §f🕸 TELARAÑA AL FALLO:§r Cuando una araña salta sobre ti, coloca una telaraña temporal en tus pies por 2.5 segundos."));
         }
         if (brujaReflejante) {
-            lista.add(Component.literal("  §d🔮 BRUJA REFLEJANTE:§r Las brujas tienen 30% de reflejar proyectiles y mantienen un escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera."));
+            lista.add(Component.literal("  §d🔮 BRUJA REFLEJANTE:§r Las brujas tienen un domo reflejante permanente contra proyectiles y lo comparten con hasta 3 mobs cercanos hasta que la bruja muera."));
         }
         if (gritoPrimal) {
             lista.add(Component.literal("  §5🔊 GRITO PRIMAL:§r Los Endermans aturden al jugador que atacan y lo dejan sordo por 30s tras enojarse."));
@@ -1076,7 +1076,7 @@ public class CursosActivos {
         if (infestacionMinera) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Infestación Minera", "En las paredes de las Mineshafts se generan bloques de lepisma."));
         if (mineriaInestable) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Minería Inestable", "5% de probabilidad de pequeña explosión sin destruir bloques al minar."));
         if (telaranaAlFallo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Telaraña al Fallo", "Cuando una araña salta sobre un jugador, coloca una telaraña temporal por 2.5s."));
-        if (brujaReflejante) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Bruja Reflejante", "30% de reflejar proyectiles y mantiene escudo reflejante en hasta 3 mobs cercanos hasta que la bruja muera."));
+        if (brujaReflejante) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Bruja Reflejante", "Domo reflejante permanente en brujas contra proyectiles, compartido hasta con 3 mobs cercanos hasta que la bruja muera."));
         if (gritoPrimal) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(2, "Grito Primal", "Los Endermans aturden al jugador que atacan y lo dejan sordo durante 30 segundos tras enojarse."));
 
         // Nivel 3

@@ -1,16 +1,21 @@
 package com.luishugomod01.mixin;
 
+import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.ruleta.CursosActivos;
+import com.luishugomod01.ruleta.EscudoReflejanteAccessor;
 import com.luishugomod01.ruleta.NigromanteAccessor;
 import com.luishugomod01.ruleta.PhantomRaptorAccessor;
 import com.luishugomod01.ruleta.WallClimberAccessor;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WallClimberNavigation;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.skeleton.Stray;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Mob.class)
-public abstract class MobMixin implements WallClimberAccessor, NigromanteAccessor, PhantomRaptorAccessor {
+public abstract class MobMixin implements WallClimberAccessor, NigromanteAccessor, PhantomRaptorAccessor, EscudoReflejanteAccessor {
 
     @Shadow
     protected PathNavigation navigation;
@@ -34,10 +39,15 @@ public abstract class MobMixin implements WallClimberAccessor, NigromanteAccesso
     private static final EntityDataAccessor<Boolean> RULETA$DATA_PHANTOM_RAPTOR =
             SynchedEntityData.defineId(Mob.class, EntityDataSerializers.BOOLEAN);
 
+    @Unique
+    private static final EntityDataAccessor<Boolean> RULETA$DATA_ESCUDO_REFLEJANTE =
+            SynchedEntityData.defineId(Mob.class, EntityDataSerializers.BOOLEAN);
+
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void ruleta$defineMobSyncData(SynchedEntityData.Builder builder, CallbackInfo ci) {
         builder.define(RULETA$DATA_NIGROMANTE, false);
         builder.define(RULETA$DATA_PHANTOM_RAPTOR, false);
+        builder.define(RULETA$DATA_ESCUDO_REFLEJANTE, false);
     }
 
     @Inject(method = "aiStep", at = @At("HEAD"))
@@ -53,7 +63,31 @@ public abstract class MobMixin implements WallClimberAccessor, NigromanteAccesso
                     && self.entityTags().contains("phantom_raptor")) {
                 self.getEntityData().set(RULETA$DATA_PHANTOM_RAPTOR, true);
             }
+
+            if (self instanceof Witch) {
+                boolean wantShield = CursosActivos.isBrujaReflejante();
+                if (self.getEntityData().get(RULETA$DATA_ESCUDO_REFLEJANTE) != wantShield) {
+                    self.getEntityData().set(RULETA$DATA_ESCUDO_REFLEJANTE, wantShield);
+                }
+            } else if (self instanceof net.minecraft.world.entity.monster.Enemy && self.level() instanceof ServerLevel sLvl) {
+                boolean wantShield = CursosActivos.isBrujaReflejante() && Ruleta_Hardcore.tieneEscudoReflejante(self, sLvl);
+                if (self.getEntityData().get(RULETA$DATA_ESCUDO_REFLEJANTE) != wantShield) {
+                    self.getEntityData().set(RULETA$DATA_ESCUDO_REFLEJANTE, wantShield);
+                }
+            }
         }
+    }
+
+    @Override
+    public boolean ruleta$hasEscudoReflejante() {
+        Mob self = (Mob) (Object) this;
+        return self.getEntityData().get(RULETA$DATA_ESCUDO_REFLEJANTE);
+    }
+
+    @Override
+    public void ruleta$setEscudoReflejante(boolean active) {
+        Mob self = (Mob) (Object) this;
+        self.getEntityData().set(RULETA$DATA_ESCUDO_REFLEJANTE, active);
     }
 
     @Override
