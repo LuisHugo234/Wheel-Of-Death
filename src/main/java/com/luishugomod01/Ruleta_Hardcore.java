@@ -17,6 +17,7 @@ import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -458,6 +459,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(RanaCamaraRollPayload.TYPE, RanaCamaraRollPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OndaSueloPayload.TYPE, OndaSueloPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ImpactoEscudoPayload.TYPE, ImpactoEscudoPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MomentoOguhPayload.TYPE, MomentoOguhPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -845,6 +847,10 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ULTIMO_SONIDO_CORDURA.clear();
                         ULTIMA_ALUCINACION_CORDURA.clear();
                         sincronizarLunaSangreClientes(srv);
+                        MomentoOguhPayload resetOguh = new MomentoOguhPayload("reset");
+                        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+                            ServerPlayNetworking.send(p, resetOguh);
+                        }
                         for (ServerLevel lvl : srv.getAllLevels()) {
                             lvl.getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, srv);
                         }
@@ -903,6 +909,19 @@ public class Ruleta_Hardcore implements ModInitializer {
                 .then(Commands.literal("test_revivir")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .executes(ctx -> ejecutarTestRitualRevivir(ctx.getSource())))
+                .then(Commands.literal("test_oguh")
+                    .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                    .executes(ctx -> enviarAccionMomentoOguh(ctx.getSource(), "iniciar",
+                            "§4[PermaRuleta] ☠ Iniciando secuencia completa del Momento Oguh."))
+                    .then(Commands.literal("mantener")
+                        .executes(ctx -> enviarAccionMomentoOguh(ctx.getSource(), "mantener",
+                                "§4[PermaRuleta] ☠ Iniciando Momento Oguh persistente (usa /ruleta test_oguh cerrar para replegar la manta).")))
+                    .then(Commands.literal("cabezazo")
+                        .executes(ctx -> enviarAccionMomentoOguh(ctx.getSource(), "cabezazo",
+                                "§c[PermaRuleta] Oguh ejecuta un cabezazo desde la grieta.")))
+                    .then(Commands.literal("cerrar")
+                        .executes(ctx -> enviarAccionMomentoOguh(ctx.getSource(), "cerrar",
+                                "§e[PermaRuleta] Cerrando grieta y replegando la manta del cielo de Oguh."))))
                 .then(construirComandoRuletaSummon()
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)))
             );
@@ -8339,6 +8358,16 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || stack.is(Items.SOUL_TORCH)
                 || stack.is(Items.REDSTONE_TORCH)
                 || stack.is(Items.COPPER_TORCH);
+    }
+
+    private static int enviarAccionMomentoOguh(CommandSourceStack source, String accion, String mensajeConfirmacion) {
+        MinecraftServer srv = source.getServer();
+        MomentoOguhPayload payload = new MomentoOguhPayload(accion);
+        for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(player, payload);
+        }
+        source.sendSuccess(() -> Component.literal(mensajeConfirmacion), false);
+        return 1;
     }
 
     public static Identifier id(String path) {

@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import net.minecraft.client.Camera;
@@ -170,6 +171,22 @@ public abstract class FogRendererMixin {
             fogData.color.x = Mth.lerp(blend, fogData.color.x, 0.96f);
             fogData.color.y = Mth.lerp(blend, fogData.color.y, 0.78f);
             fogData.color.z = Mth.lerp(blend, fogData.color.z, 0.36f);
+        }
+
+        // Momento Oguh: no alterar el color de la niebla base ni las nubes vanilla al aparecer/expandirse la mancha;
+        // únicamente despejar el inicio de niebla de distancia mientras la grieta está abierta para evitar recortes.
+        if (OguhMomentClientManager.isActive()) {
+            long now = System.currentTimeMillis();
+            boolean hasBursts = !OguhMomentClientManager.getActiveBursts().isEmpty();
+            if (hasBursts
+                    || OguhMomentClientManager.getRiftOpenProgress(now) > 0.005f
+                    || OguhMomentClientManager.getCrackLengthProgress(now) > 0.005f) {
+                float minClear = Math.max(128.0f, renderDistBlocks * 1.02f);
+                fogData.renderDistanceStart = Math.max(fogData.renderDistanceStart, minClear);
+                fogData.renderDistanceEnd = Math.max(fogData.renderDistanceEnd, minClear + 64.0f);
+                fogData.environmentalStart = Math.max(fogData.environmentalStart, minClear);
+                fogData.environmentalEnd = Math.max(fogData.environmentalEnd, minClear + 96.0f);
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 
 import java.util.List;
 
@@ -60,8 +61,10 @@ public class RuletaHudOverlay implements HudElement {
     private static boolean landed = false;
     private static long landedTime = 0L;
     private static boolean activa = false;
+    private static boolean modoDesvanecerOguh = false;
 
     public static void iniciarAnimacion(RuletaAnimacionPayload payload) {
+        modoDesvanecerOguh = false;
         payloadActual = payload;
         startTime = System.currentTimeMillis();
         totalDurationMs = Math.max(1000L, payload.duracionTicks() * 50L);
@@ -69,6 +72,24 @@ public class RuletaHudOverlay implements HudElement {
         landed = false;
         landedTime = 0L;
         activa = true;
+    }
+
+    public static void iniciarGiroDesvanecidoOguh(long duracionMs) {
+        modoDesvanecerOguh = true;
+        payloadActual = new RuletaAnimacionPayload("Nivel 6", "", "", 2340.0f, (int) (duracionMs / 50L));
+        startTime = System.currentTimeMillis();
+        totalDurationMs = Math.max(2500L, duracionMs);
+        lastPegIndex = -1;
+        landed = false;
+        landedTime = 0L;
+        activa = true;
+    }
+
+    public static void reset() {
+        activa = false;
+        modoDesvanecerOguh = false;
+        payloadActual = null;
+        landed = false;
     }
 
     @Override
@@ -87,6 +108,12 @@ public class RuletaHudOverlay implements HudElement {
 
         long now = System.currentTimeMillis();
         long elapsed = now - startTime;
+
+        if (modoDesvanecerOguh) {
+            renderizarGiroDesvanecidoOguh(extractor, mc, now, elapsed);
+            return;
+        }
+
         float progress = Math.clamp((float) elapsed / (float) totalDurationMs, 0.0f, 1.0f);
 
         // Curva cúbica suave de desaceleración (ease-out)
@@ -651,5 +678,165 @@ public class RuletaHudOverlay implements HudElement {
             return TEXTURAS_BARRIDO[lvl - 1][4]; // Paso 5: Todo el disco lleno del color ganador
         }
         return TEXTURAS_BARRIDO[lvl - 1][stepIndex]; // Pasos 1 a 4: Barrido progresivo a la derecha
+    }
+
+    private void renderizarGiroDesvanecidoOguh(GuiGraphicsExtractor extractor, Minecraft mc, long now, long elapsed) {
+        if (elapsed >= totalDurationMs) {
+            activa = false;
+            modoDesvanecerOguh = false;
+            payloadActual = null;
+            return;
+        }
+
+        float progress = Mth.clamp((float) elapsed / (float) totalDurationMs, 0.0f, 1.0f);
+        // Desaceleración progresiva pero sin llegar a detenerse en seco antes de desvanecerse por completo
+        float spinCurve = 1.0f - (float) Math.pow(1.0 - progress * 0.92f, 2.55);
+        float currentAngle = 2380.0f * spinCurve;
+
+        // El desvanecimiento visual y de audio inicia tras ~1.35s de giro aparentemente normal
+        float fadeStart = 0.27f;
+        float fadeEnd = 0.95f;
+        float fadeT = Mth.clamp((progress - fadeStart) / (fadeEnd - fadeStart), 0.0f, 1.0f);
+        float visibility = (float) Math.pow(1.0f - fadeT, 1.45);
+
+        int pegInterval = 15;
+        int currentPeg = (int) (currentAngle / pegInterval);
+        if (currentPeg > lastPegIndex) {
+            lastPegIndex = currentPeg;
+            if (visibility > 0.025f && mc.getSoundManager() != null) {
+                float speedRatio = 1.0f - progress * 0.85f;
+                float normalPitch = 0.88f + speedRatio * 0.45f;
+                float pitch = Mth.lerp(fadeT, normalPitch, 0.42f);
+                float volume = visibility * visibility * 0.95f;
+                if (volume > 0.015f) {
+                    mc.getSoundManager().play(
+                            SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, volume)
+                    );
+                }
+            }
+        }
+
+        if (visibility <= 0.008f) {
+            return;
+        }
+
+        int width = extractor.guiWidth();
+        int height = extractor.guiHeight();
+        float totalScale = 1.0f;
+        float totalOffsetY = 0.0f;
+
+        if (elapsed < 500L) {
+            float p = (float) elapsed / 500.0f;
+            if (p < 0.6f) {
+                float sub = p / 0.6f;
+                totalScale = (float) Math.sin(sub * Math.PI * 0.5) * 1.25f;
+                totalOffsetY = -18.0f * (float) Math.sin(sub * Math.PI);
+            } else {
+                float sub = (p - 0.6f) / 0.4f;
+                totalScale = 1.0f + 0.25f * (float) Math.cos(sub * Math.PI * 0.5) * (1.0f - sub);
+                totalOffsetY = 6.0f * (float) Math.sin(sub * Math.PI) * (1.0f - sub);
+            }
+        } else if (fadeT > 0.0f) {
+            totalScale = Mth.lerp(fadeT, 1.0f, 0.94f);
+        }
+
+        // Sutil temblor/interferencia horizontal corrupta mientras la ruleta se apaga
+        float glitchJitterX = 0.0f;
+        if (fadeT > 0.18f && ((elapsed / 55L) % 6L == 0L)) {
+            glitchJitterX = Mth.sin(elapsed * 0.31f) * (5.5f * fadeT * visibility);
+        }
+
+        int wheelDiameter = 160;
+        int centerX = Math.round(width / 2.0f + glitchJitterX);
+        int centerY = height / 2;
+        int wheelLeft = centerX - wheelDiameter / 2;
+        int wheelTop = centerY - wheelDiameter / 2;
+
+        int activeLevel = getNivelBajoAguja(currentAngle);
+        int baseRgb = LEVEL_RGB[Math.clamp(activeLevel - 1, 0, 5)];
+        int activeRgb = fadeT > 0.35f ? 0x9E0B22 : baseRgb;
+
+        int alphaByte = Math.clamp(Math.round(visibility * 255.0f), 0, 255);
+        int tintR = Math.round(Mth.lerp(fadeT, 255.0f, 185.0f));
+        int tintG = Math.round(Mth.lerp(fadeT, 255.0f, 120.0f));
+        int tintB = Math.round(Mth.lerp(fadeT, 255.0f, 132.0f));
+        int spriteTint = (alphaByte << 24) | (tintR << 16) | (tintG << 8) | tintB;
+
+        extractor.pose().pushMatrix();
+        extractor.pose().translate(centerX, centerY + totalOffsetY);
+        extractor.pose().scale(totalScale, totalScale);
+        extractor.pose().translate(-centerX, -centerY);
+
+        // Sombra y halo atenuándose junto con la ruleta
+        int haloA = Math.round(0x28 * visibility);
+        if (haloA > 2) {
+            dibujarDiscoSuave(extractor, centerX, centerY, wheelDiameter / 2 + 12, (Math.round(0x36 * visibility) << 24));
+            dibujarDiscoSuave(extractor, centerX, centerY, wheelDiameter / 2 + 6, (haloA << 24) | activeRgb);
+        }
+
+        // Disco rotatorio desvaneciéndose
+        extractor.pose().pushMatrix();
+        extractor.pose().rotateAbout((float) Math.toRadians(currentAngle), centerX, centerY);
+        extractor.blit(
+                RenderPipelines.GUI_TEXTURED,
+                TEXTURE_DISCO,
+                wheelLeft, wheelTop,
+                0.0f, 0.0f,
+                wheelDiameter, wheelDiameter,
+                wheelDiameter, wheelDiameter,
+                spriteTint
+        );
+        extractor.pose().popMatrix();
+
+        // Aguja desvaneciéndose
+        int needleW = 24;
+        int needleH = 38;
+        int needleX = centerX - needleW / 2;
+        int needleY = wheelTop - 12;
+        int needlePivotX = centerX;
+        int needlePivotY = needleY + 8;
+        float needleAngle = calcularAnguloAgujaConTension(currentAngle, pegInterval, progress * 0.85f, false, now);
+
+        extractor.pose().pushMatrix();
+        if (needleAngle != 0.0f) {
+            extractor.pose().rotateAbout((float) Math.toRadians(needleAngle), needlePivotX, needlePivotY);
+        }
+        extractor.blit(
+                RenderPipelines.GUI_TEXTURED,
+                TEXTURE_AGUJA,
+                needleX, needleY,
+                0.0f, 0.0f,
+                needleW, needleH,
+                needleW, needleH,
+                spriteTint
+        );
+        int gemAlpha = Math.round(255.0f * visibility);
+        if (gemAlpha > 4) {
+            extractor.fill(needlePivotX - 2, needlePivotY - 2, needlePivotX + 2, needlePivotY + 2, (gemAlpha << 24) | activeRgb);
+        }
+        extractor.pose().popMatrix();
+
+        // Barra inferior de niveles apagándose progresivamente
+        int segW = 14;
+        int gap = 4;
+        int totalW = 6 * segW + 5 * gap;
+        int startX = centerX - totalW / 2;
+        int barTopY = wheelTop + wheelDiameter + 10;
+        int bgA = Math.round(0xAA * visibility);
+        if (bgA > 3) {
+            extractor.fill(startX - 5, barTopY - 3, startX + totalW + 5, barTopY + 10, (bgA << 24) | 0x0A0C12);
+            for (int i = 0; i < 6; i++) {
+                int lvl = i + 1;
+                boolean isActive = (lvl == activeLevel);
+                int rgb = fadeT > 0.45f ? 0x8A0A1E : LEVEL_RGB[i];
+                int sx = startX + i * (segW + gap);
+                int segA = Math.round((isActive ? 235.0f : 92.0f) * visibility);
+                if (segA > 2) {
+                    extractor.fill(sx, isActive ? barTopY - 1 : barTopY + 1, sx + segW, isActive ? barTopY + 8 : barTopY + 6, (segA << 24) | rgb);
+                }
+            }
+        }
+
+        extractor.pose().popMatrix();
     }
 }

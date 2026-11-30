@@ -24,6 +24,7 @@ import com.luishugomod01.client.hombre.RocaProyectilRenderer;
 import com.luishugomod01.client.mimic.MimicModel;
 import com.luishugomod01.client.mimic.MimicRenderer;
 import com.luishugomod01.client.nigromante.NigromanteModel;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
@@ -37,6 +38,7 @@ import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -188,10 +190,15 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> ReflectShieldWorldRenderer.registrarImpacto(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(MomentoOguhPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhMomentClientManager.manejarAccion(payload.accion()));
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
             FrogzillaClientState.tick(client);
             RanaCamaraClientState.tick(client);
+            OguhMomentClientManager.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -202,6 +209,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             RanaCamaraClientState.reset();
             GroundShockwaveWorldRenderer.reset();
             ReflectShieldWorldRenderer.reset();
+            OguhMomentClientManager.reset();
         });
     }
 }

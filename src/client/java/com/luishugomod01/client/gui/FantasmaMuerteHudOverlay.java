@@ -69,8 +69,12 @@ public class FantasmaMuerteHudOverlay implements HudElement {
     private static long startTime = 0L;
     private static boolean activa = false;
     private static boolean glitchSoundPlayed = false;
+    private static boolean modoSoloCalaveraOguh = false;
+    private static int ultimoPulsoRisaOguh = -1;
 
     public static void iniciarAnimacion(MuerteFantasmaPayload payload) {
+        modoSoloCalaveraOguh = false;
+        ultimoPulsoRisaOguh = -1;
         payloadActual = payload;
         startTime = System.currentTimeMillis();
         activa = true;
@@ -94,6 +98,35 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         }
     }
 
+    public static void iniciarModoOguh() {
+        modoSoloCalaveraOguh = true;
+        ultimoPulsoRisaOguh = -1;
+        payloadActual = new MuerteFantasmaPayload("", 0, 1, true);
+        startTime = System.currentTimeMillis();
+        activa = true;
+        glitchSoundPlayed = false;
+
+        ReviveRitualClientManager.triggerShake(2.4f, 580L);
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSoundManager() != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.62f, 0.85f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VEX_CHARGE, 0.72f, 0.90f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WITHER_AMBIENT, 0.55f, 0.80f));
+        }
+    }
+
+    public static void reset() {
+        activa = false;
+        modoSoloCalaveraOguh = false;
+        ultimoPulsoRisaOguh = -1;
+        payloadActual = null;
+    }
+
+    public static long getDuracionTotalMs() {
+        return DURACION_TOTAL_MS;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
         if (!activa || payloadActual == null) {
@@ -110,6 +143,7 @@ public class FantasmaMuerteHudOverlay implements HudElement {
 
         if (elapsed >= DURACION_TOTAL_MS) {
             activa = false;
+            modoSoloCalaveraOguh = false;
             payloadActual = null;
             return;
         }
@@ -267,8 +301,19 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         renderizarHumoOjos(extractor, ghostCx, ghostCy, skullSize, frameIdx, tiltDeg, elapsed, 0.88f + 0.24f * laughSnap);
 
         renderizarFiltroVHS(extractor, width, height, elapsed, vhsBurst ? 1.0f : 0.72f);
-        int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
-        renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, 1.0f, elapsed, eliminado);
+        if (modoSoloCalaveraOguh) {
+            int laughCycleIdx = (int) ((animMs * 0.0135f) / Mth.PI);
+            if (laughCycleIdx > ultimoPulsoRisaOguh && mc.getSoundManager() != null) {
+                ultimoPulsoRisaOguh = laughCycleIdx;
+                float pitch = 0.68f - 0.16f * phaseProgress + (laughCycleIdx % 2 == 0 ? 0.04f : -0.03f);
+                float vol = 0.58f * (1.0f - 0.35f * phaseProgress);
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WITHER_SKELETON_HURT, pitch, vol));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VEX_AMBIENT, pitch + 0.18f, vol * 0.65f));
+            }
+        } else {
+            int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
+            renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, 1.0f, elapsed, eliminado);
+        }
     }
 
     private void renderizarFaseGlitch(GuiGraphicsExtractor extractor, Minecraft mc,
@@ -353,8 +398,10 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         }
 
         renderizarFiltroVHS(extractor, width, height, elapsed, fadeAlpha * 0.85f);
-        int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
-        renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, fadeAlpha, elapsed, eliminado);
+        if (!modoSoloCalaveraOguh) {
+            int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
+            renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, fadeAlpha, elapsed, eliminado);
+        }
     }
 
     private void renderizarHumoOjos(GuiGraphicsExtractor extractor, int cx, int cy, int size,

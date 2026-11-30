@@ -1,6 +1,7 @@
 package com.luishugomod01.client.gui;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.DeltaTracker;
@@ -234,7 +235,15 @@ public class EventCinematicOverlay implements HudElement {
             }
         }
 
-        // 6. Tarjeta cinematográfica de título + emblema + subtítulo
+        // 6. Pulso sutil de viñeta carmesí en los bordes al impactar cada cabezazo de Oguh
+        if (OguhMomentClientManager.isActive()) {
+            float oguhFlash = OguhMomentClientManager.getLatestCabezazoFlash(now);
+            if (oguhFlash > 0.015f) {
+                renderVignette(extractor, width, height, 0x8A0618, oguhFlash * 0.42f);
+            }
+        }
+
+        // 7. Tarjeta cinematográfica de título + emblema + subtítulo
         if (bannerActive && activeTheme != null) {
             renderTitleCard(extractor, mc, width, height, bannerElapsed, totalDurationMs, activeTheme,
                     activeTitle, activeSubtitle, bottomAnchored);

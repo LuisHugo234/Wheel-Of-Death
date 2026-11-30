@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundManager;
@@ -20,7 +21,7 @@ public abstract class SoundManagerMixin {
             cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
             return;
         }
-        if (BloodMoonClientState.isSilencioSepulcralActive() && sound != null) {
+        if ((BloodMoonClientState.isSilencioSepulcralActive() || OguhMomentClientManager.shouldMuteAmbientSounds()) && sound != null) {
             SoundSource source = sound.getSource();
             if (source == SoundSource.AMBIENT || source == SoundSource.MUSIC || source == SoundSource.WEATHER) {
                 cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
@@ -34,7 +35,7 @@ public abstract class SoundManagerMixin {
             ci.cancel();
             return;
         }
-        if (BloodMoonClientState.isSilencioSepulcralActive() && sound != null) {
+        if ((BloodMoonClientState.isSilencioSepulcralActive() || OguhMomentClientManager.shouldMuteAmbientSounds()) && sound != null) {
             SoundSource source = sound.getSource();
             if (source == SoundSource.AMBIENT || source == SoundSource.MUSIC || source == SoundSource.WEATHER) {
                 ci.cancel();

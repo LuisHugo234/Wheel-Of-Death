@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -92,6 +93,20 @@ public abstract class LightmapRenderStateExtractorMixin {
                 float ag = Mth.lerp(blend, state.ambientColor.y(), 0.18f);
                 float ab = Mth.lerp(blend, state.ambientColor.z(), 0.08f);
                 state.ambientColor = new Vector3f(ar, ag, ab);
+            }
+        }
+
+        // Pulso sutil únicamente en impactos de cabezazo sin alterar el ciclo de iluminación de día/noche
+        if (OguhMomentClientManager.isActive()) {
+            long now = System.currentTimeMillis();
+            float flash = OguhMomentClientManager.getLatestCabezazoFlash(now);
+            if (flash > 0.005f && state.skyLightColor != null) {
+                float pulse = flash * 0.28f;
+                state.skyLightColor = new Vector3f(
+                        Mth.lerp(pulse, state.skyLightColor.x(), 1.0f),
+                        Mth.lerp(pulse, state.skyLightColor.y(), 0.24f),
+                        Mth.lerp(pulse, state.skyLightColor.z(), 0.28f)
+                );
             }
         }
     }

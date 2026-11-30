@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -14,6 +15,9 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -79,6 +83,10 @@ public abstract class SkyRendererMixin {
     private static final Identifier TEX_ECLIPSE_RAYS = Ruleta_Hardcore.id("textures/sky/eclipse_corona_rays.png");
     @Unique
     private static final Identifier TEX_ECLIPSE_DIAMOND = Ruleta_Hardcore.id("textures/sky/eclipse_diamond_flare.png");
+    @Unique
+    private static final Identifier TEX_OGUH_VORTEX = Ruleta_Hardcore.id("textures/sky/oguh_vortex_sky.png");
+    @Unique
+    private static final Identifier TEX_OGUH_LIGHTNING = Ruleta_Hardcore.id("textures/sky/oguh_vortex_lightning.png");
 
     @Unique
     private static final int HORIZON_SEGMENTS = 32;
@@ -152,7 +160,56 @@ public abstract class SkyRendererMixin {
     private AbstractTexture ruleta$eclipseRaysTexture;
 
     @Unique
+    private static final int OGUH_DOME_RINGS = 56;
+    @Unique
+    private static final int OGUH_DOME_SECTORS = 72;
+    @Unique
+    private static final int OGUH_DOME_QUAD_COUNT = OGUH_DOME_RINGS * OGUH_DOME_SECTORS;
+
+    @Unique
     private AbstractTexture ruleta$eclipseDiamondTexture;
+
+    @Unique
+    private AbstractTexture ruleta$oguhVortexTexture;
+
+    @Unique
+    private AbstractTexture ruleta$oguhLightningTexture;
+
+    @Unique
+    private final GpuBuffer[] ruleta$oguhDynBaseBuffers = new GpuBuffer[2];
+
+    @Unique
+    private final GpuBuffer[] ruleta$oguhDynLightningBuffers = new GpuBuffer[2];
+
+    @Unique
+    private int ruleta$oguhActiveSlot = -1;
+
+    @Unique
+    private boolean ruleta$oguhHasLightningPass = false;
+
+    @Unique
+    private int ruleta$oguhBufferFlip = 0;
+
+    @Unique
+    private float[] ruleta$oguhGridX;
+    @Unique
+    private float[] ruleta$oguhGridY;
+    @Unique
+    private float[] ruleta$oguhGridZ;
+    @Unique
+    private float[] ruleta$oguhGridU;
+    @Unique
+    private float[] ruleta$oguhGridV;
+    @Unique
+    private float[] ruleta$oguhGridPhi;
+    @Unique
+    private float[] ruleta$oguhGridAng;
+    @Unique
+    private float[] ruleta$oguhGridPerturb;
+    @Unique
+    private int[] ruleta$oguhVertBaseColor;
+    @Unique
+    private int[] ruleta$oguhVertLightColor;
 
     @Unique
     private Matrix4f ruleta$lastEclipseBlackDiscMat;
@@ -178,13 +235,24 @@ public abstract class SkyRendererMixin {
     ) {
         this.ruleta$lastEclipseBlackDiscMat = null;
         this.ruleta$lastEclipseDiscAlpha = 0.0f;
+        this.ruleta$oguhActiveSlot = -1;
+        this.ruleta$oguhHasLightningPass = false;
         if (this.ruleta$bloodNebulaTexture == null
                 || this.ruleta$bloodRunesTexture == null
                 || this.ruleta$eclipseRaysTexture == null
-                || this.ruleta$eclipseDiamondTexture == null) {
+                || this.ruleta$eclipseDiamondTexture == null
+                || this.ruleta$oguhVortexTexture == null
+                || this.ruleta$oguhLightningTexture == null) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.getTextureManager() != null) {
                 ruleta$asegurarRecursosCielo(mc.getTextureManager());
+            }
+        }
+        if (OguhMomentClientManager.isActive()) {
+            long now = System.currentTimeMillis();
+            float cover = OguhMomentClientManager.updateAndGetSmoothBlanketCover(now);
+            if (cover > 0.0005f) {
+                ruleta$prepareOguhDynamicSkyBuffers(now, cover);
             }
         }
         if (this.ruleta$unitTexturedQuadBuffer == null) {
@@ -220,6 +288,12 @@ public abstract class SkyRendererMixin {
         }
         if (this.ruleta$eclipseDiamondTexture == null) {
             this.ruleta$eclipseDiamondTexture = textureManager.getTexture(TEX_ECLIPSE_DIAMOND);
+        }
+        if (this.ruleta$oguhVortexTexture == null) {
+            this.ruleta$oguhVortexTexture = textureManager.getTexture(TEX_OGUH_VORTEX);
+        }
+        if (this.ruleta$oguhLightningTexture == null) {
+            this.ruleta$oguhLightningTexture = textureManager.getTexture(TEX_OGUH_LIGHTNING);
         }
     }
 
@@ -365,6 +439,23 @@ public abstract class SkyRendererMixin {
             renderPass.setVertexBuffer(0, horizonBuffer.slice());
             renderPass.draw(HORIZON_VERTEX_COUNT, 1, 0, 0);
             renderPass.popDebugGroup();
+        }
+    }
+
+    @Inject(method = "renderSunMoonAndStars", at = @At("TAIL"))
+    private void ruleta$renderizarCapaSuperpuestaTormentaOguh(
+            RenderPass renderPass,
+            PoseStack poseStack,
+            float sunAngle,
+            float moonAngle,
+            float starAngle,
+            MoonPhase moonPhase,
+            float rainBrightness,
+            float starBrightness,
+            CallbackInfo ci
+    ) {
+        if (this.ruleta$oguhActiveSlot >= 0) {
+            ruleta$renderizarVorticeTormentaEstáticoOguh(renderPass);
         }
     }
 
@@ -742,10 +833,23 @@ public abstract class SkyRendererMixin {
             this.ruleta$unitTexturedQuadBuffer.close();
             this.ruleta$unitTexturedQuadBuffer = null;
         }
+        for (int i = 0; i < 2; i++) {
+            if (this.ruleta$oguhDynBaseBuffers[i] != null) {
+                this.ruleta$oguhDynBaseBuffers[i].close();
+                this.ruleta$oguhDynBaseBuffers[i] = null;
+            }
+            if (this.ruleta$oguhDynLightningBuffers[i] != null) {
+                this.ruleta$oguhDynLightningBuffers[i].close();
+                this.ruleta$oguhDynLightningBuffers[i] = null;
+            }
+        }
+        this.ruleta$oguhActiveSlot = -1;
         this.ruleta$bloodNebulaTexture = null;
         this.ruleta$bloodRunesTexture = null;
         this.ruleta$eclipseRaysTexture = null;
         this.ruleta$eclipseDiamondTexture = null;
+        this.ruleta$oguhVortexTexture = null;
+        this.ruleta$oguhLightningTexture = null;
     }
 
     /** Curva orgánica de doble latido cardíaco (lub-dub) en rango [0, 1]. */
@@ -973,5 +1077,269 @@ public abstract class SkyRendererMixin {
             }
         }
         return this.ruleta$eclipseBlackDiscBuffer;
+    }
+
+    @Unique
+    private void ruleta$ensureOguhGridInitialized() {
+        if (this.ruleta$oguhGridX != null) {
+            return;
+        }
+        int rows = OGUH_DOME_RINGS + 1;
+        int cols = OGUH_DOME_SECTORS + 1;
+        int count = rows * cols;
+        this.ruleta$oguhGridX = new float[count];
+        this.ruleta$oguhGridY = new float[count];
+        this.ruleta$oguhGridZ = new float[count];
+        this.ruleta$oguhGridU = new float[count];
+        this.ruleta$oguhGridV = new float[count];
+        this.ruleta$oguhGridPhi = new float[count];
+        this.ruleta$oguhGridAng = new float[count];
+        this.ruleta$oguhGridPerturb = new float[count];
+        this.ruleta$oguhVertBaseColor = new int[count];
+        this.ruleta$oguhVertLightColor = new int[count];
+
+        float radius = 84.0f;
+        float maxPhi = (float) Math.toRadians(158.0);
+
+        for (int r = 0; r < rows; r++) {
+            float f = (float) r / (float) OGUH_DOME_RINGS;
+            // Mayor resolución de anillos cerca del cenit para que radios muy pequeños sean 100% suaves sin diagonales
+            float phiFrac = 0.28f * f + 0.72f * f * f;
+            float phi = phiFrac * maxPhi;
+            float y = radius * Mth.cos(phi);
+            float ringR = radius * Mth.sin(phi);
+            float uvR = 0.485f * (float) Math.pow(phiFrac, 0.78);
+
+            for (int s = 0; s < cols; s++) {
+                int wrappedS = (s == OGUH_DOME_SECTORS) ? 0 : s;
+                float ang = (float) (wrappedS * Math.PI * 2.0 / OGUH_DOME_SECTORS);
+                float ca = Mth.cos(ang);
+                float sa = Mth.sin(ang);
+
+                // Ruido cartesiano 3D isotrópico sobre la esfera unitaria (cero armónicos polares, cero patrón en 'X')
+                float dx = Mth.sin(phi) * ca;
+                float dz = Mth.sin(phi) * sa;
+                float p1 = Mth.sin(dx * 3.7f + dz * 2.3f + 0.8f) * Mth.cos(dz * 3.3f - dx * 2.6f + 0.4f);
+                float p2 = Mth.sin(dx * 6.9f - dz * 5.4f + 1.9f) * Mth.cos(dx * 4.8f + dz * 6.2f - 1.1f);
+                float p3 = Mth.sin(dx * 12.5f + dz * 9.7f - 2.4f) * Mth.cos(dz * 11.3f - dx * 8.9f + 1.7f);
+                float fbm3d = 0.095f * p1 + 0.058f * p2 + 0.032f * p3;
+
+                int idx = r * cols + s;
+                this.ruleta$oguhGridX[idx] = ringR * ca;
+                this.ruleta$oguhGridY[idx] = y;
+                this.ruleta$oguhGridZ[idx] = ringR * sa;
+                this.ruleta$oguhGridU[idx] = 0.5f + uvR * ca;
+                this.ruleta$oguhGridV[idx] = 0.5f + uvR * sa;
+                this.ruleta$oguhGridPhi[idx] = phi;
+                this.ruleta$oguhGridAng[idx] = ang;
+                this.ruleta$oguhGridPerturb[idx] = fbm3d;
+            }
+        }
+    }
+
+    @Unique
+    private void ruleta$prepareOguhDynamicSkyBuffers(long now, float cover) {
+        ruleta$ensureOguhGridInitialized();
+
+        int rows = OGUH_DOME_RINGS + 1;
+        int cols = OGUH_DOME_SECTORS + 1;
+        int gridCount = rows * cols;
+
+        float maxPhi = (float) Math.toRadians(158.0);
+        float featherWidth = (float) Math.toRadians(16.0) + (float) Math.toRadians(22.0) * Mth.clamp(cover / 0.25f, 0.0f, 1.0f);
+        float noiseScale = Mth.clamp((cover - 0.02f) / 0.14f, 0.25f, 1.0f);
+        float frontPhi = cover * (maxPhi + (float) Math.toRadians(38.0) + 0.20f);
+        float envRaw = Mth.clamp(cover / 0.085f, 0.0f, 1.0f);
+        float smallRadiusFade = envRaw * envRaw * (3.0f - 2.0f * envRaw);
+        float globalStainFade = smallRadiusFade * OguhMomentClientManager.getClosingStainFade(now);
+
+        List<OguhMomentClientManager.StormLightningFlash> flashes = OguhMomentClientManager.getActiveLightningFlashes();
+        int flashCount = flashes.size();
+        float[] fEnv = new float[flashCount];
+        float[] fAng = new float[flashCount];
+        float[] fPhi = new float[flashCount];
+        float[] fInvAng2 = new float[flashCount];
+        float[] fInvPhi2 = new float[flashCount];
+        int activeCount = 0;
+
+        for (int i = 0; i < flashCount; i++) {
+            OguhMomentClientManager.StormLightningFlash fl = flashes.get(i);
+            float env = fl.evaluateEnvelope(now);
+            if (env > 0.01f) {
+                fEnv[activeCount] = env;
+                fAng[activeCount] = fl.centerAngleRad;
+                fPhi[activeCount] = fl.centerPhiRad;
+                fInvAng2[activeCount] = 1.0f / Math.max(0.04f, fl.angularSpreadRad * fl.angularSpreadRad);
+                fInvPhi2[activeCount] = 1.0f / Math.max(0.02f, fl.radialSpreadRad * fl.radialSpreadRad);
+                activeCount++;
+            }
+        }
+
+        float cabezazoBoost = OguhMomentClientManager.getLatestCabezazoFlash(now) * 0.42f;
+        boolean anyLightningVisible = false;
+
+        for (int idx = 0; idx < gridCount; idx++) {
+            float phi = this.ruleta$oguhGridPhi[idx];
+            float effPhi = Math.max(0.0f, phi + this.ruleta$oguhGridPerturb[idx] * noiseScale);
+            float rawT = Mth.clamp((frontPhi - effPhi) / featherWidth, 0.0f, 1.0f);
+            float stainAlpha = rawT * rawT * (3.0f - 2.0f * rawT) * globalStainFade;
+            float edgeShade = 0.22f + 0.78f * (stainAlpha * stainAlpha);
+            int shadeByte = Math.clamp(Math.round(edgeShade * 255.0f), 0, 255);
+            int alphaByte = Math.clamp(Math.round(stainAlpha * 255.0f), 0, 255);
+            this.ruleta$oguhVertBaseColor[idx] = ARGB.color(alphaByte, shadeByte, shadeByte, shadeByte);
+
+            if (stainAlpha > 0.08f && (activeCount > 0 || cabezazoBoost > 0.01f)) {
+                float ang = this.ruleta$oguhGridAng[idx];
+                float localBolt = cabezazoBoost;
+                for (int k = 0; k < activeCount; k++) {
+                    float da = Mth.wrapDegrees((float) Math.toDegrees(ang - fAng[k])) * ((float) Math.PI / 180.0f);
+                    float dp = phi - fPhi[k];
+                    float falloff = (float) Math.exp(-(da * da * fInvAng2[k] + dp * dp * fInvPhi2[k]));
+                    localBolt += fEnv[k] * falloff;
+                }
+                float boltAlpha = Mth.clamp(localBolt, 0.0f, 0.96f) * stainAlpha * stainAlpha;
+                int boltByte = Math.clamp(Math.round(boltAlpha * 255.0f), 0, 255);
+                if (boltByte > 2) {
+                    anyLightningVisible = true;
+                }
+                this.ruleta$oguhVertLightColor[idx] = ARGB.color(boltByte, 255, 232, 214);
+            } else {
+                this.ruleta$oguhVertLightColor[idx] = 0;
+            }
+        }
+
+        int slot = (this.ruleta$oguhBufferFlip++) & 1;
+        if (this.ruleta$oguhDynBaseBuffers[slot] != null) {
+            this.ruleta$oguhDynBaseBuffers[slot].close();
+            this.ruleta$oguhDynBaseBuffers[slot] = null;
+        }
+        if (this.ruleta$oguhDynLightningBuffers[slot] != null) {
+            this.ruleta$oguhDynLightningBuffers[slot].close();
+            this.ruleta$oguhDynLightningBuffers[slot] = null;
+        }
+
+        int vertexSize = DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize();
+        int totalVertices = OGUH_DOME_QUAD_COUNT * 4;
+
+        try (ByteBufferBuilder byteBuilder = ByteBufferBuilder.exactlySized(totalVertices * vertexSize)) {
+            BufferBuilder builder = new BufferBuilder(
+                    byteBuilder,
+                    PrimitiveTopology.QUADS,
+                    DefaultVertexFormat.POSITION_TEX_COLOR
+            );
+            for (int r = 0; r < OGUH_DOME_RINGS; r++) {
+                int row0 = r * cols;
+                int row1 = (r + 1) * cols;
+                for (int s = 0; s < OGUH_DOME_SECTORS; s++) {
+                    int i00 = row0 + s;
+                    int i10 = row1 + s;
+                    int i11 = row1 + s + 1;
+                    int i01 = row0 + s + 1;
+
+                    builder.addVertex(this.ruleta$oguhGridX[i00], this.ruleta$oguhGridY[i00], this.ruleta$oguhGridZ[i00])
+                            .setUv(this.ruleta$oguhGridU[i00], this.ruleta$oguhGridV[i00])
+                            .setColor(this.ruleta$oguhVertBaseColor[i00]);
+                    builder.addVertex(this.ruleta$oguhGridX[i10], this.ruleta$oguhGridY[i10], this.ruleta$oguhGridZ[i10])
+                            .setUv(this.ruleta$oguhGridU[i10], this.ruleta$oguhGridV[i10])
+                            .setColor(this.ruleta$oguhVertBaseColor[i10]);
+                    builder.addVertex(this.ruleta$oguhGridX[i11], this.ruleta$oguhGridY[i11], this.ruleta$oguhGridZ[i11])
+                            .setUv(this.ruleta$oguhGridU[i11], this.ruleta$oguhGridV[i11])
+                            .setColor(this.ruleta$oguhVertBaseColor[i11]);
+                    builder.addVertex(this.ruleta$oguhGridX[i01], this.ruleta$oguhGridY[i01], this.ruleta$oguhGridZ[i01])
+                            .setUv(this.ruleta$oguhGridU[i01], this.ruleta$oguhGridV[i01])
+                            .setColor(this.ruleta$oguhVertBaseColor[i01]);
+                }
+            }
+            try (MeshData meshData = builder.buildOrThrow()) {
+                this.ruleta$oguhDynBaseBuffers[slot] = RenderSystem.getDevice().createBuffer(
+                        () -> "Oguh Unified Storm Overlay VBO",
+                        32,
+                        meshData.vertexBuffer()
+                );
+            }
+        }
+
+        if (anyLightningVisible) {
+            try (ByteBufferBuilder byteBuilder = ByteBufferBuilder.exactlySized(totalVertices * vertexSize)) {
+                BufferBuilder builder = new BufferBuilder(
+                        byteBuilder,
+                        PrimitiveTopology.QUADS,
+                        DefaultVertexFormat.POSITION_TEX_COLOR
+                );
+                for (int r = 0; r < OGUH_DOME_RINGS; r++) {
+                    int row0 = r * cols;
+                    int row1 = (r + 1) * cols;
+                    for (int s = 0; s < OGUH_DOME_SECTORS; s++) {
+                        int i00 = row0 + s;
+                        int i10 = row1 + s;
+                        int i11 = row1 + s + 1;
+                        int i01 = row0 + s + 1;
+
+                        builder.addVertex(this.ruleta$oguhGridX[i00], this.ruleta$oguhGridY[i00], this.ruleta$oguhGridZ[i00])
+                                .setUv(this.ruleta$oguhGridU[i00], this.ruleta$oguhGridV[i00])
+                                .setColor(this.ruleta$oguhVertLightColor[i00]);
+                        builder.addVertex(this.ruleta$oguhGridX[i10], this.ruleta$oguhGridY[i10], this.ruleta$oguhGridZ[i10])
+                                .setUv(this.ruleta$oguhGridU[i10], this.ruleta$oguhGridV[i10])
+                                .setColor(this.ruleta$oguhVertLightColor[i10]);
+                        builder.addVertex(this.ruleta$oguhGridX[i11], this.ruleta$oguhGridY[i11], this.ruleta$oguhGridZ[i11])
+                                .setUv(this.ruleta$oguhGridU[i11], this.ruleta$oguhGridV[i11])
+                                .setColor(this.ruleta$oguhVertLightColor[i11]);
+                        builder.addVertex(this.ruleta$oguhGridX[i01], this.ruleta$oguhGridY[i01], this.ruleta$oguhGridZ[i01])
+                                .setUv(this.ruleta$oguhGridU[i01], this.ruleta$oguhGridV[i01])
+                                .setColor(this.ruleta$oguhVertLightColor[i01]);
+                    }
+                }
+                try (MeshData meshData = builder.buildOrThrow()) {
+                    this.ruleta$oguhDynLightningBuffers[slot] = RenderSystem.getDevice().createBuffer(
+                            () -> "Oguh Internal Storm Lightning VBO",
+                            32,
+                            meshData.vertexBuffer()
+                    );
+                }
+            }
+        }
+
+        this.ruleta$oguhActiveSlot = slot;
+        this.ruleta$oguhHasLightningPass = anyLightningVisible;
+    }
+
+    @Unique
+    private void ruleta$renderizarVorticeTormentaEstáticoOguh(RenderPass renderPass) {
+        int slot = this.ruleta$oguhActiveSlot;
+        if (slot < 0 || this.ruleta$oguhDynBaseBuffers[slot] == null || this.ruleta$oguhVortexTexture == null) {
+            return;
+        }
+
+        Matrix4f baseMv = RenderSystem.getModelViewMatrixCopy();
+        // Espiral 100% fijo (sin rotación temporal), alineado estáticamente con la orientación fija de la grieta
+        float fixedYawRad = (float) Math.toRadians(-OguhMomentClientManager.getFixedRiftYawDeg() + 180.0f);
+        Matrix4f staticDomeMat = new Matrix4f(baseMv).rotateY(fixedYawRad);
+
+        GpuBufferSlice domeSlice = RenderSystem.getDynamicUniforms().writeTransform(
+                staticDomeMat,
+                new Vector4f(1.0f, 1.0f, 1.0f, 1.0f)
+        );
+
+        int indexCount = OGUH_DOME_QUAD_COUNT * 6;
+        GpuBuffer idxBuf = this.quadIndices.getBuffer(indexCount);
+        GpuSampler smoothCloudSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, false);
+
+        renderPass.pushDebugGroup(() -> "Oguh Static Storm Vortex Overlay");
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY));
+        RenderSystem.bindDefaultUniforms(renderPass);
+        renderPass.setUniform("DynamicTransforms", domeSlice);
+        renderPass.setUniform("Sampler0", this.ruleta$oguhVortexTexture.getTextureView(), smoothCloudSampler);
+        renderPass.setIndexBuffer(idxBuf, this.quadIndices.type());
+        renderPass.setVertexBuffer(0, this.ruleta$oguhDynBaseBuffers[slot].slice());
+        renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
+
+        if (this.ruleta$oguhHasLightningPass
+                && this.ruleta$oguhDynLightningBuffers[slot] != null
+                && this.ruleta$oguhLightningTexture != null) {
+            renderPass.setUniform("Sampler0", this.ruleta$oguhLightningTexture.getTextureView(), smoothCloudSampler);
+            renderPass.setVertexBuffer(0, this.ruleta$oguhDynLightningBuffers[slot].slice());
+            renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
+        }
+        renderPass.popDebugGroup();
     }
 }
