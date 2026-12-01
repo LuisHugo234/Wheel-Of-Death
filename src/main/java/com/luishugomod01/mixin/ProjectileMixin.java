@@ -1,9 +1,14 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -25,6 +30,22 @@ public abstract class ProjectileMixin {
 
     @Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
     private void ruleta$reflejarOtrosProyectilesADistancia(HitResult hitResult, CallbackInfo ci) {
+        Projectile selfProj = (Projectile) (Object) this;
+        if (!(selfProj instanceof ThrownEnderpearl)
+                && selfProj.level() instanceof ServerLevel sLvl
+                && (MomentoOguhServerManager.esPosicionDentroDeSantuario(sLvl, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 0.75)
+                    || (hitResult instanceof EntityHitResult hitEnt && hitEnt.getEntity() instanceof ServerPlayer hitSp
+                        && MomentoOguhServerManager.estaProtegidoEnSantuario(hitSp)))) {
+            Entity owner = selfProj.getOwner();
+            if (!(owner instanceof ServerPlayer ownerSp && MomentoOguhServerManager.estaProtegidoEnSantuario(ownerSp))) {
+                sLvl.sendParticles(ParticleTypes.WITCH, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 8, 0.15, 0.15, 0.15, 0.02);
+                sLvl.playSound(null, selfProj.getX(), selfProj.getY(), selfProj.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.65f, 1.45f);
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
+        }
+
         if (!CursosActivos.isBrujaReflejante()) return;
         if (!(hitResult instanceof EntityHitResult entityHit)) return;
 

@@ -18,7 +18,10 @@ import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
+import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
+import com.luishugomod01.oguh.MomentoOguhServerManager;
+import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
@@ -61,6 +64,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -460,6 +464,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OndaSueloPayload.TYPE, OndaSueloPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ImpactoEscudoPayload.TYPE, ImpactoEscudoPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoOguhPayload.TYPE, MomentoOguhPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MomentoOguhRetoSyncPayload.TYPE, MomentoOguhRetoSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -576,7 +581,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("3").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_3)))
                     .then(Commands.literal("4").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_4)))
                     .then(Commands.literal("5").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_5)))
-                    .then(Commands.literal("6").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_6))))
+                    .then(Commands.literal("6").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_6)))
+                    .then(Commands.literal("momento_oguh").executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource())))
+                    .then(Commands.literal("Momento_Oguh").executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource()))))
                 .then(Commands.literal("activar")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("creepersperla").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "creepersperla")))
@@ -680,7 +687,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("brujasnigromantes").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "brujasnigromantes")))
                     .then(Commands.literal("phantomsraptores").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "phantomsraptores")))
                     .then(Commands.literal("travesurasranicas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "travesurasranicas")))
-                    .then(Commands.literal("frogzilla").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "frogzilla"))))
+                    .then(Commands.literal("frogzilla").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "frogzilla")))
+                    .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
+                    .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("iniciar").executes(ctx -> {
@@ -847,10 +856,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ULTIMO_SONIDO_CORDURA.clear();
                         ULTIMA_ALUCINACION_CORDURA.clear();
                         sincronizarLunaSangreClientes(srv);
-                        MomentoOguhPayload resetOguh = new MomentoOguhPayload("reset");
-                        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
-                            ServerPlayNetworking.send(p, resetOguh);
-                        }
+                        MomentoOguhServerManager.detenerYLimpiar(srv, false);
                         for (ServerLevel lvl : srv.getAllLevels()) {
                             lvl.getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, srv);
                         }
@@ -961,6 +967,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // Falla Dimensional (Nivel 5): al cruzar portal del Nether (Nether <-> Overworld), 15% de sobrecargar e invocar 2 Blazes agresivos
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+            MomentoOguhServerManager.onPlayerChangeDimension(player, origin, destination);
             if (CursosActivos.isFallaDimensional() && !player.isCreative() && !player.isSpectator()) {
                 boolean esNetherOverworld = (origin.dimension().equals(Level.NETHER) && destination.dimension().equals(Level.OVERWORLD))
                         || (origin.dimension().equals(Level.OVERWORLD) && destination.dimension().equals(Level.NETHER));
@@ -1093,6 +1100,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
                 MinecraftServer srv = sp.level().getServer();
                 if (srv != null) {
+                    MomentoOguhServerManager.onPlayerDeath(sp, srv);
                     MuerteFantasmaPayload muertePayload = new MuerteFantasmaPayload(
                             sp.getScoreboardName(),
                             nuevasVidas,
@@ -1259,7 +1267,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             ServerPlayNetworking.send(player, new BloodMoonSyncPayload(
                     CursosActivos.isBloodMoonActive(),
                     CursosActivos.isEclipseActive(),
-                    CursosActivos.isContaminacion(),
+                    CursosActivos.isContaminacion() && !MomentoOguhServerManager.isPausandoContaminacion(),
                     CursosActivos.isCuevasTenebrosas(),
                     CursosActivos.isMaresAcidos(),
                     CursosActivos.isGritoPrimal(),
@@ -1267,6 +1275,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     CursosActivos.isReyDeLoProfundo(),
                     0
             ));
+            MomentoOguhServerManager.onPlayerJoin(player);
 
             if (player instanceof VidasJugadorAccessor accessor) {
                 if (!accessor.ruleta$isVidasInicializadas()) {
@@ -1307,6 +1316,9 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // Configuración y equipamiento al cargar entidades
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity.entityTags().contains("oguh_cazador")) {
+                return;
+            }
             // Detección directa por NBT tags (para comandos /summon vanilla, generadores o mods externos)
             if (entity instanceof Creeper creeper) {
                 if (creeper.entityTags().contains("creeper_termonuclear")) {
@@ -1505,6 +1517,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         // Bucle de actualización periódica en el servidor
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long currentTick = server.getTickCount();
+            MomentoOguhServerManager.tick(server);
 
             // Tareas programadas (animaciones y eventos diferidos)
             if (!TAREAS_PROGRAMADAS.isEmpty()) {
@@ -1688,8 +1701,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 }
             }
 
-            // ¿Contaminación? (Nivel 4): Sobre la capa Y=160, humo/niebla verde y Veneno V
-            if (CursosActivos.isContaminacion() && currentTick % 20 == 0) {
+            // ¿Contaminación? (Nivel 4): Sobre la capa Y=160, humo/niebla verde y Veneno V (se pausa durante Miasma Abisal de Oguh)
+            if (CursosActivos.isContaminacion() && !MomentoOguhServerManager.isPausandoContaminacion() && currentTick % 20 == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                     if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
                     if (!player.level().dimension().equals(Level.OVERWORLD)) continue;
@@ -3116,7 +3129,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         BloodMoonSyncPayload payload = new BloodMoonSyncPayload(
                 CursosActivos.isBloodMoonActive(),
                 CursosActivos.isEclipseActive(),
-                CursosActivos.isContaminacion(),
+                CursosActivos.isContaminacion() && !MomentoOguhServerManager.isPausandoContaminacion(),
                 CursosActivos.isCuevasTenebrosas(),
                 CursosActivos.isMaresAcidos(),
                 CursosActivos.isGritoPrimal(),
@@ -6290,7 +6303,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerPlayNetworking.send(sp, new BloodMoonSyncPayload(
                 CursosActivos.isBloodMoonActive(),
                 CursosActivos.isEclipseActive(),
-                CursosActivos.isContaminacion(),
+                CursosActivos.isContaminacion() && !MomentoOguhServerManager.isPausandoContaminacion(),
                 CursosActivos.isCuevasTenebrosas(),
                 CursosActivos.isMaresAcidos(),
                 CursosActivos.isGritoPrimal(),
@@ -7476,6 +7489,7 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static void limpiarEstadoEnMemoria() {
         CursosActivos.limpiar();
         CatalogoCastigos.reiniciar();
+        MomentoOguhServerManager.limpiarEstadoEnMemoria();
         limpiarBossBars();
         proximoTickGiroAutomaticoPermitido = 0L;
         TICKS_EXPOSICION_NIEVE.clear();
@@ -8358,6 +8372,67 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || stack.is(Items.SOUL_TORCH)
                 || stack.is(Items.REDSTONE_TORCH)
                 || stack.is(Items.COPPER_TORCH);
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> construirSubcomandoActivarMomentoOguh(String literalName) {
+        var nodo = Commands.literal(literalName)
+                .executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource()));
+
+        for (TipoMomentoOguh tipo : TipoMomentoOguh.values()) {
+            nodo.then(Commands.literal(tipo.getId())
+                    .executes(ctx -> ejecutarMomentoOguhEspecifico(ctx.getSource(), tipo.getId())));
+        }
+
+        nodo.then(Commands.literal("detener")
+                .executes(ctx -> {
+                    MomentoOguhServerManager.detenerYLimpiar(ctx.getSource().getServer(), true);
+                    ctx.getSource().sendSuccess(() -> Component.literal("§e[PermaRuleta] Cerrando y deteniendo el Momento Oguh activo."), true);
+                    return 1;
+                }));
+
+        // Soporte adicional por si el administrador escribe el nombre con '#' delante (ej. #miasma_abisal)
+        nodo.then(Commands.argument("nombre_reto", StringArgumentType.greedyString())
+                .executes(ctx -> ejecutarMomentoOguhEspecifico(
+                        ctx.getSource(),
+                        StringArgumentType.getString(ctx, "nombre_reto")
+                )));
+
+        return nodo;
+    }
+
+    private static int ejecutarMomentoOguhAleatorio(CommandSourceStack source) {
+        MinecraftServer srv = source.getServer();
+        if (srv.getPlayerList().getPlayers().isEmpty()) {
+            source.sendFailure(Component.literal("§c[PermaRuleta] No hay jugadores conectados para iniciar el Momento Oguh."));
+            return 0;
+        }
+        TipoMomentoOguh elegido = MomentoOguhServerManager.iniciarAleatorio(srv);
+        source.sendSuccess(() -> Component.literal(
+                "§4[PermaRuleta] ☠ Girando Momento Oguh aleatorio -> §c" + elegido.getNombreVisible() + "§4..."), true);
+        return 1;
+    }
+
+    private static int ejecutarMomentoOguhEspecifico(CommandSourceStack source, String rawId) {
+        MinecraftServer srv = source.getServer();
+        if (srv.getPlayerList().getPlayers().isEmpty()) {
+            source.sendFailure(Component.literal("§c[PermaRuleta] No hay jugadores conectados para iniciar el Momento Oguh."));
+            return 0;
+        }
+        return TipoMomentoOguh.porId(rawId).map(tipo -> {
+            MomentoOguhServerManager.iniciarEspecifico(srv, tipo);
+            source.sendSuccess(() -> Component.literal(
+                    "§4[PermaRuleta] ☠ Activando Momento Oguh específico -> §c" + tipo.getNombreVisible() + "§4..."), true);
+            return 1;
+        }).orElseGet(() -> {
+            StringBuilder disp = new StringBuilder();
+            for (TipoMomentoOguh t : TipoMomentoOguh.values()) {
+                if (!disp.isEmpty()) disp.append(", ");
+                disp.append(t.getId());
+            }
+            source.sendFailure(Component.literal(
+                    "§c[PermaRuleta] Momento Oguh desconocido: '" + rawId + "'. Disponibles: §e" + disp));
+            return 0;
+        });
     }
 
     private static int enviarAccionMomentoOguh(CommandSourceStack source, String accion, String mensajeConfirmacion) {

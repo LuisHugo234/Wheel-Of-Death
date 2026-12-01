@@ -1108,7 +1108,8 @@ public abstract class SkyRendererMixin {
             float phi = phiFrac * maxPhi;
             float y = radius * Mth.cos(phi);
             float ringR = radius * Mth.sin(phi);
-            float uvR = 0.485f * (float) Math.pow(phiFrac, 0.78);
+            // Radio UV con desfase interior: salta el disco negro central de la textura para que detras de la grieta (cenit) haya nubes rojas
+            float uvR = 0.065f + 0.420f * (float) Math.pow(phiFrac, 0.78);
 
             for (int s = 0; s < cols; s++) {
                 int wrappedS = (s == OGUH_DOME_SECTORS) ? 0 : s;

@@ -1,0 +1,106 @@
+package com.luishugomod01.oguh;
+
+import java.util.Locale;
+import java.util.Optional;
+
+public enum TipoMomentoOguh {
+
+    MIASMA_ABISAL(
+            "miasma_abisal",
+            "Miasma Abisal",
+            "Antes de 00:00 todos deben subir por encima de la capa Y = 220 y resistir ahí 15s los cabezazos de Oguh.",
+            "Miasma Abisal: Oguh inunda el suelo con miasma carmesí. Tienes 3:00 minutos para subir por encima de la capa Y = 220 (pausando temporalmente ¿Contaminación? de Nivel 4) y mantenerte ahí 15 segundos mientras los cabezazos de Oguh empujan ligeramente. Quien esté debajo pierde 1 vida."
+    ),
+    ENTIERRO_EN_VIDA(
+            "entierro_en_vida",
+            "Entierro en Vida",
+            "El cielo es letal: excava y desciende a la capa Y <= -10 en el Overworld antes de que termine el reloj.",
+            "Entierro en Vida: El cielo se vuelve radiactivo durante 3:00 minutos; todos deben excavar y descender a la capa Y <= -10 en el Overworld antes de que termine el tiempo (en sinergia con Cuevas Tenebrosas). Al llegar a 00:00, un rayo carmesí desde la grieta calcina a quien siga arriba quitándole 1 vida."
+    ),
+    AHOGO_RITUAL(
+            "ahogo_ritual",
+            "Ahogo Ritual",
+            "Encuentra agua antes de 00:00 y mantén todo el cuerpo sumergido (pies y cabeza) durante 20 segundos seguidos.",
+            "Ahogo Ritual: Tienes 2:30 minutos para encontrar agua. Al terminar la cuenta atrás, todo jugador debe mantener el cuerpo entero sumergido bajo el agua (cabeza incluida) durante 20 segundos seguidos sin salir a respirar. Quien asome la cabeza o no esté sumergido pierde 1 vida."
+    ),
+    SANTUARIO_EFIMERO(
+            "santuario_efimero",
+            "Santuario Efímero",
+            "Llega al Círculo Ritual seguro (coordenadas en HUD, portales al Nether/End bloqueados) antes del cabezazo final.",
+            "Santuario Efímero: Se genera un círculo ritual de partículas moradas y carmesíes a 250–380 bloques (mostrando coordenadas X/Y/Z en el HUD y bloqueando la huida por portales) con 3:00 minutos en el reloj. Dentro del círculo es Zona Segura total (no entran mobs hostiles ni dañan proyectiles o explosiones externas). Quien quede fuera al llegar a 00:00 pierde 1 vida."
+    ),
+    MIRADA_PROHIBIDA(
+            "mirada_prohibida",
+            "Mirada Prohibida",
+            "Tras 5s de aviso, prohibido mirar por encima del horizonte (pitch < -15°) durante 1:30 min pese a ruidos y Phantoms.",
+            "Mirada Prohibida: Tras 5 segundos de advertencia, durante 1:30 minutos ningún jugador puede levantar la vista por encima del horizonte (pitch < -15°) hacia el cielo o la grieta mientras Oguh emite sonidos falsos e invoca Phantoms para tentarte. Mirar hacia arriba drena rápidamente la vida hasta morir."
+    ),
+    RULETA_ESPACIAL(
+            "ruleta_espacial",
+            "Ruleta Espacial",
+            "Oguh los teletransporta varias veces para desorientarlos: busca al jugador asignado en tu HUD y reúnanse a <= 12 bloques.",
+            "Ruleta Espacial: Al abrirse la grieta, Oguh teletransporta varias veces a todos los jugadores para desorientarlos y asigna a cada uno un compañero al azar (mostrando en el HUD la cabeza del jugador, su nombre arriba y sus coordenadas exactas X/Y/Z abajo). Tienen 2:30 minutos para encontrarse y mantenerse juntos a <= 12 bloques antes de 00:00 o perderán 1 vida."
+    ),
+    EL_SUELO_TE_RECLAMA(
+            "el_suelo_te_reclama",
+            "El Suelo te Reclama",
+            "30s de aviso; luego por 1:00 min pisar terreno natural quema 3 corazones/s. Usa bloques procesados, hojas o monturas.",
+            "El Suelo te Reclama: Tienes 30 segundos de preparación. Durante el siguiente 1:00 minuto, pisar bloques naturales (césped, tierra, piedra, pizarra profunda, arena, grava o netherrack) quema 3 corazones por segundo ignorando armadura. Solo estás a salvo sobre bloques procesados/construidos (madera refinada, ladrillos, losas, lana, hojas) o en barco/montura."
+    ),
+    PORTADOR_DE_LA_MARCA(
+            "portador_de_la_marca",
+            "El Portador de la Marca",
+            "Oguh marca a un jugador durante 1:30 min e invoca oleadas de cazadores encantados. Si el Portador muere, todos pierden 1 vida.",
+            "El Portador de la Marca: Oguh elige a un jugador al azar durante 1:30 minutos y lanza oleadas de cazadores (zombis y esqueletos modificados con pociones, armaduras protegidas y espadas/arcos encantados). Si el Portador sobrevive todos se salvan; si muere antes de 00:00, todos los jugadores pierden 1 vida."
+    ),
+    CARNE_EXPUESTA(
+            "carne_expuesta",
+            "Carne Expuesta",
+            "Tienes 20s para quitarte las 4 piezas de armadura y sobrevivir 1:00 min sin equipar ninguna mientras acechan enemigos.",
+            "Carne Expuesta: Oguh maldice toda protección metálica y mágica. Tienes 20 segundos para quitarte las 4 piezas de armadura y sobrevivir durante 60 segundos con las ranuras de armadura completamente vacías mientras aparecen hordas menores alrededor. Llevar o equipar cualquier pieza provoca una implosión letal inmediata."
+    );
+
+    private final String id;
+    private final String nombreVisible;
+    private final String descripcionHud;
+    private final String descripcionCompleta;
+
+    TipoMomentoOguh(String id, String nombreVisible, String descripcionHud, String descripcionCompleta) {
+        this.id = id;
+        this.nombreVisible = nombreVisible;
+        this.descripcionHud = descripcionHud;
+        this.descripcionCompleta = descripcionCompleta;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getNombreVisible() {
+        return nombreVisible;
+    }
+
+    public String getDescripcionHud() {
+        return descripcionHud;
+    }
+
+    public String getDescripcionCompleta() {
+        return descripcionCompleta;
+    }
+
+    public static Optional<TipoMomentoOguh> porId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        String clean = raw.trim().toLowerCase(Locale.ROOT);
+        if (clean.startsWith("#")) {
+            clean = clean.substring(1).trim();
+        }
+        for (TipoMomentoOguh tipo : values()) {
+            if (tipo.id.equals(clean)) {
+                return Optional.of(tipo);
+            }
+        }
+        return Optional.empty();
+    }
+}

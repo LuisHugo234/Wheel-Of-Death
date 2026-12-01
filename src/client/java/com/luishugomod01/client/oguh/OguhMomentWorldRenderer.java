@@ -52,6 +52,9 @@ public final class OguhMomentWorldRenderer {
     private static final float RIBBON_FRONT_OFFSET = 0.04f;
     private static final float RIFT_HALF_LENGTH = 32.5f;
     private static final float RIFT_FRONT_SOFT_Y = 30.0f;
+    /** La onda/chispas solo se atenuan pegadas al labio (bajo el brillo); sin anillo oscuro alrededor de la grieta. */
+    private static final float RIFT_WAVE_CLEAR_MARGIN = 1.65f;
+    private static final float RIFT_WAVE_CLEAR_FADE = 2.5f;
     private static final float OGUH_MIN_Y = Y_PORTAL_PLANE + 0.65f;
     private static final float SKULL_CLIP_INSET = 0.30f;
 
@@ -264,6 +267,14 @@ public final class OguhMomentWorldRenderer {
         poseStack.popPose();
     }
 
+    /** Inset (negativo) del relleno: constante en el cuerpo y creciente hacia las puntas para que el brillo las envuelva sin dejar morado oscuro expuesto. */
+    private static float fillInset(RiftProfile profile, int i, float tuck) {
+        float open = Mth.clamp(-tuck / 0.12f, 0.0f, 1.0f);
+        float base = 0.12f + 0.55f * (1.0f - profile.tipTaper[i]);
+        float gap = Math.max(0.0f, profile.zBots[i] - profile.zTops[i]);
+        return -Math.min(base, gap * 0.45f) * open;
+    }
+
     private static void submitCosmicSpaceInterior(
             PoseStack poseStack,
             SubmitNodeCollector collector,
@@ -282,8 +293,8 @@ public final class OguhMomentWorldRenderer {
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.entitySolid(TEX_STARRY_VOID), (pose, vc) -> {
             for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = tuck * profile.tipTaper[i];
-                float ov1 = tuck * profile.tipTaper[i + 1];
+                float ov0 = fillInset(profile, i, tuck);
+                float ov1 = fillInset(profile, i + 1, tuck);
                 float x0 = profile.xs[i] * scaleBase;
                 float x1 = profile.xs[i + 1] * scaleBase;
                 float zTop0 = (profile.zTops[i] - ov0) * scaleBase;
@@ -312,8 +323,8 @@ public final class OguhMomentWorldRenderer {
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_STARRY_VOID), (pose, vc) -> {
             for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = tuck * profile.tipTaper[i];
-                float ov1 = tuck * profile.tipTaper[i + 1];
+                float ov0 = fillInset(profile, i, tuck);
+                float ov1 = fillInset(profile, i + 1, tuck);
                 float x0 = profile.xs[i] * scale1;
                 float x1 = profile.xs[i + 1] * scale1;
                 float zTop0 = (profile.zTops[i] - ov0) * scale1;
@@ -342,8 +353,8 @@ public final class OguhMomentWorldRenderer {
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_STARRY_VOID), (pose, vc) -> {
             for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = tuck * profile.tipTaper[i];
-                float ov1 = tuck * profile.tipTaper[i + 1];
+                float ov0 = fillInset(profile, i, tuck);
+                float ov1 = fillInset(profile, i + 1, tuck);
                 float x0 = profile.xs[i] * scale2;
                 float x1 = profile.xs[i + 1] * scale2;
                 float zTop0 = (profile.zTops[i] - ov0) * scale2;
@@ -772,11 +783,11 @@ public final class OguhMomentWorldRenderer {
             float width = maxHalfWidth;
             if (zTopsRef != null && zBotsRef != null) {
                 // Grosor minimo visible en todo el borde; cierre suave solo en el ultimo segmento de cada punta
-                float endClose = (i == 0 || i == n - 1) ? 0.0f : ((i == 1 || i == n - 2) ? 0.6f : 1.0f);
-                shape = Math.max(taper[i], 0.45f) * endClose;
+                float endClose = (i == 0 || i == n - 1) ? 0.0f : ((i == 1 || i == n - 2) ? 0.8f : 1.0f);
+                shape = Math.max(taper[i], 0.85f) * endClose;
                 float localHalfHeight = Math.max(0.0f, (zBotsRef[i] - zTopsRef[i]) * 0.5f);
                 // Clamp del desplazamiento hacia adentro para que los rieles nunca se crucen
-                width = Math.min(maxHalfWidth, Math.max(localHalfHeight * 0.4f, 0.12f));
+                width = Math.min(maxHalfWidth, Math.max(localHalfHeight * 0.4f, 0.55f));
             }
             nxArr[i] = (nx / nLen) * width * shape;
             nzArr[i] = (nz / nLen) * width * shape;
@@ -840,13 +851,13 @@ public final class OguhMomentWorldRenderer {
         float pz = vz * invProj;
 
         float dxOut = Math.abs(px) - profile.activeHalfLen;
-        if (dxOut >= 2.6f) {
+        if (dxOut >= RIFT_WAVE_CLEAR_FADE) {
             return 1.0f;
         }
-        float xMask = dxOut <= 0.0f ? 0.0f : Mth.clamp(dxOut / 2.6f, 0.0f, 1.0f);
+        float xMask = dxOut <= 0.0f ? 0.0f : Mth.clamp(dxOut / RIFT_WAVE_CLEAR_FADE, 0.0f, 1.0f);
 
-        float zUp = profile.sampleUpperAt(px) - 1.65f;
-        float zLow = profile.sampleLowerAt(px) + 1.65f;
+        float zUp = profile.sampleUpperAt(px) - RIFT_WAVE_CLEAR_MARGIN;
+        float zLow = profile.sampleLowerAt(px) + RIFT_WAVE_CLEAR_MARGIN;
 
         float dzOut = 0.0f;
         if (pz < zUp) {
@@ -854,10 +865,10 @@ public final class OguhMomentWorldRenderer {
         } else if (pz > zLow) {
             dzOut = pz - zLow;
         }
-        if (dzOut >= 2.5f) {
+        if (dzOut >= RIFT_WAVE_CLEAR_FADE) {
             return 1.0f;
         }
-        float zMask = Mth.clamp(dzOut / 2.5f, 0.0f, 1.0f);
+        float zMask = Mth.clamp(dzOut / RIFT_WAVE_CLEAR_FADE, 0.0f, 1.0f);
         float m = Math.max(xMask, zMask);
         return m * m * (3.0f - 2.0f * m);
     }

@@ -1,6 +1,7 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -96,6 +97,14 @@ public abstract class LivingEntityMixin {
     @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
     private void ruleta$inmunidadCreeperMulticreeper(ServerLevel level, DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
+
+        // Santuario Efímero (Momento Oguh): Zona Segura total frente a mobs, proyectiles, explosiones o ataques externos
+        if (self instanceof ServerPlayer sp
+                && MomentoOguhServerManager.estaProtegidoEnSantuario(sp)
+                && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            cir.setReturnValue(false);
+            return;
+        }
 
         // Cordura Fase 1: Las alucinaciones no hacen daño y se desvanecen en humo al ser golpeadas
         if (self.entityTags().contains("alucinacion_cordura")) {
@@ -633,6 +642,9 @@ public abstract class LivingEntityMixin {
     @ModifyVariable(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private double ruleta$triplicarKnockbackEnEnd(double strength) {
         LivingEntity self = (LivingEntity) (Object) this;
+        if (self instanceof ServerPlayer sp && MomentoOguhServerManager.estaProtegidoEnSantuario(sp)) {
+            return 0.0;
+        }
         if (CursosActivos.isAnomaliaGravitacional() && self instanceof ServerPlayer
                 && self.level().dimension().equals(Level.END)) {
             return strength * 3.0;

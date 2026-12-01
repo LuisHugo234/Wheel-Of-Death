@@ -1,6 +1,7 @@
 package com.luishugomod01.client.oguh;
 
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
+import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import net.minecraft.client.Minecraft;
@@ -213,6 +214,7 @@ public final class OguhMomentClientManager {
         ACTIVE_LIGHTNING.clear();
         RuletaHudOverlay.reset();
         FantasmaMuerteHudOverlay.reset();
+        OguhChallengeHudOverlay.reset();
     }
 
     public static void tick(Minecraft client) {

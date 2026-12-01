@@ -5,6 +5,7 @@ import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.gui.AdminConfigScreen;
 import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
+import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
@@ -39,6 +40,7 @@ import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
+import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -92,6 +94,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("event_cinematic_hud"),
                 new EventCinematicOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("oguh_challenge_hud"),
+                new OguhChallengeHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
@@ -194,6 +201,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> OguhMomentClientManager.manejarAccion(payload.accion()));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(MomentoOguhRetoSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhChallengeHudOverlay.actualizarDesdePayload(payload));
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
             FrogzillaClientState.tick(client);
@@ -210,6 +221,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             GroundShockwaveWorldRenderer.reset();
             ReflectShieldWorldRenderer.reset();
             OguhMomentClientManager.reset();
+            OguhChallengeHudOverlay.reset();
         });
     }
 }
