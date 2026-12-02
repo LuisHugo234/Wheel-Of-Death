@@ -267,34 +267,24 @@ public final class OguhMomentWorldRenderer {
         poseStack.popPose();
     }
 
-    /** Inset (negativo) del relleno: constante en el cuerpo y creciente hacia las puntas para que el brillo las envuelva sin dejar morado oscuro expuesto. */
-    private static float fillInset(RiftProfile profile, int i, float tuck) {
-        float open = Mth.clamp(-tuck / 0.12f, 0.0f, 1.0f);
-        float base = 0.12f + 0.55f * (1.0f - profile.tipTaper[i]);
-        float gap = Math.max(0.0f, profile.zBots[i] - profile.zTops[i]);
-        return -Math.min(base, gap * 0.45f) * open;
-    }
-
     private static void submitCosmicSpaceInterior(
             PoseStack poseStack,
             SubmitNodeCollector collector,
             RiftProfile profile,
             long seqElapsed
     ) {
-        // Ligero solapamiento bajo el núcleo brillante del contorno para garantizar cero rendijas negras
-        // Negativo: el relleno queda metido hacia adentro, cubierto por el nucleo luminoso (sin franja negra exterior)
-        float tuck = -0.12f * Mth.clamp(profile.openProgress * 3.5f, 0.0f, 1.0f);
-
-        // 1. Base sólida morada oscura (Y = 40.6, detrás de Oguh en Y = 27.5..35.5)
-        float yBase = 40.6f;
+        // Pase único opaco y auto-iluminado (beaconBeam con translucent=false -> executeSolid, sin minecraft_mix_light):
+        // se dibuja ANTES de RenderTypes.lightning() con brillo uniforme en cualquier ángulo de cámara,
+        // eliminando al 100% cualquier contorno negro o escalón de Z-buffer bajo el halo aditivo del borde.
+        float yBase = 40.4f;
         float scaleBase = yBase / Y_PORTAL_PLANE;
-        int baseTint = ARGB.color(255, 56, 18, 88);
+        int baseTint = ARGB.color(255, 255, 255, 255);
 
         poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.entitySolid(TEX_STARRY_VOID), (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, RenderTypes.beaconBeam(TEX_STARRY_VOID, false), (pose, vc) -> {
             for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = fillInset(profile, i, tuck);
-                float ov1 = fillInset(profile, i + 1, tuck);
+                float ov0 = 0.05f * profile.tipTaper[i];
+                float ov1 = 0.05f * profile.tipTaper[i + 1];
                 float x0 = profile.xs[i] * scaleBase;
                 float x1 = profile.xs[i + 1] * scaleBase;
                 float zTop0 = (profile.zTops[i] - ov0) * scaleBase;
@@ -303,72 +293,12 @@ public final class OguhMomentWorldRenderer {
                 float zBot1 = (profile.zBots[i + 1] + ov1) * scaleBase;
                 if (zBot0 <= zTop0 && zBot1 <= zTop1) continue;
 
-                emitTexturedQuadDoubleSided(vc, pose,
-                        x0, yBase, zTop0, x0 * 0.025f, zTop0 * 0.025f,
-                        x1, yBase, zTop1, x1 * 0.025f, zTop1 * 0.025f,
-                        x1, yBase, zBot1, x1 * 0.025f, zBot1 * 0.025f,
-                        x0, yBase, zBot0, x0 * 0.025f, zBot0 * 0.025f,
-                        baseTint, 0.0f, -1.0f, 0.0f);
-            }
-        });
-        poseStack.popPose();
-
-        // 2. Capa nebulosa morada/magenta y estrellas principales
-        float ySpace1 = 39.9f;
-        float scale1 = ySpace1 / Y_PORTAL_PLANE;
-        float uOff1 = 0.0f;
-        float vOff1 = 0.0f;
-        int tint1 = ARGB.color(255, 245, 215, 255);
-
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_STARRY_VOID), (pose, vc) -> {
-            for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = fillInset(profile, i, tuck);
-                float ov1 = fillInset(profile, i + 1, tuck);
-                float x0 = profile.xs[i] * scale1;
-                float x1 = profile.xs[i + 1] * scale1;
-                float zTop0 = (profile.zTops[i] - ov0) * scale1;
-                float zBot0 = (profile.zBots[i] + ov0) * scale1;
-                float zTop1 = (profile.zTops[i + 1] - ov1) * scale1;
-                float zBot1 = (profile.zBots[i + 1] + ov1) * scale1;
-                if (zBot0 <= zTop0 && zBot1 <= zTop1) continue;
-
-                emitTexturedQuadDoubleSided(vc, pose,
-                        x0, ySpace1, zTop0, x0 * 0.038f + uOff1, zTop0 * 0.038f + vOff1,
-                        x1, ySpace1, zTop1, x1 * 0.038f + uOff1, zTop1 * 0.038f + vOff1,
-                        x1, ySpace1, zBot1, x1 * 0.038f + uOff1, zBot1 * 0.038f + vOff1,
-                        x0, ySpace1, zBot0, x0 * 0.038f + uOff1, zBot0 * 0.038f + vOff1,
-                        tint1, 0.0f, -1.0f, 0.0f);
-            }
-        });
-        poseStack.popPose();
-
-        // 3. Capa secundaria de paralaje estelar
-        float ySpace2 = 39.2f;
-        float scale2 = ySpace2 / Y_PORTAL_PLANE;
-        float uOff2 = 0.37f;
-        float vOff2 = 0.61f;
-        int tint2 = ARGB.color(165, 235, 145, 255);
-
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_STARRY_VOID), (pose, vc) -> {
-            for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = fillInset(profile, i, tuck);
-                float ov1 = fillInset(profile, i + 1, tuck);
-                float x0 = profile.xs[i] * scale2;
-                float x1 = profile.xs[i + 1] * scale2;
-                float zTop0 = (profile.zTops[i] - ov0) * scale2;
-                float zBot0 = (profile.zBots[i] + ov0) * scale2;
-                float zTop1 = (profile.zTops[i + 1] - ov1) * scale2;
-                float zBot1 = (profile.zBots[i + 1] + ov1) * scale2;
-                if (zBot0 <= zTop0 && zBot1 <= zTop1) continue;
-
-                emitTexturedQuadDoubleSided(vc, pose,
-                        x0, ySpace2, zTop0, x0 * 0.058f + uOff2, zTop0 * 0.058f + vOff2,
-                        x1, ySpace2, zTop1, x1 * 0.058f + uOff2, zTop1 * 0.058f + vOff2,
-                        x1, ySpace2, zBot1, x1 * 0.058f + uOff2, zBot1 * 0.058f + vOff2,
-                        x0, ySpace2, zBot0, x0 * 0.058f + uOff2, zBot0 * 0.058f + vOff2,
-                        tint2, 0.0f, -1.0f, 0.0f);
+                emitUnlitCosmicQuadDoubleSided(vc, pose,
+                        x0, yBase, zTop0, x0 * 0.038f, zTop0 * 0.038f,
+                        x1, yBase, zTop1, x1 * 0.038f, zTop1 * 0.038f,
+                        x1, yBase, zBot1, x1 * 0.038f, zBot1 * 0.038f,
+                        x0, yBase, zBot0, x0 * 0.038f, zBot0 * 0.038f,
+                        baseTint);
             }
         });
         poseStack.popPose();
@@ -1103,6 +1033,26 @@ public final class OguhMomentWorldRenderer {
         vc.addVertex(mat, x2, y2, z2).setColor(r2, g2, b2, a2);
         vc.addVertex(mat, x1, y1, z1).setColor(r1, g1, b1, a1);
         vc.addVertex(mat, x0, y0, z0).setColor(r0, g0, b0, a0);
+    }
+
+    private static void emitUnlitCosmicQuadDoubleSided(
+            VertexConsumer vc,
+            PoseStack.Pose pose,
+            float x0, float y0, float z0, float u0, float v0,
+            float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2,
+            float x3, float y3, float z3, float u3, float v3,
+            int argb
+    ) {
+        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setLight(FULL_BRIGHT);
+
+        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setLight(FULL_BRIGHT);
+        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setLight(FULL_BRIGHT);
     }
 
     private static void emitTexturedQuadDoubleSided(
