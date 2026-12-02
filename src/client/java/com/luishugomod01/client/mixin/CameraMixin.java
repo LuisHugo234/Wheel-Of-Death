@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
+import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -64,9 +65,12 @@ public abstract class CameraMixin {
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
+            if (cine == null) {
+                cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
+            }
             if (cine != null) {
                 double distSq = cine.position().distanceToSqr(player.getEyePosition(partialTick));
-                this.detached = distSq > 0.55;
+                this.detached = OguhExtraClientManager.isLocalPlayerBanished() || distSq > 0.55;
                 this.setPosition(cine.position());
                 this.setRotation(
                         cine.yRot() + shakeYaw,
@@ -101,6 +105,9 @@ public abstract class CameraMixin {
             return;
         }
         ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
+        if (cine == null) {
+            cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
+        }
         if (cine != null && Math.abs(cine.fovDelta()) > 0.01f) {
             float base = cir.getReturnValue();
             cir.setReturnValue(Mth.clamp(base + cine.fovDelta(), 38.0f, 110.0f));

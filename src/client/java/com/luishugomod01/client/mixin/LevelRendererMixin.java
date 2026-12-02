@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.oguh.OguhExtraWorldRenderer;
 import com.luishugomod01.client.oguh.OguhMomentWorldRenderer;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualWorldRenderer;
@@ -30,6 +31,7 @@ public abstract class LevelRendererMixin {
         PoseStack poseStack = new PoseStack();
         ReviveRitualWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         OguhMomentWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        OguhExtraWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         GroundShockwaveWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         ReflectShieldWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
     }

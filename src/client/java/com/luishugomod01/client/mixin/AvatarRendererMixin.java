@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.vidas.VidasRenderStateAccessor;
@@ -23,7 +24,10 @@ public abstract class AvatarRendererMixin {
         if (state instanceof VidasRenderStateAccessor accessor) {
             Component vidasComp = VidasClientState.crearComponenteVidas(avatar.getUUID());
             accessor.ruleta$setVidasComponent(vidasComp);
-            accessor.ruleta$setHiddenByRitual(ReviveRitualClientManager.shouldHideRealPlayer(avatar.getUUID()));
+            accessor.ruleta$setHiddenByRitual(
+                    ReviveRitualClientManager.shouldHideRealPlayer(avatar.getUUID())
+                            || OguhExtraClientManager.shouldHideBanishedPlayer(avatar.getUUID())
+            );
         }
     }
 

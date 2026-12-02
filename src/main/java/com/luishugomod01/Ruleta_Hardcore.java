@@ -20,6 +20,9 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
+import com.luishugomod01.network.OguhDestierroPayload;
+import com.luishugomod01.network.OguhMeteoroPayload;
+import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.network.OndaSueloPayload;
@@ -47,6 +50,7 @@ import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRe
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -465,6 +469,9 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ImpactoEscudoPayload.TYPE, ImpactoEscudoPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoOguhPayload.TYPE, MomentoOguhPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoOguhRetoSyncPayload.TYPE, MomentoOguhRetoSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OguhMeteoroPayload.TYPE, OguhMeteoroPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -887,8 +894,10 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .executes(ctx -> {
                         ServerPlayer sp = ctx.getSource().getPlayer();
                         String name = sp != null ? sp.getScoreboardName() : "JugadorPrueba";
+                        UUID uuid = sp != null ? sp.getUUID() : MuerteFantasmaPayload.EMPTY_UUID;
+                        Component msg = Component.translatable("death.fell.accident.generic", Component.literal(name));
                         MinecraftServer srv = ctx.getSource().getServer();
-                        MuerteFantasmaPayload payload = new MuerteFantasmaPayload(name, 2, CursosActivos.getVidasIniciales(), false);
+                        MuerteFantasmaPayload payload = new MuerteFantasmaPayload(uuid, name, msg, 2, CursosActivos.getVidasIniciales(), false);
                         for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
                             ServerPlayNetworking.send(player, payload);
                         }
@@ -898,8 +907,10 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("eliminado").executes(ctx -> {
                         ServerPlayer sp = ctx.getSource().getPlayer();
                         String name = sp != null ? sp.getScoreboardName() : "JugadorPrueba";
+                        UUID uuid = sp != null ? sp.getUUID() : MuerteFantasmaPayload.EMPTY_UUID;
+                        Component msg = Component.translatable("death.attack.outOfWorld", Component.literal(name));
                         MinecraftServer srv = ctx.getSource().getServer();
-                        MuerteFantasmaPayload payload = new MuerteFantasmaPayload(name, 0, CursosActivos.getVidasIniciales(), true);
+                        MuerteFantasmaPayload payload = new MuerteFantasmaPayload(uuid, name, msg, 0, CursosActivos.getVidasIniciales(), true);
                         for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
                             ServerPlayNetworking.send(player, payload);
                         }
@@ -927,7 +938,14 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 "§c[PermaRuleta] Oguh ejecuta un cabezazo desde la grieta.")))
                     .then(Commands.literal("cerrar")
                         .executes(ctx -> enviarAccionMomentoOguh(ctx.getSource(), "cerrar",
-                                "§e[PermaRuleta] Cerrando grieta y replegando la manta del cielo de Oguh."))))
+                                "§e[PermaRuleta] Cerrando grieta y replegando la manta del cielo de Oguh.")))
+                    .then(Commands.literal("destierro")
+                        .executes(ctx -> {
+                            ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                            MomentoOguhServerManager.iniciarDestierroPrueba(sp, ctx.getSource().getServer());
+                            ctx.getSource().sendSuccess(() -> Component.literal("§4[PermaRuleta] ☠ Ejecutando prueba de Animación de Destierro de Oguh."), false);
+                            return 1;
+                        })))
                 .then(construirComandoRuletaSummon()
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)))
             );
@@ -977,8 +995,18 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
         });
 
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!world.isClientSide() && player instanceof ServerPlayer sp) {
+                MomentoOguhServerManager.registrarRuidoAtaque(sp);
+            }
+            return InteractionResult.PASS;
+        });
+
         // Muerte Instantánea (Nivel 3) y desestabilización de Mega Hoglin (Nivel 5)
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!world.isClientSide() && player instanceof ServerPlayer sp) {
+                MomentoOguhServerManager.registrarRuidoUsarBloque(sp, hand, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
+            }
             if (CursosActivos.isMegaHoglin() && !player.isCreative() && !player.isSpectator()
                     && estaDesestabilizadoHoglin(player.getUUID(), world.getGameTime())
                     && player.getItemInHand(hand).getItem() instanceof BlockItem) {
@@ -1006,6 +1034,9 @@ public class Ruleta_Hardcore implements ModInitializer {
         // ¡Apocalipsis Minecraft !!!! (Nivel 6) y Creepers Escondidos (Nivel 5) al picar bloques
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
+                if (player instanceof ServerPlayer sp) {
+                    MomentoOguhServerManager.registrarRuidoRomperBloque(sp, state);
+                }
                 if (CursosActivos.isApocalipsisMinecraftTotal()) {
                     double radius = player.isShiftKeyDown() ? 10.0 : 24.0;
                     var nearby = serverLevel.getEntitiesOfClass(Zombie.class, new AABB(pos).inflate(radius), Entity::isAlive);
@@ -1101,8 +1132,14 @@ public class Ruleta_Hardcore implements ModInitializer {
                 MinecraftServer srv = sp.level().getServer();
                 if (srv != null) {
                     MomentoOguhServerManager.onPlayerDeath(sp, srv);
+                    Component causaMuerte = accessor.ruleta$getUltimoMensajeMuerte();
+                    if (causaMuerte == null) {
+                        causaMuerte = damageSource.getLocalizedDeathMessage(sp);
+                    }
                     MuerteFantasmaPayload muertePayload = new MuerteFantasmaPayload(
+                            sp.getUUID(),
                             sp.getScoreboardName(),
+                            causaMuerte,
                             nuevasVidas,
                             CursosActivos.getVidasIniciales(),
                             nuevasVidas <= 0
@@ -1244,6 +1281,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         // Protección de desconexión durante un Ritual de Revivir: si sale antes de aterrizar, finalizar en Survival
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
+            MomentoOguhServerManager.onPlayerDisconnect(player, server);
             UUID uuid = player.getUUID();
             FrogzillaEntity.liberarSiEstaDevorado(player);
             ultimoAnguloCamaraRana.remove(uuid);

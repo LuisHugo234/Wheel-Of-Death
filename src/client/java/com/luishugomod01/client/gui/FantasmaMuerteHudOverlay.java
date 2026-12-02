@@ -4,17 +4,25 @@ import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.PlayerSkin;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Random;
+import java.util.UUID;
 
 public class FantasmaMuerteHudOverlay implements HudElement {
 
@@ -24,11 +32,6 @@ public class FantasmaMuerteHudOverlay implements HudElement {
             Ruleta_Hardcore.id("textures/gui/fantasma_muerte_silueta.png");
     private static final Identifier TEXTURE_HUMO =
             Ruleta_Hardcore.id("textures/gui/humo_espectral.png");
-
-    private static final Identifier SPRITE_HEART_CONTAINER =
-            Identifier.withDefaultNamespace("hud/heart/container_hardcore");
-    private static final Identifier SPRITE_HEART_FULL =
-            Identifier.withDefaultNamespace("hud/heart/hardcore_full");
 
     private static final long DURACION_TOTAL_MS = 5100L;
     private static final long DURACION_FLASH_MS = 650L;
@@ -65,18 +68,38 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         return (clamped / 8) * 8;
     }
 
+    private static final Deque<MuerteFantasmaPayload> COLA_MUERTES = new ArrayDeque<>();
     private static MuerteFantasmaPayload payloadActual = null;
     private static long startTime = 0L;
+    private static long startNano = 0L;
     private static boolean activa = false;
     private static boolean glitchSoundPlayed = false;
     private static boolean modoSoloCalaveraOguh = false;
     private static int ultimoPulsoRisaOguh = -1;
 
     public static void iniciarAnimacion(MuerteFantasmaPayload payload) {
+        if (payload == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (activa && (now - startTime) < DURACION_TOTAL_MS) {
+            COLA_MUERTES.addLast(payload);
+            return;
+        }
+        if (!COLA_MUERTES.isEmpty()) {
+            COLA_MUERTES.addLast(payload);
+            activarPayloadMuerte(COLA_MUERTES.pollFirst());
+            return;
+        }
+        activarPayloadMuerte(payload);
+    }
+
+    private static void activarPayloadMuerte(MuerteFantasmaPayload payload) {
         modoSoloCalaveraOguh = false;
         ultimoPulsoRisaOguh = -1;
         payloadActual = payload;
         startTime = System.currentTimeMillis();
+        startNano = System.nanoTime();
         activa = true;
         glitchSoundPlayed = false;
 
@@ -99,10 +122,12 @@ public class FantasmaMuerteHudOverlay implements HudElement {
     }
 
     public static void iniciarModoOguh() {
+        COLA_MUERTES.clear();
         modoSoloCalaveraOguh = true;
         ultimoPulsoRisaOguh = -1;
-        payloadActual = new MuerteFantasmaPayload("", 0, 1, true);
+        payloadActual = new MuerteFantasmaPayload(MuerteFantasmaPayload.EMPTY_UUID, "", Component.empty(), 0, 1, true);
         startTime = System.currentTimeMillis();
+        startNano = System.nanoTime();
         activa = true;
         glitchSoundPlayed = false;
 
@@ -117,10 +142,13 @@ public class FantasmaMuerteHudOverlay implements HudElement {
     }
 
     public static void reset() {
+        COLA_MUERTES.clear();
         activa = false;
         modoSoloCalaveraOguh = false;
         ultimoPulsoRisaOguh = -1;
         payloadActual = null;
+        startTime = 0L;
+        startNano = 0L;
     }
 
     public static long getDuracionTotalMs() {
@@ -142,10 +170,16 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         long elapsed = now - startTime;
 
         if (elapsed >= DURACION_TOTAL_MS) {
-            activa = false;
-            modoSoloCalaveraOguh = false;
-            payloadActual = null;
-            return;
+            if (!COLA_MUERTES.isEmpty()) {
+                activarPayloadMuerte(COLA_MUERTES.pollFirst());
+                now = System.currentTimeMillis();
+                elapsed = Math.max(0L, now - startTime);
+            } else {
+                activa = false;
+                modoSoloCalaveraOguh = false;
+                payloadActual = null;
+                return;
+            }
         }
 
         int width = extractor.guiWidth();
@@ -169,6 +203,12 @@ public class FantasmaMuerteHudOverlay implements HudElement {
             renderizarFaseBurlas(extractor, mc, width, height, centerX, centerY, elapsed, eliminado);
         } else {
             renderizarFaseGlitch(extractor, mc, width, height, centerX, centerY, elapsed, eliminado);
+        }
+        if (!modoSoloCalaveraOguh) {
+            int skullSize = calcularTamanoCabeza(height);
+            int baseY = centerY - Math.round(skullSize * 0.06f);
+            int textY = Math.min(height - 26, baseY + Math.round(skullSize * 0.49f));
+            renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, 1.0f, elapsed, eliminado);
         }
     }
 
@@ -310,9 +350,6 @@ public class FantasmaMuerteHudOverlay implements HudElement {
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WITHER_SKELETON_HURT, pitch, vol));
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VEX_AMBIENT, pitch + 0.18f, vol * 0.65f));
             }
-        } else {
-            int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
-            renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, 1.0f, elapsed, eliminado);
         }
     }
 
@@ -398,10 +435,6 @@ public class FantasmaMuerteHudOverlay implements HudElement {
         }
 
         renderizarFiltroVHS(extractor, width, height, elapsed, fadeAlpha * 0.85f);
-        if (!modoSoloCalaveraOguh) {
-            int textY = Math.min(height - 32, baseY + Math.round(skullSize * 0.49f));
-            renderizarBannerTextoYCorazones(extractor, mc, centerX, textY, fadeAlpha, elapsed, eliminado);
-        }
     }
 
     private void renderizarHumoOjos(GuiGraphicsExtractor extractor, int cx, int cy, int size,
@@ -670,79 +703,394 @@ public class FantasmaMuerteHudOverlay implements HudElement {
     private void renderizarBannerTextoYCorazones(GuiGraphicsExtractor extractor, Minecraft mc,
                                                  int centerX, int baseY, float alpha,
                                                  long elapsed, boolean eliminado) {
-        if (payloadActual == null || alpha <= 0.01f || elapsed < DURACION_FLASH_MS) {
+        if (payloadActual == null || alpha <= 0.01f || mc.font == null) {
             return;
         }
 
-        long tiempoTexto = elapsed - DURACION_FLASH_MS;
-        float progresoEntrada = Mth.clamp((float) tiempoTexto / 420.0f, 0.0f, 1.0f);
-        float eased = 1.0f - (float) Math.pow(1.0f - progresoEntrada, 3.0);
-        float desplazamientoY = (1.0f - eased) * 28.0f;
-        float inAlpha = Math.min(1.0f, progresoEntrada * 1.6f);
-
-        boolean esMiMuerte = mc.player != null
-                && mc.player.getScoreboardName().equalsIgnoreCase(payloadActual.nombreVictima());
-        String prefijo = eliminado ? "§4§l☠ " : "§c§l";
-        String textoCompleto;
-        if (eliminado) {
-            textoCompleto = esMiMuerte
-                    ? "Has sido eliminado"
-                    : payloadActual.nombreVictima() + " Ha sido eliminado";
-        } else {
-            textoCompleto = esMiMuerte
-                    ? "Has Muerto"
-                    : payloadActual.nombreVictima() + " Ha muerto";
-        }
-        int charsVisibles = Math.min(textoCompleto.length(), Math.max(1, (int) (tiempoTexto / 28L) + 1));
-        Component textoFull = Component.literal(prefijo + textoCompleto);
-        Component textoMostrado = Component.literal(prefijo + textoCompleto.substring(0, charsVisibles));
-
-        float glitchShiftX = 0.0f;
-        if (elapsed >= INICIO_GLITCH_MS) {
-            glitchShiftX = Mth.sin(elapsed * 0.13f) * 5.0f * (1.0f - alpha);
+        float elapsedMsF = startNano > 0L
+                ? Math.max(0.0f, (System.nanoTime() - startNano) * 1.0e-6f)
+                : (float) elapsed;
+        float inicioTextoMs = 520.0f;
+        if (elapsedMsF < inicioTextoMs) {
+            return;
         }
 
-        int textWidth = mc.font.width(textoFull);
-        float escala = 1.85f + (1.0f - eased) * 0.25f;
-        float finalY = baseY + desplazamientoY;
+        float textMs = elapsedMsF - inicioTextoMs;
+        float exitDurMs = 550.0f;
+        float exitStartMs = (float) DURACION_TOTAL_MS - exitDurMs;
+        float outAlpha = 1.0f;
+        float lineContract = 1.0f;
+        if (elapsedMsF >= exitStartMs) {
+            float pOut = Mth.clamp((elapsedMsF - exitStartMs) / exitDurMs, 0.0f, 1.0f);
+            float easeOut = pOut * pOut * (3.0f - 2.0f * pOut);
+            outAlpha = 0.76f * (1.0f - easeOut) * (1.0f - pOut * 0.35f);
+            lineContract = 0.90f * (1.0f - easeOut);
+        } else if (elapsedMsF >= (float) INICIO_GLITCH_MS) {
+            float uPre = Mth.clamp((elapsedMsF - (float) INICIO_GLITCH_MS) / Math.max(1.0f, exitStartMs - (float) INICIO_GLITCH_MS), 0.0f, 1.0f);
+            outAlpha = 1.0f - 0.24f * uPre * uPre;
+            lineContract = 1.0f - 0.10f * uPre * uPre;
+        }
+        if (outAlpha <= 0.01f) {
+            return;
+        }
 
-        extractor.pose().pushMatrix();
-        extractor.pose().translate(centerX + glitchShiftX, finalY);
-        extractor.pose().scale(escala, escala);
+        float skullGlitch = 0.0f;
+        float skullGlitchShiftX = 0.0f;
+        if (elapsedMsF >= 2100.0f && elapsedMsF <= 2650.0f) {
+            float wave = Mth.sin(elapsedMsF * 0.085f);
+            if (wave > 0.2f) {
+                skullGlitch = (wave - 0.2f) / 0.8f;
+                skullGlitchShiftX = Mth.sin(elapsedMsF * 0.21f) * 1.6f * skullGlitch;
+            }
+        } else if (elapsedMsF >= (float) INICIO_GLITCH_MS) {
+            float pGlitch = Mth.clamp((elapsedMsF - (float) INICIO_GLITCH_MS) / (float) (DURACION_TOTAL_MS - INICIO_GLITCH_MS), 0.0f, 1.0f);
+            skullGlitch = (0.35f + 0.65f * pGlitch) * outAlpha;
+            skullGlitchShiftX = Mth.sin(elapsedMsF * 0.13f) * 1.8f * (0.4f + pGlitch * 0.6f);
+        }
 
-        int colorAlpha = Math.round(255.0f * alpha * inAlpha);
-        int textColor = (colorAlpha << 24) | 0xFFFFFF;
-        extractor.text(mc.font, textoMostrado, -textWidth / 2, -mc.font.lineHeight / 2, textColor, true);
-        extractor.pose().popMatrix();
+        int screenW = extractor.guiWidth();
+        int screenH = extractor.guiHeight();
 
-        int restantes = Math.max(0, payloadActual.vidasRestantes());
-        int maximas = Math.max(1, payloadActual.vidasMaximas());
-        if (maximas <= 10 && tiempoTexto >= 140L && alpha > 0.25f) {
-            int heartSz = 9;
-            int gap = 2;
-            int totalW = maximas * (heartSz + gap) - gap;
-            int hxStart = centerX - totalW / 2;
-            int hy = Math.round(finalY + 18);
-            long heartElapsed = tiempoTexto - 140L;
+        String nombreStr = payloadActual.nombreVictima() != null ? payloadActual.nombreVictima() : "";
+        int nameCodePoints = nombreStr.codePointCount(0, nombreStr.length());
+        Component[] charComponents = new Component[nameCodePoints];
+        int[] charRawWidths = new int[nameCodePoints];
+        int totalRawNameW = 0;
+        int cpIdx = 0;
+        for (int i = 0; i < nameCodePoints; i++) {
+            int nextCpIdx = nombreStr.offsetByCodePoints(cpIdx, 1);
+            Component chComp = Component.literal(nombreStr.substring(cpIdx, nextCpIdx)).withStyle(Style.EMPTY.withBold(true));
+            int chW = mc.font.width(chComp);
+            charComponents[i] = chComp;
+            charRawWidths[i] = chW;
+            totalRawNameW += chW;
+            cpIdx = nextCpIdx;
+        }
 
-            for (int i = 0; i < maximas; i++) {
-                int hx = hxStart + i * (heartSz + gap);
-                boolean esPerdido = (i == restantes);
-                if (esPerdido && heartElapsed < 1300L) {
-                    float bt = (float) heartElapsed / 1300.0f;
-                    int sx = Math.round(Mth.sin(heartElapsed * 0.07f) * 2.0f * (1.0f - bt));
-                    extractor.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITE_HEART_CONTAINER, hx + sx, hy, heartSz, heartSz);
-                    if ((heartElapsed / 85L) % 2L == 0L && bt < 0.72f) {
-                        extractor.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITE_HEART_FULL, hx + sx, hy, heartSz, heartSz);
-                    }
-                } else {
-                    extractor.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITE_HEART_CONTAINER, hx, hy, heartSz, heartSz);
-                    if (i < restantes) {
-                        extractor.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITE_HEART_FULL, hx, hy, heartSz, heartSz);
-                    }
+        int headSize = 16;
+        int headGap = 7;
+        float nameScale = Math.min(1.75f, (screenW - 56.0f) / Math.max(1.0f, (float) totalRawNameW));
+        float scaledNameW = totalRawNameW * nameScale;
+        float topRowW = headSize + headGap + scaledNameW;
+
+        String rawCausa = payloadActual.causaMuerte() != null ? payloadActual.causaMuerte().getString() : "";
+        String causaCompleta = ChatFormatting.stripFormatting(rawCausa);
+        if (causaCompleta != null) {
+            causaCompleta = causaCompleta.stripLeading();
+            if (!nombreStr.isEmpty() && causaCompleta.regionMatches(true, 0, nombreStr, 0, nombreStr.length())) {
+                if (causaCompleta.length() == nombreStr.length()) {
+                    causaCompleta = "";
+                } else if (Character.isWhitespace(causaCompleta.charAt(nombreStr.length()))) {
+                    causaCompleta = causaCompleta.substring(nombreStr.length()).stripLeading();
                 }
             }
         }
+        if (causaCompleta == null || causaCompleta.isBlank()) {
+            causaCompleta = eliminado ? "ha sido eliminado" : "ha muerto";
+        }
+        int rawCauseW = Math.max(1, mc.font.width(causaCompleta));
+        float causeScale = Math.min(1.05f, (screenW - 32.0f) / (float) rawCauseW);
+        float fullCauseW = rawCauseW * causeScale;
+
+        int topRowY = Math.min(baseY + 2, screenH - 34);
+        int dividerY = topRowY + headSize + 3;
+        int causeY = dividerY + 1 + 4;
+
+        float bgEnter = Mth.clamp(textMs / 160.0f, 0.0f, 1.0f);
+        float bgAlphaFactor = (1.0f - (1.0f - bgEnter) * (1.0f - bgEnter)) * outAlpha;
+
+        int contentW = Math.round(Math.max(topRowW + 60.0f, fullCauseW + 44.0f));
+        int bgHalfW = Math.min(screenW / 2 - 6, Math.max(148, contentW / 2 + 42));
+        int bgTop = topRowY - 10;
+        int bgMidTop = topRowY - 1;
+        int bgMidBot = causeY + 11;
+        int bgBot = causeY + 20;
+        int bgCenterRgb = eliminado ? 0x220508 : 0x1A0406;
+        int bgEdgeRgb = 0x0C0203;
+        int bgStep = 3;
+        for (int dx = -bgHalfW; dx < bgHalfW; dx += bgStep) {
+            int x0 = centerX + dx;
+            int x1 = Math.min(centerX + bgHalfW, x0 + bgStep);
+            float u = Math.min(1.0f, Math.abs((dx + bgStep * 0.5f) / (float) bgHalfW));
+            float falloff = Math.max(0.0f, 1.0f - u * u);
+            falloff = falloff * falloff;
+            int colAlpha = Math.round((eliminado ? 164.0f : 152.0f) * falloff * bgAlphaFactor);
+            if (colAlpha <= 2) {
+                continue;
+            }
+            int rgb = mezclarRgb(bgCenterRgb, bgEdgeRgb, u);
+            int fullCol = (colAlpha << 24) | rgb;
+            extractor.fillGradient(x0, bgTop, x1, bgMidTop, rgb, fullCol);
+            extractor.fill(x0, bgMidTop, x1, bgMidBot, fullCol);
+            extractor.fillGradient(x0, bgMidBot, x1, bgBot, fullCol, rgb);
+        }
+
+        float topStartX = centerX - topRowW * 0.5f;
+        float headT = Mth.clamp(textMs / 195.0f, 0.0f, 1.0f);
+        float headFade = Mth.clamp(textMs / 65.0f, 0.0f, 1.0f);
+        float headAlphaFactor = (1.0f - (1.0f - headFade) * (1.0f - headFade)) * outAlpha;
+        float headOffsetY;
+        float headPopScale;
+        if (headT < 0.45f) {
+            float u = headT / 0.45f;
+            float e = 1.0f - (1.0f - u) * (1.0f - u);
+            headOffsetY = 4.0f + (-3.5f - 4.0f) * e;
+            headPopScale = 0.85f + (1.08f - 0.85f) * e;
+        } else if (headT < 1.0f) {
+            float u = (headT - 0.45f) / 0.55f;
+            float e = u * u * (3.0f - 2.0f * u);
+            headOffsetY = -3.5f * (1.0f - e);
+            headPopScale = 1.08f + (1.0f - 1.08f) * e;
+        } else {
+            headOffsetY = 0.0f;
+            headPopScale = 1.0f;
+        }
+        float headCx = topStartX + headSize * 0.5f + skullGlitchShiftX * 0.5f;
+        float headCy = topRowY + headSize * 0.5f + headOffsetY;
+
+        int headAlpha = Math.round(255.0f * headAlphaFactor);
+        if (headAlpha > 2) {
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(headCx, headCy);
+            extractor.pose().scale(headPopScale, headPopScale);
+
+            int haloOuterA = Math.round(38.0f * headAlphaFactor);
+            if (haloOuterA > 1) {
+                extractor.fill(-10, -10, 10, 10, (haloOuterA << 24) | 0x8F1122);
+            }
+            int frameA = Math.round(185.0f * headAlphaFactor);
+            if (frameA > 1) {
+                extractor.fill(-9, -9, 9, 9, (frameA << 24) | 0x120204);
+            }
+            int headShadowA = Math.round(145.0f * headAlphaFactor);
+            if (headShadowA > 1) {
+                extractor.fill(-7, -7, 10, 10, (headShadowA << 24) | 0x080102);
+            }
+
+            Identifier skinTex = obtenerTexturaSkinVictima(mc, payloadActual.victimaUuid(), nombreStr);
+            int skinTint = (headAlpha << 24) | 0xFFFFFF;
+            float baseScale = headSize / 8.0f;
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(-8.0f, -8.0f);
+            extractor.pose().scale(baseScale, baseScale);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 8.0f, 8.0f, 8, 8, 64, 64, skinTint);
+            extractor.pose().popMatrix();
+
+            float hatSize = headSize + 1.0f;
+            float hatScale = hatSize / 8.0f;
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(-8.5f, -8.5f);
+            extractor.pose().scale(hatScale, hatScale);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 40.0f, 8.0f, 8, 8, 64, 64, skinTint);
+            extractor.pose().popMatrix();
+
+            extractor.pose().popMatrix();
+        }
+
+        float glyphH = mc.font.lineHeight - 1.0f;
+        float baseNameStartX = topStartX + headSize + headGap;
+        float baseNameY = topRowY + (headSize - glyphH * nameScale) * 0.5f;
+        int rawCursorX = 0;
+        for (int i = 0; i < nameCodePoints; i++) {
+            int chW = charRawWidths[i];
+            float charFixedX = baseNameStartX + rawCursorX * nameScale + skullGlitchShiftX;
+            rawCursorX += chW;
+
+            float charLocalMs = textMs - i * 22.0f;
+            if (charLocalMs <= 0.0f) {
+                continue;
+            }
+            float ct = Mth.clamp(charLocalMs / 210.0f, 0.0f, 1.0f);
+            float cf = Mth.clamp(ct / 0.30f, 0.0f, 1.0f);
+            float charAlphaF = (1.0f - (1.0f - cf) * (1.0f - cf)) * outAlpha;
+            int charAlpha = Math.round(255.0f * charAlphaF);
+            if (charAlpha <= 2) {
+                continue;
+            }
+
+            float charOffsetY;
+            float scaleMult;
+            if (ct < 0.42f) {
+                float u = ct / 0.42f;
+                float e = 1.0f - (1.0f - u) * (1.0f - u);
+                charOffsetY = 4.0f + (-4.5f - 4.0f) * e;
+                scaleMult = 0.85f + (1.08f - 0.85f) * e;
+            } else if (ct < 0.74f) {
+                float u = (ct - 0.42f) / 0.32f;
+                float e = u * u * (3.0f - 2.0f * u);
+                charOffsetY = -4.5f + (1.0f - (-4.5f)) * e;
+                scaleMult = 1.08f + (0.98f - 1.08f) * e;
+            } else if (ct < 1.0f) {
+                float u = (ct - 0.74f) / 0.26f;
+                float e = u * u * (3.0f - 2.0f * u);
+                charOffsetY = 1.0f * (1.0f - e);
+                scaleMult = 0.98f + (1.0f - 0.98f) * e;
+            } else {
+                charOffsetY = 0.0f;
+                scaleMult = 1.0f;
+            }
+
+            float charPopFlash = ct < 1.0f ? Mth.sin(ct * Mth.PI) * 0.55f : 0.0f;
+            float totalScale = nameScale * scaleMult;
+            float letterCx = charFixedX + (chW * nameScale) * 0.5f;
+            float letterCy = baseNameY + charOffsetY + (glyphH * nameScale) * 0.5f;
+            Component chComp = charComponents[i];
+
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(letterCx, letterCy);
+            extractor.pose().scale(totalScale, totalScale);
+            extractor.pose().translate(-chW * 0.5f, -glyphH * 0.5f);
+
+            int glowA = Math.round((46.0f + 34.0f * Math.max(charPopFlash, skullGlitch)) * charAlphaF);
+            if (glowA > 3) {
+                int glowCol = (glowA << 24) | 0xFF2A2A;
+                extractor.text(mc.font, chComp, -1, 0, glowCol, false);
+                extractor.text(mc.font, chComp, 1, 0, glowCol, false);
+                extractor.text(mc.font, chComp, 0, -1, glowCol, false);
+                extractor.text(mc.font, chComp, 0, 1, glowCol, false);
+            }
+
+            int darkShadowA = Math.round(235.0f * charAlphaF);
+            if (darkShadowA > 2) {
+                extractor.text(mc.font, chComp, 1, 1, (darkShadowA << 24) | 0x0E0204, false);
+            }
+
+            extractor.text(mc.font, chComp, 0, 0, (charAlpha << 24) | 0xFFFFFF, false);
+            extractor.pose().popMatrix();
+        }
+
+        int minTotalLineW = Math.max(Math.round(topRowW) + 60, Math.round(fullCauseW) + 44);
+        int maxLineHalfW = Math.min(screenW / 2 - 16, Math.max(105, minTotalLineW / 2));
+        float lineInT = Mth.clamp(textMs / 220.0f, 0.0f, 1.0f);
+        float lineExpand = 1.0f - (1.0f - lineInT) * (1.0f - lineInT) * (1.0f - lineInT);
+        float currentHalfWF = maxLineHalfW * lineExpand * lineContract;
+        int currentHalfW = Math.round(currentHalfWF);
+        if (currentHalfW >= 2 && bgAlphaFactor > 0.02f) {
+            int divStep = 2;
+            for (int dx = -currentHalfW; dx < currentHalfW; dx += divStep) {
+                int x0 = centerX + dx;
+                int x1 = Math.min(centerX + currentHalfW, x0 + divStep);
+                float u = Math.min(1.0f, Math.abs((dx + divStep * 0.5f) / Math.max(1.0f, currentHalfWF)));
+                float invU = 1.0f - u * u;
+                float aCurve = invU * invU;
+                int segAlpha = Math.round(255.0f * aCurve * bgAlphaFactor);
+                if (segAlpha <= 2) {
+                    continue;
+                }
+                int segRgb = u < 0.36f
+                        ? mezclarRgb(0xFFB8B8, 0xFF4D4D, u / 0.36f)
+                        : mezclarRgb(0xFF4D4D, 0xD92638, (u - 0.36f) / 0.64f);
+                extractor.fill(x0, dividerY, x1, dividerY + 1, (segAlpha << 24) | segRgb);
+            }
+        }
+
+        if (textMs >= 135.0f) {
+            float causeElapsedMs = textMs - 135.0f;
+            int totalCodePoints = causaCompleta.codePointCount(0, causaCompleta.length());
+            float charFadeDurMs = 55.0f;
+            float staggerSpanMs = Math.max(0.0f, 750.0f - charFadeDurMs);
+            float stepMs = totalCodePoints > 1 ? staggerSpanMs / (float) (totalCodePoints - 1) : 0.0f;
+            float startX = centerX - fullCauseW * 0.5f + skullGlitchShiftX * 0.65f;
+
+            int settledChars = 0;
+            int settledEndIdx = 0;
+            while (settledChars < totalCodePoints) {
+                float cLocalMs = causeElapsedMs - settledChars * stepMs;
+                if (cLocalMs < charFadeDurMs) {
+                    break;
+                }
+                settledEndIdx = causaCompleta.offsetByCodePoints(settledEndIdx, 1);
+                settledChars++;
+            }
+
+            int settledAdvX = 0;
+            if (settledChars > 0) {
+                String settledSub = causaCompleta.substring(0, settledEndIdx);
+                settledAdvX = mc.font.width(settledSub);
+                extractor.pose().pushMatrix();
+                extractor.pose().translate(startX, (float) causeY);
+                extractor.pose().scale(causeScale, causeScale);
+                if (skullGlitch > 0.05f) {
+                    int cGlitchA = Math.round(85.0f * skullGlitch * outAlpha);
+                    if (cGlitchA > 3) {
+                        extractor.text(mc.font, settledSub, 1, 0, (cGlitchA << 24) | 0xFF4D4D, false);
+                    }
+                }
+                int causeShadowA = Math.round(215.0f * outAlpha);
+                if (causeShadowA > 2) {
+                    extractor.text(mc.font, settledSub, 1, 1, (causeShadowA << 24) | 0x100204, false);
+                }
+                int causeAlpha = Math.round(250.0f * outAlpha);
+                if (causeAlpha > 2) {
+                    extractor.text(mc.font, settledSub, 0, 0, (causeAlpha << 24) | 0xF5E8E8, false);
+                }
+                extractor.pose().popMatrix();
+            }
+
+            int rawAdvX = settledAdvX;
+            int cIdx = settledEndIdx;
+            for (int j = settledChars; j < totalCodePoints; j++) {
+                float cLocalMs = causeElapsedMs - j * stepMs;
+                if (cLocalMs <= 0.0f) {
+                    break;
+                }
+                int nextIdx = causaCompleta.offsetByCodePoints(cIdx, 1);
+                String ch = causaCompleta.substring(cIdx, nextIdx);
+                float ft = Mth.clamp(cLocalMs / charFadeDurMs, 0.0f, 1.0f);
+                float fEase = 1.0f - (1.0f - ft) * (1.0f - ft);
+                float risePx = 2.0f * (1.0f - fEase);
+                int chAlpha = Math.round(250.0f * fEase * outAlpha);
+                if (chAlpha > 3) {
+                    float chScreenX = startX + rawAdvX * causeScale;
+                    float chScreenY = causeY + risePx;
+                    extractor.pose().pushMatrix();
+                    extractor.pose().translate(chScreenX, chScreenY);
+                    extractor.pose().scale(causeScale, causeScale);
+                    int chShadowA = Math.round(215.0f * fEase * outAlpha);
+                    if (chShadowA > 2) {
+                        extractor.text(mc.font, ch, 1, 1, (chShadowA << 24) | 0x100204, false);
+                    }
+                    extractor.text(mc.font, ch, 0, 0, (chAlpha << 24) | 0xF5E8E8, false);
+                    extractor.pose().popMatrix();
+                }
+                rawAdvX += mc.font.width(ch);
+                cIdx = nextIdx;
+            }
+        }
+    }
+
+    private static Identifier obtenerTexturaSkinVictima(Minecraft mc, UUID uuid, String nombre) {
+        if (mc.getConnection() != null) {
+            PlayerInfo info = null;
+            if (uuid != null && !MuerteFantasmaPayload.EMPTY_UUID.equals(uuid)) {
+                info = mc.getConnection().getPlayerInfo(uuid);
+            }
+            if (info == null && nombre != null && !nombre.isEmpty()) {
+                info = mc.getConnection().getPlayerInfoIgnoreCase(nombre);
+            }
+            if (info != null) {
+                return info.getSkin().body().texturePath();
+            }
+        }
+        if (uuid != null && !MuerteFantasmaPayload.EMPTY_UUID.equals(uuid)) {
+            PlayerSkin fallback = DefaultPlayerSkin.get(uuid);
+            return fallback.body().texturePath();
+        }
+        return DefaultPlayerSkin.getDefaultTexture();
+    }
+
+    private static int mezclarRgb(int rgbA, int rgbB, float t) {
+        float k = Mth.clamp(t, 0.0f, 1.0f);
+        int rA = (rgbA >> 16) & 0xFF;
+        int gA = (rgbA >> 8) & 0xFF;
+        int bA = rgbA & 0xFF;
+        int rB = (rgbB >> 16) & 0xFF;
+        int gB = (rgbB >> 8) & 0xFF;
+        int bB = rgbB & 0xFF;
+        int r = Math.round(rA + (rB - rA) * k);
+        int g = Math.round(gA + (gB - gA) * k);
+        int b = Math.round(bA + (bB - bA) * k);
+        return (r << 16) | (g << 8) | b;
     }
 
     private void renderizarHaloContraste(GuiGraphicsExtractor extractor, int cx, int cy, int skullSize,

@@ -232,7 +232,9 @@ public class OguhChallengeHudOverlay implements HudElement {
         lineaDifuminada(extractor, bx, boxY + 1, bannerW, 2, accent, 0x30);
 
         // Accion corta, limpia y nitida
-        int faseCol = safe ? mix(RGB_MINT, 0xFFFFFF, 0.25f) : 0xFFFFD6DE;
+        int faseCol = "ritual_de_silencio".equals(data.retoId())
+                ? 0xFFFFFFFF
+                : (safe ? mix(RGB_MINT, 0xFFFFFF, 0.25f) : 0xFFFFD6DE);
         textoSombra(extractor, mc, faseTxt, centerX - faseW / 2, boxY + 6, faseCol);
 
         // Reloj grande y en negrita

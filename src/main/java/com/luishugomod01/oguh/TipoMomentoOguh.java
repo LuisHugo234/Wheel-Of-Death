@@ -58,6 +58,18 @@ public enum TipoMomentoOguh {
             "Carne Expuesta",
             "Tienes 20s para quitarte las 4 piezas de armadura y sobrevivir 1:00 min sin equipar ninguna mientras acechan enemigos.",
             "Carne Expuesta: Oguh maldice toda protección metálica y mágica. Tienes 20 segundos para quitarte las 4 piezas de armadura y sobrevivir durante 60 segundos con las ranuras de armadura completamente vacías mientras aparecen hordas menores alrededor. Llevar o equipar cualquier pieza provoca una implosión letal inmediata."
+    ),
+    LLUVIA_CARMESI(
+            "lluvia_carmesi",
+            "Lluvia Carmesí",
+            "Por 2:00 min caen meteoros con círculos rojos 2s antes de impactar y dejan fuego morado. ¡Esquiva sin parar!",
+            "Lluvia Carmesí: Durante 2:00 minutos la grieta bombardea constantemente a los jugadores con meteoros de energía que rastrean su posición, marcando círculos rojos brillantes en el suelo 2 segundos antes de impactar y dejando fuego morado temporal. Los impactos hacen daño fuerte y obligan a esquivar sin parar por todo el mapa."
+    ),
+    RITUAL_DE_SILENCIO(
+            "ritual_de_silencio",
+            "Ritual de Silencio",
+            "Por 1:45 min Oguh escucha todo: camina agachado (Shift) o sobre lana. Llenar el Ruido al 100% desata el destierro (-1 vida).",
+            "Ritual de Silencio: Durante 1:45 minutos Oguh escucha todo el mundo y aparece un medidor de Ruido en el HUD. Correr, saltar, picar bloques, abrir cofres o atacar sube el medidor rápidamente; solo caminar agachado (Shift) o sobre lana te mantiene en silencio. Si llenas el medidor al 100%, se dispara una animación de destierro donde Oguh te arrastra al abismo y pierdes 1 vida al instante."
     );
 
     private final String id;

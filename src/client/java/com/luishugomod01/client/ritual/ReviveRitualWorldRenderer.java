@@ -1,5 +1,6 @@
 package com.luishugomod01.client.ritual;
 
+import com.luishugomod01.client.vfx.ModVfxRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -373,7 +374,7 @@ public final class ReviveRitualWorldRenderer {
         float rayAlpha = 0.16f * scaleFactor;
         float spinAngle = elapsed * 0.00035f;
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, ModVfxRenderTypes.additiveNoDepthWrite(), (pose, vc) -> {
             Matrix4f mat = pose.pose();
             int rays = 12;
             float rayLen = 30.0f * scaleFactor;
@@ -429,7 +430,7 @@ public final class ReviveRitualWorldRenderer {
 
         poseStack.pushPose();
         poseStack.translate(rx, ry, rz);
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, ModVfxRenderTypes.additiveNoDepthWrite(), (pose, vc) -> {
             Matrix4f mat = pose.pose();
             int segs = 40;
 
@@ -518,7 +519,7 @@ public final class ReviveRitualWorldRenderer {
 
         poseStack.pushPose();
         poseStack.translate(rx, ry, rz);
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, ModVfxRenderTypes.additiveNoDepthWrite(), (pose, vc) -> {
             Matrix4f mat = pose.pose();
             int sides = 10;
             for (int i = 0; i < sides; i++) {
@@ -626,7 +627,7 @@ public final class ReviveRitualWorldRenderer {
 
         poseStack.pushPose();
         poseStack.translate(rx, ry, rz);
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, ModVfxRenderTypes.additiveNoDepthWrite(), (pose, vc) -> {
             Matrix4f mat = pose.pose();
             int segs = 36;
             for (int i = 0; i < segs; i++) {

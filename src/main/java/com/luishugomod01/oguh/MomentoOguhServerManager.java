@@ -6,6 +6,10 @@ import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
+import com.luishugomod01.network.OguhDestierroPayload;
+import com.luishugomod01.network.OguhMeteoroPayload;
+import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,6 +25,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -40,11 +46,13 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -114,6 +122,28 @@ public final class MomentoOguhServerManager {
     private static int oleadasSecundariasLanzadas = 0;
     private static long ultimoCabezazoEmpujeTick = 0L;
 
+    // Lluvia Carmesí
+    private record MeteoroPendiente(ServerLevel level, double startX, double startY, double startZ,
+                                    double impactX, double impactY, double impactZ, float radius, long tickImpacto) {}
+    private record ZonaFuegoMorado(ServerLevel level, double x, double y, double z, float radius, long tickExpiracion) {}
+    private static final List<MeteoroPendiente> METEOROS_PENDIENTES = new ArrayList<>();
+    private static final List<ZonaFuegoMorado> ZONAS_FUEGO_MORADO = new ArrayList<>();
+    private static final Map<UUID, Vec3> ULTIMA_POS_LLUVIA = new HashMap<>();
+    private static long proximoTickMeteoro = 0L;
+    private static long proximoCabezazoLluviaTick = 0L;
+
+    // Ritual de Silencio y Destierro
+    private static final int DURACION_DESTIERRO_TICKS = 112;
+    private static final Map<UUID, Float> RUIDO_JUGADOR = new HashMap<>();
+    private static final Map<UUID, Vec3> ULTIMA_POS_RUIDO = new HashMap<>();
+    private static final Map<UUID, Boolean> ESTABA_EN_SUELO_RUIDO = new HashMap<>();
+    private static final Map<UUID, String> ULTIMO_MOTIVO_RUIDO = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_TICK_RUIDO_SUBIO = new HashMap<>();
+    private static final Map<UUID, Long> DEBOUNCE_ACCION_RUIDO = new HashMap<>();
+    private record DestierroServidor(ServerLevel level, double anchorX, double anchorY, double anchorZ,
+                                     float yaw, long startTick, long endTick, boolean esPrueba) {}
+    private static final Map<UUID, DestierroServidor> DESTIERROS_ACTIVOS = new HashMap<>();
+
     private MomentoOguhServerManager() {}
 
     public static boolean isSecuenciaActiva() {
@@ -126,6 +156,10 @@ public final class MomentoOguhServerManager {
 
     public static boolean isPausandoContaminacion() {
         return secuenciaActiva && retoActual == TipoMomentoOguh.MIASMA_ABISAL;
+    }
+
+    public static boolean estaEnDestierroOguh(Entity entity) {
+        return entity != null && DESTIERROS_ACTIVOS.containsKey(entity.getUUID());
     }
 
     public static boolean estaProtegidoEnSantuario(Entity entity) {
@@ -186,11 +220,27 @@ public final class MomentoOguhServerManager {
         oleadasMarcaLanzadas = 0;
         oleadasSecundariasLanzadas = 0;
         ultimoCabezazoEmpujeTick = 0L;
+        METEOROS_PENDIENTES.clear();
+        ZONAS_FUEGO_MORADO.clear();
+        ULTIMA_POS_LLUVIA.clear();
+        proximoTickMeteoro = 0L;
+        proximoCabezazoLluviaTick = 0L;
+        RUIDO_JUGADOR.clear();
+        ULTIMA_POS_RUIDO.clear();
+        ESTABA_EN_SUELO_RUIDO.clear();
+        ULTIMO_MOTIVO_RUIDO.clear();
+        ULTIMO_TICK_RUIDO_SUBIO.clear();
+        DEBOUNCE_ACCION_RUIDO.clear();
+        DESTIERROS_ACTIVOS.clear();
 
         MomentoOguhPayload iniciarVisual = new MomentoOguhPayload("mantener");
         MomentoOguhRetoSyncPayload limpiarHud = MomentoOguhRetoSyncPayload.inactivo();
+        OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
+        OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, limpiarHud);
+            ServerPlayNetworking.send(p, limpiarMeteoros);
+            ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, iniciarVisual);
         }
 
@@ -216,11 +266,25 @@ public final class MomentoOguhServerManager {
         portadorMarcaUuid = null;
         portadorMarcaNombre = "";
         portadorFalloDisparado = false;
+        METEOROS_PENDIENTES.clear();
+        ZONAS_FUEGO_MORADO.clear();
+        ULTIMA_POS_LLUVIA.clear();
+        RUIDO_JUGADOR.clear();
+        ULTIMA_POS_RUIDO.clear();
+        ESTABA_EN_SUELO_RUIDO.clear();
+        ULTIMO_MOTIVO_RUIDO.clear();
+        ULTIMO_TICK_RUIDO_SUBIO.clear();
+        DEBOUNCE_ACCION_RUIDO.clear();
+        DESTIERROS_ACTIVOS.clear();
 
         MomentoOguhRetoSyncPayload inactivo = MomentoOguhRetoSyncPayload.inactivo();
+        OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
+        OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         MomentoOguhPayload accionVisual = new MomentoOguhPayload(cierreSuave ? "cerrar" : "reset");
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, inactivo);
+            ServerPlayNetworking.send(p, limpiarMeteoros);
+            ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, accionVisual);
         }
 
@@ -242,6 +306,16 @@ public final class MomentoOguhServerManager {
         portadorMarcaUuid = null;
         portadorMarcaNombre = "";
         portadorFalloDisparado = false;
+        METEOROS_PENDIENTES.clear();
+        ZONAS_FUEGO_MORADO.clear();
+        ULTIMA_POS_LLUVIA.clear();
+        RUIDO_JUGADOR.clear();
+        ULTIMA_POS_RUIDO.clear();
+        ESTABA_EN_SUELO_RUIDO.clear();
+        ULTIMO_MOTIVO_RUIDO.clear();
+        ULTIMO_TICK_RUIDO_SUBIO.clear();
+        DEBOUNCE_ACCION_RUIDO.clear();
+        DESTIERROS_ACTIVOS.clear();
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
@@ -249,6 +323,28 @@ public final class MomentoOguhServerManager {
             return;
         }
         ServerPlayNetworking.send(player, new MomentoOguhPayload("mantener"));
+    }
+
+    public static void onPlayerDisconnect(ServerPlayer player, MinecraftServer srv) {
+        if (player == null) {
+            return;
+        }
+        UUID id = player.getUUID();
+        ULTIMA_POS_LLUVIA.remove(id);
+        ULTIMA_POS_RUIDO.remove(id);
+        ESTABA_EN_SUELO_RUIDO.remove(id);
+        DEBOUNCE_ACCION_RUIDO.remove(id);
+
+        DestierroServidor destierro = DESTIERROS_ACTIVOS.remove(id);
+        if (destierro != null && !destierro.esPrueba() && player.isAlive() && !player.isSpectator() && !player.isCreative()) {
+            JUGADORES_YA_CASTIGADOS.add(id);
+            if (player instanceof VidasJugadorAccessor accessor) {
+                accessor.ruleta$setMensajeMuerteOverride(Component.literal(
+                        player.getScoreboardName() + " quebró el silencio y fue arrastrado al abismo por Oguh"
+                ));
+            }
+            player.hurtServer(destierro.level(), destierro.level().damageSources().fellOutOfWorld(), 1.0E6f);
+        }
     }
 
     public static void onPlayerDeath(ServerPlayer deadPlayer, MinecraftServer srv) {
@@ -303,11 +399,12 @@ public final class MomentoOguhServerManager {
     }
 
     public static void tick(MinecraftServer srv) {
+        long currentTick = srv.getTickCount();
+        procesarDestierrosActivos(srv, currentTick);
+
         if (!secuenciaActiva || retoActual == null) {
             return;
         }
-
-        long currentTick = srv.getTickCount();
 
         // Esperar a que la animación abra la grieta en el cielo (22.1s)
         if (!retoAbierto) {
@@ -339,6 +436,8 @@ public final class MomentoOguhServerManager {
             case EL_SUELO_TE_RECLAMA -> tickElSueloTeReclama(srv, currentTick);
             case PORTADOR_DE_LA_MARCA -> tickPortadorDeLaMarca(srv, currentTick);
             case CARNE_EXPUESTA -> tickCarneExpuesta(srv, currentTick);
+            case LLUVIA_CARMESI -> tickLluviaCarmesi(srv, currentTick);
+            case RITUAL_DE_SILENCIO -> tickRitualDeSilencio(srv, currentTick);
         }
 
         if (currentTick % 4 == 0) {
@@ -420,6 +519,26 @@ public final class MomentoOguhServerManager {
                 duracionFase2Ticks = 60 * 20;  // 60 seg sin ninguna pieza de armadura
                 tickCambioFase = currentTick + duracionFase1Ticks;
                 tickFinReto = tickCambioFase + duracionFase2Ticks;
+            }
+            case LLUVIA_CARMESI -> {
+                duracionFase1Ticks = 120 * 20;
+                duracionFase2Ticks = 0;
+                tickCambioFase = currentTick + duracionFase1Ticks;
+                tickFinReto = tickCambioFase;
+                proximoTickMeteoro = currentTick + 10L;
+                proximoCabezazoLluviaTick = currentTick + 140L;
+            }
+            case RITUAL_DE_SILENCIO -> {
+                duracionFase1Ticks = 4 * 20;
+                duracionFase2Ticks = 105 * 20;
+                tickCambioFase = currentTick + duracionFase1Ticks;
+                tickFinReto = tickCambioFase + duracionFase2Ticks;
+                for (ServerPlayer p : vivos) {
+                    RUIDO_JUGADOR.put(p.getUUID(), 0.0f);
+                    ULTIMA_POS_RUIDO.put(p.getUUID(), p.position());
+                    ESTABA_EN_SUELO_RUIDO.put(p.getUUID(), p.onGround());
+                    ULTIMO_MOTIVO_RUIDO.put(p.getUUID(), "Silencio inicial");
+                }
             }
         }
 
@@ -1233,6 +1352,511 @@ public final class MomentoOguhServerManager {
     }
 
     // =========================================================================
+    // 10. LLUVIA CARMESÍ (2:00 min meteoros rastreadores + círculo 2s + fuego morado)
+    // =========================================================================
+    private static void tickLluviaCarmesi(MinecraftServer srv, long currentTick) {
+        long elapsed = currentTick - tickAperturaGrieta;
+        if (currentTick >= proximoCabezazoLluviaTick) {
+            proximoCabezazoLluviaTick = currentTick + 160L;
+            enviarCabezazoClientes(srv);
+        }
+
+        if (currentTick >= proximoTickMeteoro) {
+            long intervalo = elapsed < 900L ? 28L : (elapsed < 1800L ? 22L : 18L);
+            proximoTickMeteoro = currentTick + intervalo;
+
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                if (JUGADORES_YA_CASTIGADOS.contains(sp.getUUID())) {
+                    continue;
+                }
+                ServerLevel sLvl = (ServerLevel) sp.level();
+                int activosCerca = 0;
+                for (MeteoroPendiente mp : METEOROS_PENDIENTES) {
+                    if (mp.level() == sLvl) {
+                        double dx = mp.impactX() - sp.getX();
+                        double dz = mp.impactZ() - sp.getZ();
+                        if (dx * dx + dz * dz <= 256.0) {
+                            activosCerca++;
+                        }
+                    }
+                }
+                if (activosCerca >= 9) {
+                    continue;
+                }
+
+                Vec3 prevPos = ULTIMA_POS_LLUVIA.getOrDefault(sp.getUUID(), sp.position());
+                double vx = sp.getX() - prevPos.x;
+                double vz = sp.getZ() - prevPos.z;
+                double leadX = Mth.clamp(vx * 6.0, -3.2, 3.2);
+                double leadZ = Mth.clamp(vz * 6.0, -3.2, 3.2);
+                double targetX = sp.getX() + leadX + ThreadLocalRandom.current().nextDouble(-0.9, 0.9);
+                double targetZ = sp.getZ() + leadZ + ThreadLocalRandom.current().nextDouble(-0.9, 0.9);
+                lanzarMeteoroEn(srv, sLvl, targetX, sp.getY(), targetZ, currentTick);
+
+                int laterales = elapsed < 900L ? 1 : (elapsed < 1800L ? (ThreadLocalRandom.current().nextBoolean() ? 2 : 1) : 2);
+                for (int i = 0; i < laterales; i++) {
+                    double ang = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+                    double dist = 3.2 + ThreadLocalRandom.current().nextDouble() * 4.6;
+                    double lx = sp.getX() + Math.cos(ang) * dist;
+                    double lz = sp.getZ() + Math.sin(ang) * dist;
+                    lanzarMeteoroEn(srv, sLvl, lx, sp.getY(), lz, currentTick);
+                }
+            }
+        }
+
+        for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+            ULTIMA_POS_LLUVIA.put(sp.getUUID(), sp.position());
+        }
+
+        var mit = METEOROS_PENDIENTES.iterator();
+        while (mit.hasNext()) {
+            MeteoroPendiente m = mit.next();
+            if (currentTick < m.tickImpacto()) {
+                continue;
+            }
+            mit.remove();
+            ServerLevel sLvl = m.level();
+            sLvl.playSound(null, m.impactX(), m.impactY(), m.impactZ(),
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.85f, 1.18f);
+            sLvl.playSound(null, m.impactX(), m.impactY(), m.impactZ(),
+                    SoundEvents.FIRECHARGE_USE, SoundSource.HOSTILE, 0.95f, 0.65f);
+            sLvl.sendParticles(ParticleTypes.EXPLOSION, m.impactX(), m.impactY() + 0.4, m.impactZ(), 2, 0.35, 0.25, 0.35, 0.02);
+            sLvl.sendParticles(ParticleTypes.WITCH, m.impactX(), m.impactY() + 0.5, m.impactZ(), 26, 1.1, 0.6, 1.1, 0.06);
+            sLvl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, m.impactX(), m.impactY() + 0.4, m.impactZ(), 18, 0.9, 0.45, 0.9, 0.05);
+
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                if (sp.level() != sLvl || JUGADORES_YA_CASTIGADOS.contains(sp.getUUID())) {
+                    continue;
+                }
+                double dx = sp.getX() - m.impactX();
+                double dz = sp.getZ() - m.impactZ();
+                double distXZ = Math.sqrt(dx * dx + dz * dz);
+                if (distXZ <= m.radius() && Math.abs(sp.getY() - m.impactY()) <= 3.2) {
+                    float dano = distXZ <= 1.5 ? 7.0f : 5.0f;
+                    aplicarGolpeAbisalConCausa(
+                            sp,
+                            dano,
+                            "§c§l☄ ¡IMPACTO DE METEORO CARMESÍ!",
+                            Component.literal(sp.getScoreboardName() + " fue pulverizado por un meteoro de la Lluvia Carmesí")
+                    );
+                    double nx = distXZ > 0.05 ? dx / distXZ : 0.0;
+                    double nz = distXZ > 0.05 ? dz / distXZ : 0.0;
+                    Vec3 vel = sp.getDeltaMovement();
+                    sp.setDeltaMovement(vel.x + nx * 0.38, Math.max(vel.y, 0.22), vel.z + nz * 0.38);
+                    sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                }
+            }
+
+            ZONAS_FUEGO_MORADO.add(new ZonaFuegoMorado(sLvl, m.impactX(), m.impactY(), m.impactZ(), 2.35f, currentTick + 100L));
+        }
+
+        var zit = ZONAS_FUEGO_MORADO.iterator();
+        while (zit.hasNext()) {
+            ZonaFuegoMorado z = zit.next();
+            if (currentTick >= z.tickExpiracion()) {
+                zit.remove();
+            }
+        }
+
+        if (currentTick % 10 == 0 && !ZONAS_FUEGO_MORADO.isEmpty()) {
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                if (JUGADORES_YA_CASTIGADOS.contains(sp.getUUID())) {
+                    continue;
+                }
+                if (estaEnZonaFuegoMorado(sp)) {
+                    ServerLevel sLvl = (ServerLevel) sp.level();
+                    sp.igniteForTicks(25);
+                    sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.55f, 1.15f);
+                    aplicarGolpeAbisalConCausa(
+                            sp,
+                            2.0f,
+                            "§5§l🔥 ¡FUEGO MORADO DE OGUH! ¡Sal del área quemada!",
+                            Component.literal(sp.getScoreboardName() + " se consumió en el fuego morado de Oguh")
+                    );
+                }
+            }
+        }
+    }
+
+    private static void lanzarMeteoroEn(MinecraftServer srv, ServerLevel sLvl, double targetX, double refY, double targetZ, long currentTick) {
+        int bx = (int) Math.floor(targetX);
+        int bz = (int) Math.floor(targetZ);
+        double impactY = encontrarSuperficieMeteoro(sLvl, bx, (int) Math.floor(refY), bz);
+        double startX = targetX + ThreadLocalRandom.current().nextDouble(-7.0, 7.0);
+        double startY = impactY + 34.0;
+        double startZ = targetZ + ThreadLocalRandom.current().nextDouble(-7.0, 7.0);
+        float radius = 2.75f;
+
+        METEOROS_PENDIENTES.add(new MeteoroPendiente(sLvl, startX, startY, startZ, targetX, impactY, targetZ, radius, currentTick + 40L));
+        sLvl.playSound(null, targetX, impactY, targetZ, SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.45f, 1.75f);
+
+        String dimId = sLvl.dimension().identifier().toString();
+        OguhMeteoroPayload payload = new OguhMeteoroPayload(false, dimId, startX, startY, startZ, targetX, impactY, targetZ, radius, 2000, 5000);
+        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+            if (p.level() == sLvl && p.distanceToSqr(targetX, impactY, targetZ) <= 110.0 * 110.0) {
+                ServerPlayNetworking.send(p, payload);
+            }
+        }
+    }
+
+    private static double encontrarSuperficieMeteoro(ServerLevel level, int bx, int refY, int bz) {
+        level.getChunk(bx >> 4, bz >> 4);
+        int maxY = Math.min(level.getMaxY() - 2, refY + 6);
+        int minY = Math.max(level.getMinY() + 1, refY - 12);
+        for (int y = maxY; y >= minY; y--) {
+            BlockPos pos = new BlockPos(bx, y, bz);
+            BlockState below = level.getBlockState(pos.below());
+            BlockState at = level.getBlockState(pos);
+            boolean sueloValido = !below.isAir() || !below.getFluidState().isEmpty();
+            boolean espacioLibre = at.isAir() || !at.getFluidState().isEmpty();
+            if (sueloValido && espacioLibre) {
+                return y;
+            }
+        }
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+    }
+
+    private static boolean estaEnCirculoMeteoro(ServerPlayer sp) {
+        for (MeteoroPendiente m : METEOROS_PENDIENTES) {
+            if (m.level() == sp.level()) {
+                double dx = sp.getX() - m.impactX();
+                double dz = sp.getZ() - m.impactZ();
+                if (dx * dx + dz * dz <= m.radius() * m.radius() && Math.abs(sp.getY() - m.impactY()) <= 3.2) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean estaEnZonaFuegoMorado(ServerPlayer sp) {
+        for (ZonaFuegoMorado z : ZONAS_FUEGO_MORADO) {
+            if (z.level() == sp.level()) {
+                double dx = sp.getX() - z.x();
+                double dz = sp.getZ() - z.z();
+                if (dx * dx + dz * dz <= z.radius() * z.radius() && sp.getY() >= z.y() - 0.8 && sp.getY() <= z.y() + 1.8) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // =========================================================================
+    // 11. RITUAL DE SILENCIO + ANIMACIÓN DE DESTIERRO
+    // =========================================================================
+    private static void tickRitualDeSilencio(MinecraftServer srv, long currentTick) {
+        if (currentTick == tickCambioFase) {
+            enviarCabezazoClientes(srv);
+        }
+
+        if (currentTick < tickCambioFase) {
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                ULTIMA_POS_RUIDO.put(sp.getUUID(), sp.position());
+                ESTABA_EN_SUELO_RUIDO.put(sp.getUUID(), sp.onGround());
+                if (currentTick % 2 == 0) {
+                    ServerPlayNetworking.send(sp, new OguhSilencioSyncPayload(true, 0.0f, false, true, "Prepárate para guardar silencio"));
+                }
+            }
+            return;
+        }
+
+        for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+            UUID id = sp.getUUID();
+            if (DESTIERROS_ACTIVOS.containsKey(id)) {
+                RUIDO_JUGADOR.put(id, 100.0f);
+                if (currentTick % 2 == 0) {
+                    ServerPlayNetworking.send(sp, new OguhSilencioSyncPayload(true, 100.0f, true, false, "¡DESATADO EL DESTIERRO!"));
+                }
+                continue;
+            }
+            if (JUGADORES_YA_CASTIGADOS.contains(id)) {
+                RUIDO_JUGADOR.put(id, 0.0f);
+                if (currentTick % 10 == 0) {
+                    ServerPlayNetworking.send(sp, OguhSilencioSyncPayload.inactivo());
+                }
+                continue;
+            }
+
+            Vec3 prev = ULTIMA_POS_RUIDO.getOrDefault(id, sp.position());
+            boolean wasOnGround = ESTABA_EN_SUELO_RUIDO.getOrDefault(id, sp.onGround());
+            double dx = sp.getX() - prev.x;
+            double dy = sp.getY() - prev.y;
+            double dz = sp.getZ() - prev.z;
+            double horiz = Math.sqrt(dx * dx + dz * dz);
+
+            ULTIMA_POS_RUIDO.put(id, sp.position());
+            ESTABA_EN_SUELO_RUIDO.put(id, sp.onGround());
+
+            boolean sobreLana = estaSobreLana(sp);
+            boolean agachado = sp.isShiftKeyDown() || sp.isCrouching();
+            boolean haciendoRuido = false;
+            String motivo = sobreLana ? "En silencio sobre lana" : (agachado ? "En silencio (agachado)" : "En silencio");
+
+            float ruido = RUIDO_JUGADOR.getOrDefault(id, 0.0f);
+            float incremento = 0.0f;
+
+            if (horiz <= 3.5) {
+                if (wasOnGround && !sp.onGround() && dy > 0.11 && !sobreLana && !sp.isInWater()) {
+                    incremento += 15.0f;
+                    motivo = "¡Saltar hace ruido!";
+                    haciendoRuido = true;
+                    ((ServerLevel) sp.level()).sendParticles(ParticleTypes.SCULK_CHARGE_POP, sp.getX(), sp.getY() + 0.15, sp.getZ(), 5, 0.2, 0.05, 0.2, 0.02);
+                } else if (!wasOnGround && sp.onGround() && !sobreLana && sp.fallDistance > 1.6f) {
+                    incremento += 10.0f;
+                    motivo = "¡Caída ruidosa!";
+                    haciendoRuido = true;
+                }
+
+                if (horiz > 0.035) {
+                    if (!sobreLana && !agachado) {
+                        if (sp.isSprinting()) {
+                            incremento += 1.35f;
+                            motivo = "¡Correr alerta a Oguh!";
+                            haciendoRuido = true;
+                        } else {
+                            incremento += 0.55f;
+                            motivo = "¡Camina con Shift o sobre lana!";
+                            haciendoRuido = true;
+                        }
+                    }
+                }
+            }
+
+            if (incremento > 0.0f) {
+                ruido = Math.min(100.0f, ruido + incremento);
+                ULTIMO_TICK_RUIDO_SUBIO.put(id, currentTick);
+                ULTIMO_MOTIVO_RUIDO.put(id, motivo);
+            } else {
+                long ultimoSubio = ULTIMO_TICK_RUIDO_SUBIO.getOrDefault(id, 0L);
+                if (currentTick - ultimoSubio <= 12L) {
+                    haciendoRuido = true;
+                    motivo = ULTIMO_MOTIVO_RUIDO.getOrDefault(id, motivo);
+                } else {
+                    float decaimiento = (horiz <= 0.035) ? 0.34f : 0.30f;
+                    ruido = Math.max(0.0f, ruido - decaimiento);
+                }
+            }
+
+            RUIDO_JUGADOR.put(id, ruido);
+
+            if (currentTick % 16 == 0) {
+                if (ruido >= 75.0f) {
+                    sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.85f, 1.15f);
+                } else if (ruido >= 45.0f && haciendoRuido) {
+                    sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.SCULK_CLICKING, SoundSource.HOSTILE, 0.60f, 1.20f);
+                }
+            }
+
+            if (ruido >= 100.0f) {
+                iniciarDestierroJugador(srv, sp, false);
+                if (currentTick % 2 == 0) {
+                    ServerPlayNetworking.send(sp, new OguhSilencioSyncPayload(true, 100.0f, true, false, "¡DESATADO EL DESTIERRO!"));
+                }
+            } else if (currentTick % 2 == 0) {
+                ServerPlayNetworking.send(sp, new OguhSilencioSyncPayload(true, ruido, haciendoRuido, sobreLana || agachado, motivo));
+            }
+        }
+    }
+
+    private static boolean estaSobreLana(ServerPlayer sp) {
+        BlockState at = sp.level().getBlockState(sp.blockPosition());
+        BlockState below = sp.level().getBlockState(sp.getBlockPosBelowThatAffectsMyMovement());
+        return at.is(BlockTags.WOOL) || at.is(BlockTags.WOOL_CARPETS)
+                || below.is(BlockTags.WOOL) || below.is(BlockTags.WOOL_CARPETS);
+    }
+
+    private static void sumarRuidoAccion(ServerPlayer sp, float delta, String motivo) {
+        if (sp == null || !secuenciaActiva || !retoAbierto || retoActual != TipoMomentoOguh.RITUAL_DE_SILENCIO) {
+            return;
+        }
+        if (sp.isCreative() || sp.isSpectator() || !sp.isAlive()) {
+            return;
+        }
+        MinecraftServer srv = sp.level().getServer();
+        if (srv == null) {
+            return;
+        }
+        long currentTick = srv.getTickCount();
+        if (currentTick < tickCambioFase) {
+            return;
+        }
+        UUID id = sp.getUUID();
+        if (DESTIERROS_ACTIVOS.containsKey(id) || JUGADORES_YA_CASTIGADOS.contains(id)) {
+            return;
+        }
+        long ultimo = DEBOUNCE_ACCION_RUIDO.getOrDefault(id, -100L);
+        if (currentTick - ultimo < 5L) {
+            return;
+        }
+        DEBOUNCE_ACCION_RUIDO.put(id, currentTick);
+
+        float nuevo = Math.min(100.0f, RUIDO_JUGADOR.getOrDefault(id, 0.0f) + delta);
+        RUIDO_JUGADOR.put(id, nuevo);
+        ULTIMO_TICK_RUIDO_SUBIO.put(id, currentTick);
+        ULTIMO_MOTIVO_RUIDO.put(id, motivo);
+
+        ServerLevel sLvl = (ServerLevel) sp.level();
+        sLvl.sendParticles(ParticleTypes.SCULK_CHARGE_POP, sp.getX(), sp.getY() + 0.9, sp.getZ(), 8, 0.35, 0.35, 0.35, 0.03);
+        sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.SCULK_SHRIEKER_SHRIEK, SoundSource.HOSTILE, 0.35f, 1.45f);
+
+        if (nuevo >= 100.0f) {
+            iniciarDestierroJugador(srv, sp, false);
+        } else {
+            ServerPlayNetworking.send(sp, new OguhSilencioSyncPayload(true, nuevo, true, false, motivo));
+        }
+    }
+
+    public static void registrarRuidoRomperBloque(ServerPlayer sp, BlockState brokenState) {
+        if (brokenState != null && (brokenState.is(BlockTags.WOOL) || brokenState.is(BlockTags.WOOL_CARPETS))) {
+            sumarRuidoAccion(sp, 3.5f, "Rompiste lana con poco ruido");
+        } else {
+            sumarRuidoAccion(sp, 22.0f, "¡Picar bloques resuena!");
+        }
+    }
+
+    public static void registrarRuidoUsarBloque(ServerPlayer sp, InteractionHand hand, BlockPos pos, BlockState hitState) {
+        if (sp == null || hitState == null) {
+            return;
+        }
+        if (!secuenciaActiva || !retoAbierto || retoActual != TipoMomentoOguh.RITUAL_DE_SILENCIO) {
+            return;
+        }
+        boolean bloqueInteractivo = hitState.getBlock() instanceof ChestBlock
+                || hitState.is(Blocks.ENDER_CHEST)
+                || hitState.is(Blocks.BARREL)
+                || hitState.is(BlockTags.SHULKER_BOXES)
+                || sp.level().getBlockEntity(pos) instanceof Container
+                || hitState.getMenuProvider(sp.level(), pos) != null;
+
+        if (bloqueInteractivo && !(sp.isSecondaryUseActive() && !sp.getItemInHand(hand).isEmpty())) {
+            sumarRuidoAccion(sp, 26.0f, "¡Abrir contenedores alerta a Oguh!");
+            return;
+        }
+        if (hitState.is(BlockTags.DOORS) || hitState.is(BlockTags.TRAPDOORS) || hitState.is(BlockTags.FENCE_GATES)
+                || hitState.is(Blocks.BELL) || hitState.is(Blocks.ANVIL)
+                || hitState.is(Blocks.CHIPPED_ANVIL) || hitState.is(Blocks.DAMAGED_ANVIL)) {
+            if (!(sp.isSecondaryUseActive() && !sp.getItemInHand(hand).isEmpty())) {
+                sumarRuidoAccion(sp, 18.0f, "¡Mecanismo ruidoso!");
+                return;
+            }
+        }
+        ItemStack stack = sp.getItemInHand(hand);
+        if (stack.getItem() instanceof BlockItem bi) {
+            BlockState placed = bi.getBlock().defaultBlockState();
+            if (!placed.is(BlockTags.WOOL) && !placed.is(BlockTags.WOOL_CARPETS)) {
+                sumarRuidoAccion(sp, 9.0f, "¡Colocar bloques hace ruido!");
+            }
+        }
+    }
+
+    public static void registrarRuidoAtaque(ServerPlayer sp) {
+        sumarRuidoAccion(sp, 20.0f, "¡Atacar quebranta el silencio!");
+    }
+
+    public static void iniciarDestierroPrueba(ServerPlayer sp, MinecraftServer srv) {
+        if (sp == null || srv == null) {
+            return;
+        }
+        iniciarDestierroJugador(srv, sp, true);
+    }
+
+    private static void iniciarDestierroJugador(MinecraftServer srv, ServerPlayer sp, boolean esPrueba) {
+        UUID id = sp.getUUID();
+        if (DESTIERROS_ACTIVOS.containsKey(id)) {
+            return;
+        }
+        long currentTick = srv.getTickCount();
+        ServerLevel sLvl = (ServerLevel) sp.level();
+        if (!esPrueba) {
+            JUGADORES_YA_CASTIGADOS.add(id);
+        }
+        sp.closeContainer();
+
+        DestierroServidor d = new DestierroServidor(
+                sLvl,
+                sp.getX(),
+                sp.getY(),
+                sp.getZ(),
+                sp.getYRot(),
+                currentTick,
+                currentTick + DURACION_DESTIERRO_TICKS,
+                esPrueba
+        );
+        DESTIERROS_ACTIVOS.put(id, d);
+
+        if (!esPrueba && secuenciaActiva && tickFinReto < currentTick + DURACION_DESTIERRO_TICKS + 25L) {
+            tickFinReto = currentTick + DURACION_DESTIERRO_TICKS + 25L;
+        }
+
+        if (!esPrueba) {
+            srv.getPlayerList().broadcastSystemMessage(
+                    anuncioOguh("¡SILENCIO QUEBRADO!",
+                            sp.getScoreboardName(),
+                            "Oguh abre el abismo bajo sus pies y lo arrastra a las profundidades..."),
+                    false
+            );
+        }
+
+        OguhDestierroPayload payload = new OguhDestierroPayload(
+                id,
+                sp.getScoreboardName(),
+                sLvl.dimension().identifier().toString(),
+                d.anchorX(),
+                d.anchorY(),
+                d.anchorZ(),
+                DURACION_DESTIERRO_TICKS * 50,
+                false
+        );
+        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(p, payload);
+        }
+        enviarCabezazoClientes(srv);
+    }
+
+    private static void procesarDestierrosActivos(MinecraftServer srv, long currentTick) {
+        if (DESTIERROS_ACTIVOS.isEmpty()) {
+            return;
+        }
+        var it = DESTIERROS_ACTIVOS.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            UUID id = entry.getKey();
+            DestierroServidor d = entry.getValue();
+            ServerPlayer sp = srv.getPlayerList().getPlayer(id);
+            if (sp == null || sp.hasDisconnected()) {
+                it.remove();
+                continue;
+            }
+            if (currentTick < d.endTick()) {
+                sp.fallDistance = 0.0f;
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                if (sp.level() != d.level() || sp.position().distanceToSqr(d.anchorX(), d.anchorY(), d.anchorZ()) > 0.09) {
+                    sp.teleportTo(d.level(), d.anchorX(), d.anchorY(), d.anchorZ(), Set.of(), d.yaw(), 0.0f, true);
+                }
+            } else {
+                it.remove();
+                if (!d.esPrueba() && sp.isAlive() && !sp.isSpectator() && !sp.isCreative()) {
+                    sp.teleportTo(d.level(), d.anchorX(), d.anchorY(), d.anchorZ(), Set.of(), d.yaw(), 0.0f, true);
+                    if (sp instanceof VidasJugadorAccessor accessor) {
+                        accessor.ruleta$setMensajeMuerteOverride(Component.literal(
+                                sp.getScoreboardName() + " quebró el silencio y fue arrastrado al abismo por Oguh"
+                        ));
+                    }
+                    sp.hurtServer(d.level(), d.level().damageSources().fellOutOfWorld(), 1.0E6f);
+
+                    if (secuenciaActiva && retoActual == TipoMomentoOguh.RITUAL_DE_SILENCIO) {
+                        if (!hayJugadoresNoEspectadores(srv) && DESTIERROS_ACTIVOS.isEmpty() && tickFinReto > currentTick + 50L) {
+                            tickFinReto = currentTick + 50L;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
     // SINCRONIZACIÓN HUD EN TIEMPO REAL POR JUGADOR
     // =========================================================================
     private static void sincronizarHudJugadores(MinecraftServer srv, long currentTick) {
@@ -1389,6 +2013,38 @@ public final class MomentoOguhServerManager {
                         ? "✔ Armadura vacía (0/4 piezas)"
                         : "☠ ¡Quítate " + piezas + " pieza(s) de armadura ya!";
             }
+            case LLUVIA_CARMESI -> {
+                boolean enCirculo = estaEnCirculoMeteoro(sp);
+                boolean enFuego = estaEnZonaFuegoMorado(sp);
+                cumpliendo = !enCirculo && !enFuego;
+                faseTxt = enCirculo
+                        ? "¡SAL DEL CÍRCULO ROJO!"
+                        : (enFuego ? "¡FUEGO MORADO!" : "ESQUIVA LOS METEOROS");
+                estado = enCirculo
+                        ? "☠ ¡IMPACTO INMINENTE BAJO TUS PIES!"
+                        : (enFuego
+                                ? "🔥 ¡Sal del fuego morado temporal!"
+                                : "✔ Fuera de trayectoria — sigue moviéndote");
+            }
+            case RITUAL_DE_SILENCIO -> {
+                float ruido = RUIDO_JUGADOR.getOrDefault(sp.getUUID(), 0.0f);
+                boolean enDestierro = DESTIERROS_ACTIVOS.containsKey(sp.getUUID());
+                boolean seguro = estaSobreLana(sp) || sp.isShiftKeyDown() || sp.isCrouching();
+                cumpliendo = !enDestierro && ruido < 70.0f;
+                faseTxt = enFase1 ? "¡GUARDA SILENCIO PRONTO!" : (enDestierro ? "¡DESTIERRO DE OGUH!" : "NO HAGAS RUIDO");
+                if (enFase1) {
+                    estado = "⚠ Prepárate: agáchate (Shift) o busca lana";
+                } else if (enDestierro) {
+                    estado = "☠ ¡Oguh te arrastra al abismo!";
+                } else {
+                    int pct = Math.round(ruido);
+                    estado = seguro
+                            ? "✔ Silencio seguro — Ruido: " + pct + "%"
+                            : (ruido >= 70.0f
+                                    ? "☠ ¡RUIDO CRÍTICO (" + pct + "%)! ¡AGÁCHATE!"
+                                    : "⚠ Medidor de Ruido: " + pct + "% (Shift o lana)");
+                }
+            }
         }
 
         return new MomentoOguhRetoSyncPayload(
@@ -1441,12 +2097,19 @@ public final class MomentoOguhServerManager {
     }
 
     private static void aplicarGolpeAbisalOguh(ServerPlayer sp, float dano, String mensajeOverlay) {
+        aplicarGolpeAbisalConCausa(sp, dano, mensajeOverlay, null);
+    }
+
+    private static void aplicarGolpeAbisalConCausa(ServerPlayer sp, float dano, String mensajeOverlay, Component causaMuerte) {
         if (!sp.isAlive() || sp.isCreative() || sp.isSpectator()) {
             return;
         }
         ServerLevel sLvl = (ServerLevel) sp.level();
         sp.sendOverlayMessage(Component.literal(mensajeOverlay));
         sLvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, sp.getX(), sp.getY() + 1.0, sp.getZ(), 6, 0.25, 0.35, 0.25, 0.1);
+        if (causaMuerte != null && sp instanceof VidasJugadorAccessor accessor && sp.getHealth() - dano <= 0.0f) {
+            accessor.ruleta$setMensajeMuerteOverride(causaMuerte);
+        }
         // fellOutOfWorld tiene BYPASSES_INVULNERABILITY y BYPASSES_ARMOR: ignora armadura, resistencia y Tótem
         sp.hurtServer(sLvl, sLvl.damageSources().fellOutOfWorld(), dano);
     }
@@ -1466,6 +2129,15 @@ public final class MomentoOguhServerManager {
             }
         }
         return res;
+    }
+
+    private static boolean hayJugadoresNoEspectadores(MinecraftServer srv) {
+        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+            if (!p.isSpectator() && !p.isCreative() && !p.hasDisconnected()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int encontrarYSpawnCercano(ServerLevel level, int x, int refY, int z) {

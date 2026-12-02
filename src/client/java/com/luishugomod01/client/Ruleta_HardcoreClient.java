@@ -6,6 +6,7 @@ import com.luishugomod01.client.gui.AdminConfigScreen;
 import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
+import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
@@ -25,6 +26,7 @@ import com.luishugomod01.client.hombre.RocaProyectilRenderer;
 import com.luishugomod01.client.mimic.MimicModel;
 import com.luishugomod01.client.mimic.MimicRenderer;
 import com.luishugomod01.client.nigromante.NigromanteModel;
+import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
@@ -42,6 +44,9 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
+import com.luishugomod01.network.OguhDestierroPayload;
+import com.luishugomod01.network.OguhMeteoroPayload;
+import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
@@ -99,6 +104,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("oguh_challenge_hud"),
                 new OguhChallengeHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("oguh_silence_hud"),
+                new OguhSilenceHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
@@ -198,11 +208,28 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(MomentoOguhPayload.TYPE, (payload, context) -> {
-            context.client().execute(() -> OguhMomentClientManager.manejarAccion(payload.accion()));
+            context.client().execute(() -> {
+                if ("reset".equalsIgnoreCase(payload.accion())) {
+                    OguhExtraClientManager.reset();
+                }
+                OguhMomentClientManager.manejarAccion(payload.accion());
+            });
         });
 
         ClientPlayNetworking.registerGlobalReceiver(MomentoOguhRetoSyncPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhChallengeHudOverlay.actualizarDesdePayload(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(OguhSilencioSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhExtraClientManager.manejarSilencioSync(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(OguhDestierroPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhExtraClientManager.manejarDestierro(payload));
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -210,6 +237,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             FrogzillaClientState.tick(client);
             RanaCamaraClientState.tick(client);
             OguhMomentClientManager.tick(client);
+            OguhExtraClientManager.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -222,6 +250,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ReflectShieldWorldRenderer.reset();
             OguhMomentClientManager.reset();
             OguhChallengeHudOverlay.reset();
+            OguhExtraClientManager.reset();
         });
     }
 }

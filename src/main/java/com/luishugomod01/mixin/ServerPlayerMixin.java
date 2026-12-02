@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.attribute.BedRule;
+import net.minecraft.world.damagesource.CombatTracker;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -21,6 +23,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -32,6 +35,12 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
 
     @Unique
     private boolean ruleta$vidasInicializadas = false;
+
+    @Unique
+    private Component ruleta$ultimoMensajeMuerte = null;
+
+    @Unique
+    private Component ruleta$mensajeMuerteOverride = null;
 
     @Override
     public int ruleta$getVidas() {
@@ -51,6 +60,45 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
     @Override
     public void ruleta$setVidasInicializadas(boolean inicializadas) {
         this.ruleta$vidasInicializadas = inicializadas;
+    }
+
+    @Override
+    public Component ruleta$getUltimoMensajeMuerte() {
+        return this.ruleta$ultimoMensajeMuerte;
+    }
+
+    @Override
+    public void ruleta$setMensajeMuerteOverride(Component msg) {
+        this.ruleta$mensajeMuerteOverride = msg;
+    }
+
+    @Inject(method = "die", at = @At("HEAD"))
+    private void ruleta$capturarMensajeMuerte(DamageSource damageSource, CallbackInfo ci) {
+        if (this.ruleta$mensajeMuerteOverride != null) {
+            this.ruleta$ultimoMensajeMuerte = this.ruleta$mensajeMuerteOverride;
+        } else {
+            ServerPlayer self = (ServerPlayer) (Object) this;
+            this.ruleta$ultimoMensajeMuerte = self.getCombatTracker().getDeathMessage();
+        }
+    }
+
+    @Redirect(
+            method = "die",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/damagesource/CombatTracker;getDeathMessage()Lnet/minecraft/network/chat/Component;"
+            )
+    )
+    private Component ruleta$reemplazarMensajeMuerte(CombatTracker tracker) {
+        if (this.ruleta$mensajeMuerteOverride != null) {
+            return this.ruleta$mensajeMuerteOverride;
+        }
+        return tracker.getDeathMessage();
+    }
+
+    @Inject(method = "die", at = @At("TAIL"))
+    private void ruleta$limpiarOverrideMuerte(DamageSource damageSource, CallbackInfo ci) {
+        this.ruleta$mensajeMuerteOverride = null;
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
