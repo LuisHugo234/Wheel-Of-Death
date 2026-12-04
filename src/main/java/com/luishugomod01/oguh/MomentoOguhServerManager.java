@@ -9,6 +9,7 @@ import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -80,6 +81,7 @@ public final class MomentoOguhServerManager {
     private static volatile boolean secuenciaActiva = false;
     private static volatile boolean retoAbierto = false;
     private static volatile TipoMomentoOguh retoActual = null;
+    private static boolean huboSupervivientesEnReto = false;
 
     private static long tickInicioSecuencia = 0L;
     private static long tickAperturaGrieta = 0L;
@@ -204,6 +206,7 @@ public final class MomentoOguhServerManager {
         secuenciaActiva = true;
         retoAbierto = false;
         retoActual = tipo;
+        huboSupervivientesEnReto = false;
         tickInicioSecuencia = nowTick;
         tickAperturaGrieta = nowTick + TICKS_INTRO_HASTA_GRIETA;
 
@@ -258,6 +261,8 @@ public final class MomentoOguhServerManager {
         secuenciaActiva = false;
         retoAbierto = false;
         retoActual = null;
+        huboSupervivientesEnReto = false;
+        ControlledSpectatorServerManager.alFinalizarMomentoOguh(srv);
         JUGADORES_YA_CASTIGADOS.clear();
         JUGADORES_CON_CASTIGO_PENDIENTE.clear();
         TICKS_FUERA_AGUA_GRACIA.clear();
@@ -297,6 +302,7 @@ public final class MomentoOguhServerManager {
         secuenciaActiva = false;
         retoAbierto = false;
         retoActual = null;
+        huboSupervivientesEnReto = false;
         JUGADORES_YA_CASTIGADOS.clear();
         JUGADORES_CON_CASTIGO_PENDIENTE.clear();
         TICKS_FUERA_AGUA_GRACIA.clear();
@@ -352,6 +358,7 @@ public final class MomentoOguhServerManager {
             return;
         }
         UUID deadId = deadPlayer.getUUID();
+        huboSupervivientesEnReto = true;
         JUGADORES_YA_CASTIGADOS.add(deadId);
         JUGADORES_CON_CASTIGO_PENDIENTE.remove(deadId);
 
@@ -444,6 +451,10 @@ public final class MomentoOguhServerManager {
             sincronizarHudJugadores(srv, currentTick);
         }
 
+        if (huboSupervivientesEnReto && !hayJugadoresNoEspectadores(srv) && DESTIERROS_ACTIVOS.isEmpty()) {
+            tickFinReto = Math.min(tickFinReto, currentTick + 102L);
+        }
+
         if (currentTick >= tickFinReto) {
             srv.getPlayerList().broadcastSystemMessage(
                     anuncioOguh("La grieta se cierra en el firmamento",
@@ -458,6 +469,7 @@ public final class MomentoOguhServerManager {
     private static void inicializarFaseJugable(MinecraftServer srv, long currentTick) {
         retoAbierto = true;
         List<ServerPlayer> vivos = obtenerJugadoresSupervivenciaVivos(srv);
+        huboSupervivientesEnReto = !vivos.isEmpty();
 
         switch (retoActual) {
             case MIASMA_ABISAL -> {

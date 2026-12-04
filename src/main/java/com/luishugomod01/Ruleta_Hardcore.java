@@ -30,6 +30,8 @@ import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
 import com.luishugomod01.network.RuletaAnimacionPayload;
 import com.luishugomod01.network.SolicitarRevivirJugadorPayload;
+import com.luishugomod01.network.SpectatorSwitchPayload;
+import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.network.VidasJugadorPayload;
 import com.luishugomod01.network.VidasSyncPayload;
 import com.luishugomod01.ruleta.CatalogoCastigos;
@@ -41,6 +43,7 @@ import com.luishugomod01.ruleta.NivelRuleta;
 import com.luishugomod01.ruleta.PhantomRaptorAccessor;
 import com.luishugomod01.ruleta.RuletaPersistencia;
 import com.luishugomod01.ruleta.WallClimberAccessor;
+import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -472,10 +475,20 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhMeteoroPayload.TYPE, OguhMeteoroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FrogzillaEscapeTapPayload.TYPE, FrogzillaEscapeTapPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SpectatorSwitchPayload.TYPE, SpectatorSwitchPayload.STREAM_CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(SpectatorSwitchPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> ControlledSpectatorServerManager.cambiarObjetivo(player, srv, payload.delta()));
+            }
+        });
 
         ServerPlayNetworking.registerGlobalReceiver(FrogzillaEscapeTapPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
@@ -1282,6 +1295,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
             MomentoOguhServerManager.onPlayerDisconnect(player, server);
+            ControlledSpectatorServerManager.onPlayerDisconnect(player, server);
             UUID uuid = player.getUUID();
             FrogzillaEntity.liberarSiEstaDevorado(player);
             ultimoAnguloCamaraRana.remove(uuid);
@@ -1324,6 +1338,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     player.setGameMode(GameType.SPECTATOR);
                 }
                 sincronizarVidasJugador(player);
+                ControlledSpectatorServerManager.onPlayerJoin(player, server);
 
                 for (ServerPlayer existing : server.getPlayerList().getPlayers()) {
                     if (existing != player && existing instanceof VidasJugadorAccessor existingAccessor) {
@@ -1556,6 +1571,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long currentTick = server.getTickCount();
             MomentoOguhServerManager.tick(server);
+            ControlledSpectatorServerManager.tick(server);
 
             // Tareas programadas (animaciones y eventos diferidos)
             if (!TAREAS_PROGRAMADAS.isEmpty()) {
@@ -3363,6 +3379,18 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final int RITUAL_REVIVIR_TICKS_ATERRIZAJE = 140; // 7.0s sincronizado con CHAIN_SHATTER_MS
     private static long proximoTickGiroAutomaticoPermitido = 0L;
 
+    public static void programarGiroAutomaticoTrasMuerte(MinecraftServer srv) {
+        if (srv == null) {
+            return;
+        }
+        long currentTick = srv.getTickCount();
+        if (currentTick >= proximoTickGiroAutomaticoPermitido) {
+            long tickGiro = currentTick + 120L;
+            proximoTickGiroAutomaticoPermitido = tickGiro + 140L;
+            programarTarea(tickGiro, () -> ejecutarGiroAleatorio(srv.createCommandSourceStack()));
+        }
+    }
+
     private static int ejecutarRitualRevivirComando(CommandSourceStack source, ServerPlayer target, int vidas) {
         if (target == null || target.hasDisconnected()) {
             source.sendFailure(Component.literal("§c[PermaRuleta] El jugador debe estar en línea para iniciar el Ritual de Revivir."));
@@ -3432,6 +3460,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         MinecraftServer srv = destinoNivel.getServer();
 
         if (cambiarASurvival) {
+            ControlledSpectatorServerManager.salirDeEspectadorControlado(target);
             if (!target.isSpectator()) {
                 target.setGameMode(GameType.SPECTATOR);
             }
@@ -3673,6 +3702,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             RitualRevivirServidor ritual,
             boolean anunciar
     ) {
+        ControlledSpectatorServerManager.salirDeEspectadorControlado(target);
         target.teleportTo(ritual.destinoNivel(), ritual.destX(), ritual.destY(), ritual.destZ(), java.util.Set.of(), ritual.facingYaw(), 0.0f, true);
         target.setDeltaMovement(Vec3.ZERO);
         target.fallDistance = 0.0f;
@@ -7528,6 +7558,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         CursosActivos.limpiar();
         CatalogoCastigos.reiniciar();
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
+        ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
         limpiarBossBars();
         proximoTickGiroAutomaticoPermitido = 0L;
         TICKS_EXPOSICION_NIEVE.clear();

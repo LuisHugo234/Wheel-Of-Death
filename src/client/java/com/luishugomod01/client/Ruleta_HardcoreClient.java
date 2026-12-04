@@ -9,6 +9,7 @@ import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
+import com.luishugomod01.client.gui.SpectatorHudOverlay;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
 import com.luishugomod01.client.creeper.CreeperAntimateriaModel;
 import com.luishugomod01.client.creeper.CreeperCosmicoModel;
@@ -33,8 +34,10 @@ import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
 import com.luishugomod01.client.vfx.GroundShockwaveWorldRenderer;
 import com.luishugomod01.client.vfx.ReflectShieldWorldRenderer;
+import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.gui.RevivirJugadorScreen;
+import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.network.AbrirMenuAdminPayload;
 import com.luishugomod01.network.AbrirMenuEstadoPayload;
 import com.luishugomod01.network.AbrirMenuRevivirPayload;
@@ -109,6 +112,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("oguh_silence_hud"),
                 new OguhSilenceHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("spectator_hud"),
+                new SpectatorHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
@@ -232,6 +240,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> OguhExtraClientManager.manejarDestierro(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(SpectatorSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> ControlledSpectatorClientManager.onSync(payload));
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
             FrogzillaClientState.tick(client);
@@ -251,6 +263,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhMomentClientManager.reset();
             OguhChallengeHudOverlay.reset();
             OguhExtraClientManager.reset();
+            ControlledSpectatorClientManager.reset();
         });
     }
 }

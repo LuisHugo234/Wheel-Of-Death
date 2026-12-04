@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.vidas.VidasRenderStateAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -27,6 +28,7 @@ public abstract class AvatarRendererMixin {
             accessor.ruleta$setHiddenByRitual(
                     ReviveRitualClientManager.shouldHideRealPlayer(avatar.getUUID())
                             || OguhExtraClientManager.shouldHideBanishedPlayer(avatar.getUUID())
+                            || ControlledSpectatorClientManager.shouldHideSpectatorAvatar(avatar)
             );
         }
     }

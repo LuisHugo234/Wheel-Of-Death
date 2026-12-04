@@ -2,11 +2,13 @@ package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.ruleta.CursosActivos;
+import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import com.mojang.datafixers.util.Either;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.attribute.BedRule;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -41,6 +44,9 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
 
     @Unique
     private Component ruleta$mensajeMuerteOverride = null;
+
+    @Shadow
+    protected abstract void removeEntitiesOnShoulder();
 
     @Override
     public int ruleta$getVidas() {
@@ -72,13 +78,25 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
         this.ruleta$mensajeMuerteOverride = msg;
     }
 
-    @Inject(method = "die", at = @At("HEAD"))
+    @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void ruleta$capturarMensajeMuerte(DamageSource damageSource, CallbackInfo ci) {
-        if (this.ruleta$mensajeMuerteOverride != null) {
-            this.ruleta$ultimoMensajeMuerte = this.ruleta$mensajeMuerteOverride;
-        } else {
-            ServerPlayer self = (ServerPlayer) (Object) this;
-            this.ruleta$ultimoMensajeMuerte = self.getCombatTracker().getDeathMessage();
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        Component msg = this.ruleta$mensajeMuerteOverride != null
+                ? this.ruleta$mensajeMuerteOverride
+                : self.getCombatTracker().getDeathMessage();
+        this.ruleta$ultimoMensajeMuerte = msg;
+        GameType mode = self.gameMode.getGameModeForPlayer();
+        if (mode == GameType.SURVIVAL || mode == GameType.ADVENTURE) {
+            this.ruleta$mensajeMuerteOverride = null;
+            this.removeEntitiesOnShoulder();
+            ((LivingEntityDeathInvoker) self).ruleta$invokeCreateWitherRose(self.getKillCredit());
+            ControlledSpectatorServerManager.manejarMuerteSinPantalla(
+                    self,
+                    damageSource,
+                    msg,
+                    () -> ((LivingEntityDeathInvoker) self).ruleta$invokeDropAllDeathLoot((ServerLevel) self.level(), damageSource)
+            );
+            ci.cancel();
         }
     }
 

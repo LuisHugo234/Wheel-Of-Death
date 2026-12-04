@@ -3,6 +3,7 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -24,7 +25,8 @@ public abstract class GameRendererMixin {
     ) {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic()
                 || FrogzillaClientState.isDevoured()
-                || OguhExtraClientManager.isLocalPlayerBanished()) {
+                || OguhExtraClientManager.isLocalPlayerBanished()
+                || ControlledSpectatorClientManager.isControlledCameraActive()) {
             ci.cancel();
         }
     }

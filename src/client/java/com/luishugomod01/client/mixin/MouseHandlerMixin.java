@@ -2,7 +2,10 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,6 +17,27 @@ public abstract class MouseHandlerMixin {
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearGiroCamaraEnCinematica(double movementTime, CallbackInfo ci) {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic() || OguhExtraClientManager.isLocalPlayerBanished()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void ruleta$cambiarObjetivoEspectador(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (!ControlledSpectatorClientManager.isControlledCameraActive()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || !mc.mouseHandler.isMouseGrabbed()) {
+            return;
+        }
+        int btn = buttonInfo.button();
+        if (action == 1 && btn == 0) {
+            ControlledSpectatorClientManager.requestSwitchTarget(-1);
+            ci.cancel();
+        } else if (action == 1 && btn == 1) {
+            ControlledSpectatorClientManager.requestSwitchTarget(1);
+            ci.cancel();
+        } else if (btn == 0 || btn == 1 || btn == 2) {
             ci.cancel();
         }
     }
