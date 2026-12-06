@@ -1,8 +1,10 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,6 +24,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
@@ -134,6 +137,19 @@ public abstract class LivingEntityMixin {
                 }
             }
         }
+        if (self instanceof ServerPlayer victim
+                && damageSource.getEntity() instanceof Rabbit rabbit
+                && (rabbit.entityTags().contains("conejo_conejismo") || CursosActivos.isConejismo())) {
+            ServerPlayNetworking.send(victim, new ConejismoInvertSyncPayload(200));
+            level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                    SoundEvents.RABBIT_ATTACK, SoundSource.HOSTILE, 1.0f, 1.15f);
+            level.sendParticles(ParticleTypes.WITCH, victim.getX(), victim.getY() + 1.1, victim.getZ(),
+                    12, 0.35, 0.45, 0.35, 0.04);
+            victim.sendOverlayMessage(Component.literal("§d§l🐇 ¡Controles invertidos durante 10 segundos!"));
+            cir.setReturnValue(false);
+            return;
+        }
+
         if (self instanceof ServerPlayer victim
                 && damageSource.getEntity() instanceof LivingEntity attacker
                 && attacker.entityTags().contains("pesadilla_materializada")

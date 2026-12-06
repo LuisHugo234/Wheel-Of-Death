@@ -34,6 +34,9 @@ public abstract class CreeperRendererMixin {
     @Unique
     private static final Identifier COSMICO_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/creeper_cosmico.png");
 
+    @Unique
+    private static final Identifier ATOMICO_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/creeper_atomico.png");
+
     @Inject(method = "<init>", at = @At("TAIL"))
     private void ruleta$addWingsLayer(EntityRendererProvider.Context context, CallbackInfo ci) {
         if ((Object) this instanceof LivingEntityRendererAccessor accessor) {
@@ -66,12 +69,15 @@ public abstract class CreeperRendererMixin {
                 || (tipo == CreeperCustomAccessor.TIPO_NORMAL && (creeper.entityTags().contains("creeper_cosmico") || (state.scale > 1.125f && state.scale < 1.165f)));
         boolean isAntimateria = tipo == CreeperCustomAccessor.TIPO_ANTIMATERIA
                 || (tipo == CreeperCustomAccessor.TIPO_NORMAL && (creeper.entityTags().contains("creeper_antimateria") || (state.scale > 1.06f && state.scale < 1.12f)));
+        boolean isAtomico = tipo == CreeperCustomAccessor.TIPO_ATOMICO
+                || (tipo == CreeperCustomAccessor.TIPO_NORMAL && creeper.entityTags().contains("creeper_atomico"));
         if (state instanceof CreeperRenderStateAccessor acc) {
             acc.ruleta$setAvispon(isAvispon);
             acc.ruleta$setFantasma(isFantasma);
             acc.ruleta$setTermonuclear(isTermonuclear);
             acc.ruleta$setCosmico(isCosmico);
             acc.ruleta$setAntimateria(isAntimateria);
+            acc.ruleta$setAtomico(isAtomico);
             acc.ruleta$setAgeInTicks(creeper.tickCount + partialTicks);
             acc.ruleta$setTemperaturaTermonuclear(termoTemp);
         }
@@ -90,6 +96,8 @@ public abstract class CreeperRendererMixin {
                 cir.setReturnValue(COSMICO_TEXTURE);
             } else if (acc.ruleta$isTermonuclear()) {
                 cir.setReturnValue(TERMONUCLEAR_TEXTURE);
+            } else if (acc.ruleta$isAtomico()) {
+                cir.setReturnValue(ATOMICO_TEXTURE);
             }
         }
     }

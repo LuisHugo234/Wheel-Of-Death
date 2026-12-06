@@ -1,14 +1,18 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.CreeperRenderStateAccessor;
+import com.luishugomod01.client.GhastRenderStateAccessor;
 import com.luishugomod01.client.IronGolemRenderStateAccessor;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
+import com.luishugomod01.client.creeper.CreeperAtomicoDomeModel;
+import com.luishugomod01.client.creeper.CreeperAtomicoModel;
 import com.luishugomod01.client.creeper.CreeperCosmicoModel;
 import com.luishugomod01.client.creeper.CreeperFantasmaModel;
 import com.luishugomod01.client.creeper.CreeperAntimateriaModel;
 import com.luishugomod01.client.creeper.CreeperTermonuclearModel;
 import com.luishugomod01.client.elder.ReyProfundoModel;
+import com.luishugomod01.client.ghast.GhastDemoniacoModel;
 import com.luishugomod01.client.nigromante.NigromanteModel;
 import com.luishugomod01.client.nigromante.NigromanteRenderStateAccessor;
 import com.luishugomod01.client.vidas.VidasRenderStateAccessor;
@@ -18,9 +22,11 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.CreeperRenderer;
 import net.minecraft.client.renderer.entity.ElderGuardianRenderer;
+import net.minecraft.client.renderer.entity.GhastRenderer;
 import net.minecraft.client.renderer.entity.IronGolemRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.StrayRenderer;
+import net.minecraft.client.renderer.entity.state.CreeperRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -58,6 +64,15 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
     private static final Identifier COLOSO_EYES_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/coloso_ruina_eyes.png");
 
     @Unique
+    private static final Identifier ATOMICO_EYES_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/creeper_atomico_eyes.png");
+
+    @Unique
+    private static final Identifier ATOMICO_DOME_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/creeper_atomico_dome.png");
+
+    @Unique
+    private static final Identifier GHAST_DEMONIACO_EYES_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/ghast_demoniaco_eyes.png");
+
+    @Unique
     private static final Identifier REY_PROFUNDO_EYES_TEXTURE = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/rey_profundo_eyes.png");
 
     @Unique
@@ -92,6 +107,15 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
 
     @Unique
     private ReyProfundoModel ruleta$reyProfundoModel;
+
+    @Unique
+    private CreeperAtomicoModel ruleta$creeperAtomicoModel;
+
+    @Unique
+    private CreeperAtomicoDomeModel ruleta$creeperAtomicoDomeModel;
+
+    @Unique
+    private GhastDemoniacoModel ruleta$ghastDemoniacoModel;
 
     @SuppressWarnings("unchecked")
     @Inject(
@@ -137,6 +161,7 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
             boolean isCosmico = acc.ruleta$isCosmico();
             boolean isAntimateria = acc.ruleta$isAntimateria();
             boolean isTermonuclear = acc.ruleta$isTermonuclear();
+            boolean isAtomico = acc.ruleta$isAtomico();
             if (isFantasma) {
                 if (this.ruleta$creeperFantasmaModel == null) {
                     this.ruleta$creeperFantasmaModel = new CreeperFantasmaModel(
@@ -173,7 +198,26 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
                 this.ruleta$savedVanillaModel = this.model;
                 this.ruleta$activeEyesTexture = ANTIMATERIA_EYES_TEXTURE;
                 this.model = (M) this.ruleta$creeperAntimateriaModel;
+            } else if (isAtomico) {
+                if (this.ruleta$creeperAtomicoModel == null) {
+                    this.ruleta$creeperAtomicoModel = new CreeperAtomicoModel(
+                            Minecraft.getInstance().getEntityModels().bakeLayer(CreeperAtomicoModel.LAYER_LOCATION)
+                    );
+                }
+                this.ruleta$savedVanillaModel = this.model;
+                this.ruleta$activeEyesTexture = ATOMICO_EYES_TEXTURE;
+                this.model = (M) this.ruleta$creeperAtomicoModel;
             }
+        } else if ((Object) this instanceof GhastRenderer
+                && state instanceof GhastRenderStateAccessor acc && acc.ruleta$isGhastDemoniaco()) {
+            if (this.ruleta$ghastDemoniacoModel == null) {
+                this.ruleta$ghastDemoniacoModel = new GhastDemoniacoModel(
+                        Minecraft.getInstance().getEntityModels().bakeLayer(GhastDemoniacoModel.LAYER_LOCATION)
+                );
+            }
+            this.ruleta$savedVanillaModel = this.model;
+            this.ruleta$activeEyesTexture = GHAST_DEMONIACO_EYES_TEXTURE;
+            this.model = (M) this.ruleta$ghastDemoniacoModel;
         }
     }
 
@@ -224,6 +268,26 @@ public abstract class LivingEntityRendererMixin<S extends LivingEntityRenderStat
                     null,
                     state.outlineColor
             );
+
+            if (this.ruleta$activeEyesTexture == ATOMICO_EYES_TEXTURE && state instanceof CreeperRenderState creeperState) {
+                if (this.ruleta$creeperAtomicoDomeModel == null) {
+                    this.ruleta$creeperAtomicoDomeModel = new CreeperAtomicoDomeModel(
+                            Minecraft.getInstance().getEntityModels().bakeLayer(CreeperAtomicoDomeModel.LAYER_LOCATION)
+                    );
+                }
+                this.ruleta$creeperAtomicoDomeModel.setupAnim(creeperState);
+                collector.submitModel(
+                        this.ruleta$creeperAtomicoDomeModel,
+                        creeperState,
+                        poseStack,
+                        RenderTypes.entityTranslucent(ATOMICO_DOME_TEXTURE),
+                        state.lightCoords,
+                        OverlayTexture.NO_OVERLAY,
+                        -1,
+                        null,
+                        state.outlineColor
+                );
+            }
 
             // Creeper Cósmico: capa eléctrica/cósmica giratoria ceñida al modelo custom
             if (this.ruleta$activeEyesTexture == COSMICO_EYES_TEXTURE) {

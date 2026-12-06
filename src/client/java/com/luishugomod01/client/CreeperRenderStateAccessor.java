@@ -11,6 +11,8 @@ public interface CreeperRenderStateAccessor {
     void ruleta$setCosmico(boolean cosmico);
     boolean ruleta$isAntimateria();
     void ruleta$setAntimateria(boolean antimateria);
+    boolean ruleta$isAtomico();
+    void ruleta$setAtomico(boolean atomico);
     float ruleta$getAgeInTicks();
     void ruleta$setAgeInTicks(float age);
     int ruleta$getTemperaturaTermonuclear();

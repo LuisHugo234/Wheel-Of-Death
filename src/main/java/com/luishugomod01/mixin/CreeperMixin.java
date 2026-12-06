@@ -95,6 +95,8 @@ public abstract class CreeperMixin extends Entity implements CreeperCustomAccess
                 this.ruleta$setTipoCreeper(CreeperCustomAccessor.TIPO_TERMONUCLEAR);
             } else if (self.entityTags().contains("creeper_avispon")) {
                 this.ruleta$setTipoCreeper(CreeperCustomAccessor.TIPO_AVISPON);
+            } else if (self.entityTags().contains("creeper_atomico")) {
+                this.ruleta$setTipoCreeper(CreeperCustomAccessor.TIPO_ATOMICO);
             }
         }
         if (this.ruleta$esCreeperFantasma()) {
@@ -147,6 +149,13 @@ public abstract class CreeperMixin extends Entity implements CreeperCustomAccess
         if (this.entityTags().contains("creeper_avispon") && this.level() instanceof ServerLevel serverLevel) {
             Ruleta_Hardcore.detenerSonidoCreeperAvispon(this, serverLevel);
             Ruleta_Hardcore.detonarCreeperAvispon((Creeper) (Object) this, serverLevel);
+            this.discard();
+            ci.cancel();
+            return;
+        }
+
+        if (this.entityTags().contains("creeper_atomico") && this.level() instanceof ServerLevel serverLevel) {
+            Ruleta_Hardcore.detonarCreeperAtomico((Creeper) (Object) this, serverLevel);
             this.discard();
             ci.cancel();
             return;

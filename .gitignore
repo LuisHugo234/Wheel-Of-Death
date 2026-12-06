@@ -44,3 +44,6 @@ replay_*.log
 
 # blockbench mcp plugin
 blockbench_mcp.js
+
+# local art generation
+pixel-art/

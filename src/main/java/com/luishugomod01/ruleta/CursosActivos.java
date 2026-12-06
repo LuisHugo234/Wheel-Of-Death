@@ -91,6 +91,11 @@ public class CursosActivos {
     private static volatile boolean cordura                   = false;
     private static volatile boolean travesurasRanicas         = false;
     private static volatile boolean frogzilla                 = false;
+    private static volatile boolean conejismo                 = false;
+    private static volatile boolean techocidio                = false;
+    private static volatile boolean plagaFungica              = false;
+    private static volatile boolean impuestoDeSangre          = false;
+    private static volatile boolean intoleranciaLactea        = false;
 
     // Nivel 5
     private static volatile boolean intrusosCalavericos       = false;
@@ -124,6 +129,7 @@ public class CursosActivos {
     private static volatile boolean creeperAntimateria        = false;
     private static volatile boolean creeperTermonuclear       = false;
     private static volatile boolean colosoRuina               = false;
+    private static volatile boolean ghastsDemoniacos          = false;
 
     // Estados dinámicos de eventos temporales (Luna de Sangre / Eclipse Solar)
     private static volatile boolean isBloodMoonActive         = false;
@@ -367,6 +373,21 @@ public class CursosActivos {
     public static void activarFrogzilla() { frogzilla = true; }
     public static boolean isFrogzilla() { return frogzilla; }
 
+    public static void activarConejismo() { conejismo = true; }
+    public static boolean isConejismo() { return conejismo; }
+
+    public static void activarTechocidio() { techocidio = true; }
+    public static boolean isTechocidio() { return techocidio; }
+
+    public static void activarPlagaFungica() { plagaFungica = true; }
+    public static boolean isPlagaFungica() { return plagaFungica; }
+
+    public static void activarImpuestoDeSangre() { impuestoDeSangre = true; }
+    public static boolean isImpuestoDeSangre() { return impuestoDeSangre; }
+
+    public static void activarIntoleranciaLactea() { intoleranciaLactea = true; }
+    public static boolean isIntoleranciaLactea() { return intoleranciaLactea; }
+
     public static void activarMimic() { mimic = true; }
     public static boolean isMimic() { return mimic; }
 
@@ -468,6 +489,9 @@ public class CursosActivos {
     public static void activarColosoRuina() { colosoRuina = true; }
     public static boolean isColosoRuina() { return colosoRuina; }
 
+    public static void activarGhastsDemoniacos() { ghastsDemoniacos = true; }
+    public static boolean isGhastsDemoniacos() { return ghastsDemoniacos; }
+
     public static void setBloodMoonActive(boolean active) { isBloodMoonActive = active; }
     public static boolean isBloodMoonActive() { return isBloodMoonActive; }
 
@@ -505,7 +529,8 @@ public class CursosActivos {
                 || monturaAcuatica || eclipseSolar || elVerdugo || maresAcidos || pareceQueVaALlover
                 || anomaliaGravitacional || corrupcionVacio || creeperAntimateria || creeperTermonuclear || colosoRuina
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
-                || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores;
+                || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
+                || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -612,6 +637,12 @@ public class CursosActivos {
         if (esqueletosConEspada) ids.add("esqueletosconespada");
         if (brujasNigromantes) ids.add("brujasnigromantes");
         if (phantomsRaptores) ids.add("phantomsraptores");
+        if (conejismo) ids.add("conejismo");
+        if (techocidio) ids.add("techocidio");
+        if (plagaFungica) ids.add("plagafungica");
+        if (impuestoDeSangre) ids.add("impuestodesangre");
+        if (intoleranciaLactea) ids.add("intolerancialactea");
+        if (ghastsDemoniacos) ids.add("ghastsdemoniacos");
         return ids;
     }
 
@@ -719,6 +750,12 @@ public class CursosActivos {
             case "esqueletosconespada" -> activarEsqueletosConEspada();
             case "brujasnigromantes" -> activarBrujasNigromantes();
             case "phantomsraptores" -> activarPhantomsRaptores();
+            case "conejismo" -> activarConejismo();
+            case "techocidio" -> activarTechocidio();
+            case "plagafungica" -> activarPlagaFungica();
+            case "impuestodesangre" -> activarImpuestoDeSangre();
+            case "intolerancialactea" -> activarIntoleranciaLactea();
+            case "ghastsdemoniacos" -> activarGhastsDemoniacos();
         }
     }
 
@@ -1030,6 +1067,24 @@ public class CursosActivos {
         if (phantomsRaptores) {
             lista.add(Component.literal("  §4🦅 PHANTOMS RAPTORES:§r 35% de los Phantoms aparecen como Raptores rojizos que siempre te elevan hasta 13 bloques en cada golpe."));
         }
+        if (conejismo) {
+            lista.add(Component.literal("  §d🐇 CONEJISMO:§r Aparecen conejos agresivos que no hacen daño pero invierten tus controles de teclado y ratón durante 10 segundos."));
+        }
+        if (techocidio) {
+            lista.add(Component.literal("  §a☢ TECHOCIDIO:§r En el techo del Nether aparecen Creepers Atómicos radiactivos."));
+        }
+        if (plagaFungica) {
+            lista.add(Component.literal("  §5🍄 PLAGA FÚNGICA:§r En las islas de champiñones aparecen monstruos de día y de noche con un efecto de poción potenciado."));
+        }
+        if (impuestoDeSangre) {
+            lista.add(Component.literal("  §4⚔ IMPUESTO DE SANGRE:§r Si hay 4 o más aldeanos encerrados en 24 bloques, aparecen patrullas de saqueo con Pillagers de Escopeta, un Illusioner y un Ravager."));
+        }
+        if (intoleranciaLactea) {
+            lista.add(Component.literal("  §f🥛 INTOLERANCIA LÁCTEA:§r Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas durante 5 segundos."));
+        }
+        if (ghastsDemoniacos) {
+            lista.add(Component.literal("  §4🔥 GHASTS DEMONÍACOS:§r Ghasts gigantes patrullan el cielo del Overworld (Y=105..175) atacando a quienes suban a Y>=95 con ráfagas volcánicas dobles."));
+        }
         return lista;
     }
 
@@ -1115,6 +1170,11 @@ public class CursosActivos {
         if (cordura) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Cordura", "Un medidor de cordura baja en la oscuridad o peligro, provocando alucinaciones auditivas y visuales."));
         if (travesurasRanicas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Travesuras Ránicas", "Ranas agresivas que con su lengua desacomodan hotbar + mano secundaria y rotan tu cámara (90°/180°/-90°) por 10s."));
         if (frogzilla) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Frogzilla", "Rana gigante (80 HP, 6 daño) que dispara su lengua proyectil (10 bloques) y te devora al tocarte (4 daño/s); escapa llenando la barra con ESPACIO o con ayuda aliada (25% HP)."));
+        if (conejismo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Conejismo", "Conejos agresivos que no hacen daño pero invierten tus controles de teclado y ratón durante 10 segundos al golpearte."));
+        if (techocidio) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Techocidio", "En el techo del Nether aparecen naturalmente Creepers Atómicos radiactivos."));
+        if (plagaFungica) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Plaga Fúngica", "En las islas champiñón aparecen mobs hostiles de día y noche con efectos potenciados."));
+        if (impuestoDeSangre) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Impuesto de Sangre", "4+ aldeanos encerrados en 24 bloques invocan patrullas con Pillagers de Escopeta, Illusioner y Ravager."));
+        if (intoleranciaLactea) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Intolerancia Láctea", "Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas por 5 segundos."));
 
         // Nivel 5
         if (intrusosCalavericos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Intrusos Calavéricos", "Wither Skeletons con armadura de diamante y Filo V aparecen de noche."));
@@ -1148,6 +1208,7 @@ public class CursosActivos {
         if (creeperAntimateria) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Creeper de Implosión Antimateria", "Raro Creeper negro que al detonar crea un vórtice de succión de 18 bloques por 2.5s antes de colapsar."));
         if (creeperTermonuclear) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Creeper Termonuclear", "Creeper acorazado de magma cuya temperatura sube en combate hasta detonar; enfriable con agua o nieve."));
         if (colosoRuina) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Coloso de Ruina", "Golem titánico (300 HP) con armadura de basalto. Destruye torres y desata Golpes Sísmicos esquivables saltando."));
+        if (ghastsDemoniacos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Ghasts Demoníacos", "Ghasts gigantes patrullan el cielo del Overworld (Y=105..175) atacando jugadores en Y>=95 con ráfagas volcánicas dobles."));
 
         return lista;
     }
@@ -1255,6 +1316,12 @@ public class CursosActivos {
         esqueletosConEspada = false;
         brujasNigromantes = false;
         phantomsRaptores = false;
+        conejismo = false;
+        techocidio = false;
+        plagaFungica = false;
+        impuestoDeSangre = false;
+        intoleranciaLactea = false;
+        ghastsDemoniacos = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;

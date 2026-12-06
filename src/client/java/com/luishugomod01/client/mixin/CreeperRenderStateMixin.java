@@ -23,6 +23,9 @@ public class CreeperRenderStateMixin implements CreeperRenderStateAccessor {
     private boolean ruleta$isAntimateria;
 
     @Unique
+    private boolean ruleta$isAtomico;
+
+    @Unique
     private float ruleta$ageInTicks;
 
     @Unique
@@ -96,5 +99,15 @@ public class CreeperRenderStateMixin implements CreeperRenderStateAccessor {
     @Override
     public void ruleta$setTemperaturaTermonuclear(int temperatura) {
         this.ruleta$temperaturaTermonuclear = temperatura;
+    }
+
+    @Override
+    public boolean ruleta$isAtomico() {
+        return this.ruleta$isAtomico;
+    }
+
+    @Override
+    public void ruleta$setAtomico(boolean atomico) {
+        this.ruleta$isAtomico = atomico;
     }
 }

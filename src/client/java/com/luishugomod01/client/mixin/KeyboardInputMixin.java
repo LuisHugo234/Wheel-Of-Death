@@ -3,6 +3,7 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
@@ -24,6 +25,20 @@ public abstract class KeyboardInputMixin extends ClientInput {
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {
             this.keyPresses = Input.EMPTY;
             this.moveVector = Vec2.ZERO;
+            return;
+        }
+        if (ConejismoClientState.isInverted()) {
+            Input orig = this.keyPresses;
+            this.keyPresses = new Input(
+                    orig.backward(),
+                    orig.forward(),
+                    orig.right(),
+                    orig.left(),
+                    orig.jump(),
+                    orig.shift(),
+                    orig.sprint()
+            );
+            this.moveVector = new Vec2(-this.moveVector.x, -this.moveVector.y);
         }
     }
 }

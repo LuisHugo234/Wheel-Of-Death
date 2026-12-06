@@ -7,6 +7,7 @@ public interface CreeperCustomAccessor {
     byte TIPO_COSMICO = 3;
     byte TIPO_TERMONUCLEAR = 4;
     byte TIPO_AVISPON = 5;
+    byte TIPO_ATOMICO = 6;
 
     void ruleta$setPowered(boolean powered);
     void ruleta$setExplosionRadius(int radius);

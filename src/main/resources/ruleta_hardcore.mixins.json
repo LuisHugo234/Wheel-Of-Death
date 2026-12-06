@@ -25,7 +25,8 @@
 		"IronGolemMixin",
 		"CraftingMenuMixin",
 		"AbstractCubeMobMixin",
-		"ProjectileMixin"
+		"ProjectileMixin",
+		"ClearAllStatusEffectsConsumeEffectMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

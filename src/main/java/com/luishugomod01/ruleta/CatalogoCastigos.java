@@ -375,6 +375,26 @@ public class CatalogoCastigos {
                 "En cualquier bioma del Overworld puede aparecer una rana gigante agresiva (80 HP, 6 de daño normal) que dispara su lengua como proyectil hasta 10 bloques. Si la lengua te toca, te devora e inmoviliza causándote 4 de daño por segundo; solo puedes escapar llenando la barra con ESPACIO repetidas veces o si un compañero le quita el 25% de su vida máxima.",
                 (level, player) -> CursosActivos.activarFrogzilla());
 
+        registrar("conejismo", NivelRuleta.NIVEL_4, "Conejismo",
+                "Spawnean conejos agresivos que al golpearte invierten los controles del teclado y del ratón por 10 segundos antes de restablecerse, sin hacer daño.",
+                (level, player) -> CursosActivos.activarConejismo());
+
+        registrar("techocidio", NivelRuleta.NIVEL_4, "Techocidio",
+                "Spawnean naturalmente Creepers Atómicos en el techo del Nether.",
+                (level, player) -> CursosActivos.activarTechocidio());
+
+        registrar("plagafungica", NivelRuleta.NIVEL_4, "Plaga Fúngica",
+                "En las islas champiñón spawnean monstruos de día y de noche con un efecto de poción aleatorio (Fuerza V, Velocidad III, Invisibilidad, Resistencia III o Regeneración II).",
+                (level, player) -> CursosActivos.activarPlagaFungica());
+
+        registrar("impuestodesangre", NivelRuleta.NIVEL_4, "Impuesto de Sangre",
+                "Si hay 4 o más aldeanos encerrados en un radio de 24 bloques, aparece periódicamente una patrulla de saqueo (Pillagers con Escopeta, un Illusioner y un Ravager) hacia los aldeanos.",
+                (level, player) -> CursosActivos.activarImpuestoDeSangre());
+
+        registrar("intolerancialactea", NivelRuleta.NIVEL_4, "Intolerancia Láctea",
+                "Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas durante 5 segundos.",
+                (level, player) -> CursosActivos.activarIntoleranciaLactea());
+
         // --- NIVEL 5 ---
         registrar("intrusoscalavericos", NivelRuleta.NIVEL_5, "Intrusos Calavéricos",
                 "Wither Skeletons con armadura diamante y espada Filo V aparecen de noche.",
@@ -499,5 +519,9 @@ public class CatalogoCastigos {
         registrar("colosoruina", NivelRuleta.NIVEL_6, "El Coloso de Ruina",
                 "Golem titánico (escala x1.45 y 300 HP) con armadura de basalto y núcleo de magma. Destruye torres de acampar, desata Golpes Sísmicos Radiales esquivables saltando y su armadura frontal reduce un 60% el daño recibido.",
                 (level, player) -> CursosActivos.activarColosoRuina());
+
+        registrar("ghastsdemoniacos", NivelRuleta.NIVEL_6, "Ghasts Demoníacos",
+                "En el Overworld aparecen Ghasts Demoníacos patrullando el cielo (Y=105..175) que atacan a jugadores en alturas elevadas (Y>=95) con ráfagas dobles de fuego volcánico y ondas de empuje.",
+                (level, player) -> CursosActivos.activarGhastsDemoniacos());
     }
 }

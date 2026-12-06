@@ -11,6 +11,8 @@
 		"CreeperModelMixin",
 		"CreeperRendererMixin",
 		"CreeperRenderStateMixin",
+		"GhastRenderStateMixin",
+		"GhastRendererMixin",
 		"LivingEntityRendererAccessor",
 		"AvatarRenderStateMixin",
 		"AvatarRendererMixin",

@@ -12,10 +12,13 @@ import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.gui.SpectatorHudOverlay;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
 import com.luishugomod01.client.creeper.CreeperAntimateriaModel;
+import com.luishugomod01.client.creeper.CreeperAtomicoDomeModel;
+import com.luishugomod01.client.creeper.CreeperAtomicoModel;
 import com.luishugomod01.client.creeper.CreeperCosmicoModel;
 import com.luishugomod01.client.creeper.CreeperFantasmaModel;
 import com.luishugomod01.client.creeper.CreeperTermonuclearModel;
 import com.luishugomod01.client.elder.ReyProfundoModel;
+import com.luishugomod01.client.ghast.GhastDemoniacoModel;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.frogzilla.FrogzillaModel;
 import com.luishugomod01.client.frogzilla.FrogzillaRenderer;
@@ -34,9 +37,11 @@ import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
 import com.luishugomod01.client.vfx.GroundShockwaveWorldRenderer;
 import com.luishugomod01.client.vfx.ReflectShieldWorldRenderer;
+import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.gui.RevivirJugadorScreen;
+import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.network.AbrirMenuAdminPayload;
 import com.luishugomod01.network.AbrirMenuEstadoPayload;
@@ -79,6 +84,9 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(FrogzillaModel.LAYER_LOCATION, FrogzillaModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(AngelRevivirModel.LAYER_LOCATION, AngelRevivirModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(RitualRevivirVfxModel.LAYER_LOCATION, RitualRevivirVfxModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(CreeperAtomicoModel.LAYER_LOCATION, CreeperAtomicoModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(CreeperAtomicoDomeModel.LAYER_LOCATION, CreeperAtomicoDomeModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(GhastDemoniacoModel.LAYER_LOCATION, GhastDemoniacoModel::createBodyLayer);
         EntityRendererRegistry.register(Ruleta_Hardcore.MIMIC, MimicRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.HOMBRE_ROCA, HombreRocaRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.ROCA_PROYECTIL, RocaProyectilRenderer::new);
@@ -244,12 +252,17 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> ControlledSpectatorClientManager.onSync(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(ConejismoInvertSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> ConejismoClientState.apply(payload.durationTicks()));
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
             FrogzillaClientState.tick(client);
             RanaCamaraClientState.tick(client);
             OguhMomentClientManager.tick(client);
             OguhExtraClientManager.tick(client);
+            ConejismoClientState.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -264,6 +277,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhChallengeHudOverlay.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
+            ConejismoClientState.reset();
         });
     }
 }

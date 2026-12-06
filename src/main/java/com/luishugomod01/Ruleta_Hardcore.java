@@ -13,6 +13,7 @@ import com.luishugomod01.network.AbrirMenuEstadoPayload;
 import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.AccionAdminPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
+import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
@@ -38,6 +39,7 @@ import com.luishugomod01.ruleta.CatalogoCastigos;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CreeperCustomAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
+import com.luishugomod01.ruleta.GhastDemoniacoAccessor;
 import com.luishugomod01.ruleta.NigromanteAccessor;
 import com.luishugomod01.ruleta.NivelRuleta;
 import com.luishugomod01.ruleta.PhantomRaptorAccessor;
@@ -114,6 +116,7 @@ import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -131,6 +134,8 @@ import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.cow.AbstractCow;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.Enderman;
@@ -358,6 +363,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             "frogzilla",
             "coloso_ruina",
             "creeper_termonuclear",
+            "creeper_atomico",
+            "ghast_demoniaco",
             "creeper_antimateria",
             "creeper_cosmico",
             "creeper_fantasma",
@@ -438,6 +445,7 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, Long> ULTIMO_PARPADEO_ENDERMITE = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_SALTO_BERSERKER = new HashMap<>();
     private static final Map<UUID, Long> BERSERKER_SALTO_ACTIVO = new HashMap<>();
+    private static final Map<BlockPos, Long> ULTIMO_IMPUESTO_SANGRE = new HashMap<>();
 
     private record HieloTemporal(ServerLevel level, BlockPos pos, BlockState prevState, long expiryTick) {}
     private static final Map<net.minecraft.core.GlobalPos, HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new HashMap<>();
@@ -476,6 +484,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -708,6 +717,12 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("phantomsraptores").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "phantomsraptores")))
                     .then(Commands.literal("travesurasranicas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "travesurasranicas")))
                     .then(Commands.literal("frogzilla").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "frogzilla")))
+                    .then(Commands.literal("conejismo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "conejismo")))
+                    .then(Commands.literal("techocidio").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "techocidio")))
+                    .then(Commands.literal("plagafungica").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "plagafungica")))
+                    .then(Commands.literal("impuestodesangre").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "impuestodesangre")))
+                    .then(Commands.literal("intolerancialactea").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "intolerancialactea")))
+                    .then(Commands.literal("ghastsdemoniacos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "ghastsdemoniacos")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
                     .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
@@ -2755,6 +2770,52 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 }
                             }
                         }
+                    } else if (entity instanceof Rabbit rabbit) {
+                        if (tick5 && (CursosActivos.isConejismo() || rabbit.entityTags().contains("conejo_conejismo"))) {
+                            Player target = lvl.getNearestPlayer(
+                                    rabbit.getX(), rabbit.getY(), rabbit.getZ(),
+                                    20.0,
+                                    e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
+                            );
+                            if (target != null) {
+                                rabbit.getLookControl().setLookAt(target, 30.0f, 30.0f);
+                                rabbit.getNavigation().moveTo(target, 1.55);
+                                if (tick20 && rabbit.distanceToSqr(target) <= 2.4
+                                        && tieneLineaFisicaRana(lvl, rabbit, rabbit.getEyePosition(), target.position().add(0.0, target.getBbHeight() * 0.5, 0.0))) {
+                                    target.hurtServer(lvl, lvl.damageSources().mobAttack(rabbit), 1.0f);
+                                }
+                            }
+                        }
+                    } else if (entity instanceof Ghast ghast && ghast.entityTags().contains("ghast_demoniaco")) {
+                        if (ghast.getY() < 105.0) {
+                            Vec3 v = ghast.getDeltaMovement();
+                            ghast.setDeltaMovement(v.x, Math.max(v.y, 0.12) + 0.04, v.z);
+                        } else if (ghast.getY() > 175.0) {
+                            Vec3 v = ghast.getDeltaMovement();
+                            ghast.setDeltaMovement(v.x, Math.min(v.y, -0.08) - 0.03, v.z);
+                        }
+                        if (tick10) {
+                            lvl.sendParticles(ParticleTypes.DRIPPING_LAVA,
+                                    ghast.getX(), ghast.getY() - 0.6, ghast.getZ(),
+                                    4, 1.8, 0.6, 1.8, 0.02);
+                            lvl.sendParticles(ParticleTypes.FLAME,
+                                    ghast.getX(), ghast.getY() - 1.1, ghast.getZ(),
+                                    2, 1.5, 0.5, 1.5, 0.01);
+                            LivingEntity curTarget = ghast.getTarget();
+                            if (curTarget != null && (!curTarget.isAlive() || curTarget.getY() < 95.0)) {
+                                ghast.setTarget(null);
+                            }
+                            if (ghast.getTarget() == null) {
+                                Player highTarget = lvl.getNearestPlayer(
+                                        ghast.getX(), ghast.getY(), ghast.getZ(),
+                                        96.0,
+                                        e -> e instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator() && p.getY() >= 95.0
+                                );
+                                if (highTarget != null) {
+                                    ghast.setTarget(highTarget);
+                                }
+                            }
+                        }
                     } else if (entity instanceof Bat bat) {
                         if (CursosActivos.isSuperMurcielago()) {
                             if (tick40 && !bat.entityTags().contains("super_murcielago_aplicado")) {
@@ -3148,6 +3209,58 @@ public class Ruleta_Hardcore implements ModInitializer {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                     if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
                     procesarCorduraJugador(player, (ServerLevel) player.level(), currentTick);
+                }
+            }
+
+            if (CursosActivos.isConejismo() && currentTick % 120 == 0) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.dimension().equals(Level.OVERWORLD) && sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        intentarSpawnConejoConejismo(sLvl, player);
+                    }
+                }
+            }
+
+            if (CursosActivos.isTechocidio() && currentTick % 100 == 0) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.dimension().equals(Level.NETHER) && sLvl.getDifficulty() != Difficulty.PEACEFUL && player.getY() >= 124.0) {
+                        intentarSpawnCreeperAtomicoTecho(sLvl, player);
+                    }
+                }
+            }
+
+            if (CursosActivos.isPlagaFungica() && currentTick % 60 == 0) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.dimension().equals(Level.OVERWORLD)
+                            && sLvl.getDifficulty() != Difficulty.PEACEFUL
+                            && sLvl.getBiome(player.blockPosition()).is(Biomes.MUSHROOM_FIELDS)) {
+                        spawnMobPlagaFungica(sLvl, player);
+                    }
+                }
+            }
+
+            if (CursosActivos.isImpuestoDeSangre() && currentTick % 200 == 0) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.dimension().equals(Level.OVERWORLD) && sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        intentarSpawnImpuestoDeSangre(sLvl, player, currentTick);
+                    }
+                }
+            }
+
+            if (CursosActivos.isGhastsDemoniacos() && currentTick % 140 == 0) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.dimension().equals(Level.OVERWORLD) && sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        intentarSpawnGhastDemoniaco(sLvl, player);
+                    }
                 }
             }
 
@@ -6027,6 +6140,22 @@ public class Ruleta_Hardcore implements ModInitializer {
                     mobNombre = "§4§l☢ Creeper Termonuclear";
                 }
             }
+            case "creeper_atomico" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "creeper")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Creeper creeper) {
+                    configurarCreeperAtomico(creeper);
+                    entity = creeper;
+                    mobNombre = "§a§l☢ Creeper Atómico";
+                }
+            }
+            case "ghast_demoniaco" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "ghast")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Ghast ghast) {
+                    configurarGhastDemoniaco(ghast);
+                    entity = ghast;
+                    mobNombre = "§4§l🔥 Ghast Demoníaco";
+                }
+            }
             case "creeper_antimateria" -> {
                 EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "creeper")).orElse(null);
                 if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Creeper creeper) {
@@ -7107,6 +7236,262 @@ public class Ruleta_Hardcore implements ModInitializer {
     }
 
     // --- CREEPER TERMONUCLEAR (Nivel 6) ---
+    public static void configurarCreeperAtomico(Creeper creeper) {
+        creeper.addTag("creeper_atomico");
+        if (creeper instanceof CreeperCustomAccessor accessor) {
+            accessor.ruleta$setTipoCreeper(CreeperCustomAccessor.TIPO_ATOMICO);
+            accessor.ruleta$setExplosionRadius(4);
+            accessor.ruleta$setMaxSwell(24);
+        }
+        if (creeper.entityTags().contains("ruleta_stats_init")) return;
+        creeper.addTag("ruleta_stats_init");
+        AttributeInstance healthAttr = creeper.getAttribute(Attributes.MAX_HEALTH);
+        if (healthAttr != null) {
+            healthAttr.setBaseValue(30.0);
+            creeper.setHealth(30.0f);
+        }
+        AttributeInstance speedAttr = creeper.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speedAttr != null) {
+            speedAttr.setBaseValue(0.31);
+        }
+    }
+
+    public static void detonarCreeperAtomico(Creeper creeper, ServerLevel level) {
+        double x = creeper.getX();
+        double y = creeper.getY() + 0.5;
+        double z = creeper.getZ();
+        level.explode(creeper, x, y, z, 4.2f, Level.ExplosionInteraction.MOB);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 36, 2.4, 1.5, 2.4, 0.08);
+        level.sendParticles(ParticleTypes.FLAME, x, y, z, 28, 2.0, 1.2, 2.0, 0.08);
+        AreaEffectCloud cloud = new AreaEffectCloud(level, x, creeper.getY(), z);
+        cloud.setOwner(creeper);
+        cloud.setRadius(4.5f);
+        cloud.setRadiusOnUse(-0.5f);
+        cloud.setWaitTime(10);
+        cloud.setDuration(140);
+        cloud.setRadiusPerTick(-cloud.getRadius() / (float) cloud.getDuration());
+        cloud.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
+        cloud.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 120, 0));
+        level.addFreshEntity(cloud);
+    }
+
+    public static void configurarGhastDemoniaco(Ghast ghast) {
+        ghast.addTag("ghast_demoniaco");
+        if (ghast instanceof GhastDemoniacoAccessor acc) {
+            acc.ruleta$setGhastDemoniaco(true);
+        }
+        if (ghast.entityTags().contains("ruleta_stats_init")) return;
+        ghast.addTag("ruleta_stats_init");
+        AttributeInstance scaleAttr = ghast.getAttribute(Attributes.SCALE);
+        if (scaleAttr != null) {
+            scaleAttr.setBaseValue(1.4);
+        }
+        AttributeInstance healthAttr = ghast.getAttribute(Attributes.MAX_HEALTH);
+        if (healthAttr != null) {
+            healthAttr.setBaseValue(40.0);
+            ghast.setHealth(40.0f);
+        }
+        AttributeInstance followAttr = ghast.getAttribute(Attributes.FOLLOW_RANGE);
+        if (followAttr != null) {
+            followAttr.setBaseValue(96.0);
+        }
+    }
+
+    private static void intentarSpawnConejoConejismo(ServerLevel level, ServerPlayer player) {
+        List<Rabbit> nearby = level.getEntitiesOfClass(Rabbit.class, player.getBoundingBox().inflate(32.0),
+                r -> r.isAlive() && r.entityTags().contains("conejo_conejismo"));
+        if (nearby.size() >= 3) return;
+        var rng = ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double dist = 10.0 + rng.nextDouble() * 14.0;
+            int bx = (int) Math.floor(player.getX() + Math.cos(ang) * dist);
+            int bz = (int) Math.floor(player.getZ() + Math.sin(ang) * dist);
+            int by = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+            BlockPos pos = new BlockPos(bx, by, bz);
+            if (level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender()) {
+                EntityType<?> rabbitType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "rabbit")).orElse(null);
+                Entity created = rabbitType != null ? rabbitType.create(level, EntitySpawnReason.EVENT) : null;
+                if (created instanceof Rabbit rabbit) {
+                    rabbit.snapTo(bx + 0.5, by, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                    rabbit.addTag("conejo_conejismo");
+                    level.addFreshEntity(rabbit);
+                }
+                return;
+            }
+        }
+    }
+
+    private static void intentarSpawnCreeperAtomicoTecho(ServerLevel level, ServerPlayer player) {
+        List<Creeper> nearby = level.getEntitiesOfClass(Creeper.class, player.getBoundingBox().inflate(48.0),
+                c -> c.isAlive() && c.entityTags().contains("creeper_atomico"));
+        if (nearby.size() >= 4) return;
+        var rng = ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double dist = 12.0 + rng.nextDouble() * 18.0;
+            int bx = (int) Math.floor(player.getX() + Math.cos(ang) * dist);
+            int bz = (int) Math.floor(player.getZ() + Math.sin(ang) * dist);
+            for (int y = 128; y <= 132; y++) {
+                BlockPos pos = new BlockPos(bx, y, bz);
+                if (level.getBlockState(pos).isAir()
+                        && level.getBlockState(pos.above()).isAir()
+                        && level.getBlockState(pos.below()).isSolidRender()) {
+                    EntityType<?> creeperType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "creeper")).orElse(null);
+                    Entity created = creeperType != null ? creeperType.create(level, EntitySpawnReason.EVENT) : null;
+                    if (created instanceof Creeper creeper) {
+                        creeper.snapTo(bx + 0.5, y, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                        configurarCreeperAtomico(creeper);
+                        level.addFreshEntity(creeper);
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void spawnMobPlagaFungica(ServerLevel level, ServerPlayer player) {
+        List<Monster> nearby = level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(40.0),
+                Entity::isAlive);
+        if (nearby.size() >= 10) return;
+        var rng = ThreadLocalRandom.current();
+        String[] opciones = {"zombie", "skeleton", "spider", "creeper", "enderman", "witch"};
+        String elegido = opciones[rng.nextInt(opciones.length)];
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
+                .getOptional(Identifier.fromNamespaceAndPath("minecraft", elegido))
+                .orElse(null);
+        if (type == null) return;
+
+        for (int attempt = 0; attempt < 10; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double dist = 14.0 + rng.nextDouble() * 14.0;
+            int bx = (int) Math.floor(player.getX() + Math.cos(ang) * dist);
+            int bz = (int) Math.floor(player.getZ() + Math.sin(ang) * dist);
+            int by = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+            BlockPos pos = new BlockPos(bx, by, bz);
+            if (!level.getBiome(pos).is(Biomes.MUSHROOM_FIELDS)) continue;
+            if (level.getBlockState(pos).isAir()
+                    && level.getBlockState(pos.above()).isAir()
+                    && level.getBlockState(pos.below()).isSolidRender()) {
+                Entity created = type.create(level, EntitySpawnReason.EVENT);
+                if (created instanceof Mob mob) {
+                    mob.snapTo(bx + 0.5, by, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                    mob.addTag("plaga_fungica");
+                    MobEffectInstance efecto = switch (rng.nextInt(5)) {
+                        case 0 -> new MobEffectInstance(MobEffects.STRENGTH, Integer.MAX_VALUE, 4);
+                        case 1 -> new MobEffectInstance(MobEffects.SPEED, Integer.MAX_VALUE, 2);
+                        case 2 -> new MobEffectInstance(MobEffects.INVISIBILITY, Integer.MAX_VALUE, 0);
+                        case 3 -> new MobEffectInstance(MobEffects.RESISTANCE, Integer.MAX_VALUE, 2);
+                        default -> new MobEffectInstance(MobEffects.REGENERATION, Integer.MAX_VALUE, 1);
+                    };
+                    mob.addEffect(efecto);
+                    level.addFreshEntity(mob);
+                }
+                return;
+            }
+        }
+    }
+
+    private static void intentarSpawnImpuestoDeSangre(ServerLevel level, ServerPlayer player, long currentTick) {
+        List<Villager> cercanos = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(32.0), Entity::isAlive);
+        if (cercanos.size() < 4) return;
+        for (Villager centro : cercanos) {
+            List<Villager> grupo = level.getEntitiesOfClass(Villager.class, centro.getBoundingBox().inflate(24.0),
+                    v -> v.isAlive() && v.distanceToSqr(centro) <= 24.0 * 24.0);
+            if (grupo.size() < 4) continue;
+
+            List<Mob> patrullaActiva = level.getEntitiesOfClass(Mob.class, centro.getBoundingBox().inflate(48.0),
+                    m -> m.isAlive() && m.entityTags().contains("impuesto_sangre"));
+            if (!patrullaActiva.isEmpty()) return;
+
+            BlockPos key = new BlockPos(
+                    Math.floorDiv(centro.getBlockX(), 32),
+                    0,
+                    Math.floorDiv(centro.getBlockZ(), 32)
+            );
+            long last = ULTIMO_IMPUESTO_SANGRE.getOrDefault(key, -4000L);
+            if (currentTick - last < 3600L) continue;
+
+            var rng = ThreadLocalRandom.current();
+            for (int attempt = 0; attempt < 12; attempt++) {
+                double ang = rng.nextDouble() * Math.PI * 2.0;
+                double dist = 20.0 + rng.nextDouble() * 10.0;
+                int bx = (int) Math.floor(centro.getX() + Math.cos(ang) * dist);
+                int bz = (int) Math.floor(centro.getZ() + Math.sin(ang) * dist);
+                int by = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+                BlockPos spawnPos = new BlockPos(bx, by, bz);
+                if (!level.getBlockState(spawnPos).isAir() || !level.getBlockState(spawnPos.below()).isSolidRender()) {
+                    continue;
+                }
+                ULTIMO_IMPUESTO_SANGRE.put(key, currentTick);
+                EntityType<?> pillagerType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "pillager")).orElse(null);
+                EntityType<?> illusionerType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "illusioner")).orElse(null);
+                EntityType<?> ravagerType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "ravager")).orElse(null);
+                for (int i = 0; i < 3; i++) {
+                    Entity ep = pillagerType != null ? pillagerType.create(level, EntitySpawnReason.PATROL) : null;
+                    if (ep instanceof Pillager pillager) {
+                        pillager.snapTo(bx + 0.5 + (i - 1) * 1.2, by, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                        pillager.addTag("impuesto_sangre");
+                        equiparEscopetaPillager(pillager, level);
+                        pillager.setTarget(centro);
+                        level.addFreshEntity(pillager);
+                    }
+                }
+                Entity ei = illusionerType != null ? illusionerType.create(level, EntitySpawnReason.PATROL) : null;
+                if (ei instanceof Illusioner illusioner) {
+                    illusioner.snapTo(bx + 0.5, by, bz + 1.5, rng.nextFloat() * 360.0f, 0.0f);
+                    illusioner.addTag("impuesto_sangre");
+                    illusioner.setTarget(centro);
+                    level.addFreshEntity(illusioner);
+                }
+                Entity er = ravagerType != null ? ravagerType.create(level, EntitySpawnReason.PATROL) : null;
+                if (er instanceof Ravager ravager) {
+                    ravager.snapTo(bx + 1.5, by, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                    ravager.addTag("impuesto_sangre");
+                    ravager.setTarget(centro);
+                    level.addFreshEntity(ravager);
+                }
+                level.playSound(null, centro.getX(), centro.getY(), centro.getZ(),
+                        SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 2.5f, 0.9f);
+                for (ServerPlayer sp : level.players()) {
+                    if (sp.distanceToSqr(centro) <= 64.0 * 64.0) {
+                        sp.sendOverlayMessage(Component.literal("§4§l⚔ ¡Impuesto de Sangre! Una patrulla asalta a los aldeanos cercanos."));
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    private static void intentarSpawnGhastDemoniaco(ServerLevel level, ServerPlayer player) {
+        List<Ghast> nearby = level.getEntitiesOfClass(Ghast.class, player.getBoundingBox().inflate(96.0),
+                g -> g.isAlive() && g.entityTags().contains("ghast_demoniaco"));
+        if (nearby.size() >= 3) return;
+        var rng = ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0;
+            double dist = 28.0 + rng.nextDouble() * 36.0;
+            int bx = (int) Math.floor(player.getX() + Math.cos(ang) * dist);
+            int bz = (int) Math.floor(player.getZ() + Math.sin(ang) * dist);
+            int by = 115 + rng.nextInt(52);
+            int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+            if (by < surfaceY + 18) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(bx, by, bz);
+            if (level.getBlockState(pos).isAir() && level.getBlockState(pos.above(3)).isAir()) {
+                EntityType<?> ghastType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "ghast")).orElse(null);
+                Entity created = ghastType != null ? ghastType.create(level, EntitySpawnReason.EVENT) : null;
+                if (created instanceof Ghast ghast) {
+                    ghast.snapTo(bx + 0.5, by, bz + 0.5, rng.nextFloat() * 360.0f, 0.0f);
+                    configurarGhastDemoniaco(ghast);
+                    level.addFreshEntity(ghast);
+                }
+                return;
+            }
+        }
+    }
+
     public static void evaluarCreeperTermonuclear(Creeper creeper) {
         if (!CursosActivos.isCreeperTermonuclear()) return;
         if (creeper.entityTags().contains("creeper_termonuclear_evaluado")) return;
@@ -7605,6 +7990,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ULTIMO_PARPADEO_ENDERMITE.clear();
         ULTIMO_SALTO_BERSERKER.clear();
         BERSERKER_SALTO_ACTIVO.clear();
+        ULTIMO_IMPUESTO_SANGRE.clear();
         HIELO_TEMPORAL_NIGROMANTE.clear();
         RITUALES_REVIVIR_ACTIVOS.clear();
     }
