@@ -3,6 +3,7 @@ package com.luishugomod01.client;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.gui.AdminConfigScreen;
+import com.luishugomod01.client.gui.ConejismoHudOverlay;
 import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
@@ -19,6 +20,9 @@ import com.luishugomod01.client.creeper.CreeperFantasmaModel;
 import com.luishugomod01.client.creeper.CreeperTermonuclearModel;
 import com.luishugomod01.client.elder.ReyProfundoModel;
 import com.luishugomod01.client.ghast.GhastDemoniacoModel;
+import com.luishugomod01.client.bleaze.BleazeModel;
+import com.luishugomod01.client.bleaze.BleazeOrbeRenderer;
+import com.luishugomod01.client.bleaze.BleazeRenderer;
 import com.luishugomod01.client.carcelero.CarceleroCadenasModel;
 import com.luishugomod01.client.carcelero.CarceleroCadenasRenderer;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
@@ -85,6 +89,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(HombreRocaModel.LAYER_LOCATION, HombreRocaModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(FrogzillaModel.LAYER_LOCATION, FrogzillaModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(CarceleroCadenasModel.LAYER_LOCATION, CarceleroCadenasModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(BleazeModel.LAYER_LOCATION, BleazeModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(AngelRevivirModel.LAYER_LOCATION, AngelRevivirModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(RitualRevivirVfxModel.LAYER_LOCATION, RitualRevivirVfxModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(CreeperAtomicoModel.LAYER_LOCATION, CreeperAtomicoModel::createBodyLayer);
@@ -95,6 +100,8 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         EntityRendererRegistry.register(Ruleta_Hardcore.ROCA_PROYECTIL, RocaProyectilRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.FROGZILLA, FrogzillaRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.CARCELERO_CADENAS, CarceleroCadenasRenderer::new);
+        EntityRendererRegistry.register(Ruleta_Hardcore.BLEAZE, BleazeRenderer::new);
+        EntityRendererRegistry.register(Ruleta_Hardcore.BLEAZE_ORBE, BleazeOrbeRenderer::new);
 
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("frogzilla_devour_hud"),
@@ -129,6 +136,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("spectator_hud"),
                 new SpectatorHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("conejismo_hud"),
+                new ConejismoHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {

@@ -175,7 +175,6 @@ public abstract class LivingEntityMixin {
                     SoundEvents.RABBIT_ATTACK, SoundSource.HOSTILE, 1.0f, 1.15f);
             level.sendParticles(ParticleTypes.WITCH, victim.getX(), victim.getY() + 1.1, victim.getZ(),
                     12, 0.35, 0.45, 0.35, 0.04);
-            victim.sendOverlayMessage(Component.literal("§d§l🐇 ¡Controles invertidos durante 10 segundos!"));
             cir.setReturnValue(false);
             return;
         }
@@ -420,6 +419,29 @@ public abstract class LivingEntityMixin {
                     level.addFreshEntity(cloud);
                 }
             }
+        }
+    }
+
+    @Inject(method = "isBlocking", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloqueoEscudoBleazeIsBlocking(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player && Ruleta_Hardcore.tieneEscudoBloqueadoBleaze(player)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "startUsingItem", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloqueoEscudoBleazeStartUsing(InteractionHand hand, CallbackInfo ci) {
+        if ((Object) this instanceof Player player && Ruleta_Hardcore.tieneEscudoBloqueadoBleaze(player)
+                && Ruleta_Hardcore.esEscudo(player.getItemInHand(hand))) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "applyItemBlocking", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloqueoEscudoBleazeApplyBlocking(ServerLevel level, DamageSource damageSource, float damage, CallbackInfoReturnable<Float> cir) {
+        if ((Object) this instanceof Player player && Ruleta_Hardcore.tieneEscudoBloqueadoBleaze(player)) {
+            player.stopUsingItem();
+            cir.setReturnValue(0.0F);
         }
     }
 

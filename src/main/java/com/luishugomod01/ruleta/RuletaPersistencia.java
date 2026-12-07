@@ -57,6 +57,14 @@ public class RuletaPersistencia {
             }
             root.put("RayosImpactados", rayosTag);
 
+            CompoundTag bleazeEscudoTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : Ruleta_Hardcore.getBloqueoEscudoBleaze().entrySet()) {
+                if (entry.getValue() > 0) {
+                    bleazeEscudoTag.putInt(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("BleazeEscudoBloqueado", bleazeEscudoTag);
+
             NbtIo.writeCompressed(root, file);
         } catch (Exception e) {
             Ruleta_Hardcore.LOGGER.error("Error al guardar estado de la ruleta en disco", e);
@@ -100,6 +108,17 @@ public class RuletaPersistencia {
                 try {
                     UUID uuid = UUID.fromString(key);
                     Ruleta_Hardcore.getRayosImpactados().put(uuid, rayosTag.getIntOr(key, 0));
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag bleazeEscudoTag = root.getCompoundOrEmpty("BleazeEscudoBloqueado");
+            for (String key : bleazeEscudoTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = bleazeEscudoTag.getIntOr(key, 0);
+                    if (ticks > 0) {
+                        Ruleta_Hardcore.getBloqueoEscudoBleaze().put(uuid, ticks);
+                    }
                 } catch (IllegalArgumentException ignored) {}
             }
 

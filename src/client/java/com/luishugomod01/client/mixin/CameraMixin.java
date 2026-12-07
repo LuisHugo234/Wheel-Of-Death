@@ -3,6 +3,7 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -93,8 +94,9 @@ public abstract class CameraMixin {
             );
         }
 
-        if (RanaCamaraClientState.hasActiveRoll()) {
-            float rollDeg = RanaCamaraClientState.getInterpolatedRollDegrees(partialTick);
+        if (RanaCamaraClientState.hasActiveRoll() || ConejismoClientState.hasActiveRoll()) {
+            float rollDeg = RanaCamaraClientState.getInterpolatedRollDegrees(partialTick)
+                    + ConejismoClientState.getInterpolatedRollDegrees(partialTick);
             if (Math.abs(rollDeg) > 0.01f) {
                 this.rotation.rotateZ((float) Math.toRadians(rollDeg));
                 UP.rotate(this.rotation, this.up);

@@ -12,5 +12,7 @@
   "entity.ruleta_hardcore.roca_proyectil": "Roca",
   "entity.ruleta_hardcore.mimic": "Mimic",
   "item.ruleta_hardcore.cadena_vacio": "Cadena del Vacío",
-  "entity.ruleta_hardcore.carcelero_cadenas": "El Carcelero de Cadenas"
+  "entity.ruleta_hardcore.carcelero_cadenas": "El Carcelero de Cadenas",
+  "entity.ruleta_hardcore.bleaze": "Bleaze",
+  "entity.ruleta_hardcore.bleaze_orbe": "Orbe de Bleaze"
 }

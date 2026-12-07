@@ -134,6 +134,7 @@ public class CursosActivos {
     private static volatile boolean mochilaMaldita            = false;
     private static volatile boolean campeonesDelCaos          = false;
     private static volatile boolean carceleroDeCadenas        = false;
+    private static volatile boolean bleaze                    = false;
 
     // Estados dinámicos de eventos temporales (Luna de Sangre / Eclipse Solar)
     private static volatile boolean isBloodMoonActive         = false;
@@ -508,6 +509,9 @@ public class CursosActivos {
     public static void activarCarceleroDeCadenas() { carceleroDeCadenas = true; }
     public static boolean isCarceleroDeCadenas() { return carceleroDeCadenas; }
 
+    public static void activarBleaze() { bleaze = true; }
+    public static boolean isBleaze() { return bleaze; }
+
     public static void setBloodMoonActive(boolean active) { isBloodMoonActive = active; }
     public static boolean isBloodMoonActive() { return isBloodMoonActive; }
 
@@ -547,7 +551,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas;
+                || creeperAvispon || hombreRoca || adiosGranjas || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -664,6 +668,7 @@ public class CursosActivos {
         if (mochilaMaldita) ids.add("mochilamaldita");
         if (campeonesDelCaos) ids.add("campeonesdelcaos");
         if (carceleroDeCadenas) ids.add("carcelerodecadenas");
+        if (bleaze) ids.add("bleaze");
         return ids;
     }
 
@@ -786,6 +791,7 @@ public class CursosActivos {
             case "mochilamaldita" -> activarMochilaMaldita();
             case "campeonesdelcaos" -> activarCampeonesDelCaos();
             case "carcelerodecadenas" -> activarCarceleroDeCadenas();
+            case "bleaze" -> activarBleaze();
         }
     }
 
@@ -1127,6 +1133,9 @@ public class CursosActivos {
         if (carceleroDeCadenas) {
             lista.add(Component.literal("  §8⛓ EL CARCELERO DE CADENAS:§r Coloso acorazado con jaula fundida que encadena jugadores (radio 5 bloques), bloquea Ender Pearls y descarga golpes de yunque."));
         }
+        if (bleaze) {
+            lista.add(Component.literal("  §b👁 BLEAZE:§r Sombra voladora en el vacío de las islas exteriores y End Cities; su orbe traslada al vacío con Caída Lenta 15s y bloquea escudos por 30s."));
+        }
         return lista;
     }
 
@@ -1255,6 +1264,7 @@ public class CursosActivos {
         if (mochilaMaldita) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Mochila Maldita", "6 slots aleatorios del inventario quedan bloqueados permanentemente por Cadenas del Vacío."));
         if (campeonesDelCaos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Campeones del Caos", "6% de los mobs hostiles naturales aparecen como Campeones potenciados (Carmesí, Tóxico, Abisal, Dorado o Espectral) con botín y XP x5."));
         if (carceleroDeCadenas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Carcelero de Cadenas", "Coloso con jaula de hierro fundido que encadena a jugadores en 5 bloques, anula Ender Pearls y ejecuta golpes de yunque."));
+        if (bleaze) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Bleaze", "Sombra abisal sobre el vacío de las End Cities; dispara orbes de traslación con Caída Lenta 15s y bloquea escudos por 30s."));
 
         return lista;
     }
@@ -1372,6 +1382,7 @@ public class CursosActivos {
         mochilaMaldita = false;
         campeonesDelCaos = false;
         carceleroDeCadenas = false;
+        bleaze = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;

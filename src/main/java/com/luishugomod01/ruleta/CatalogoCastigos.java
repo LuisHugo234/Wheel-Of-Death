@@ -544,5 +544,9 @@ public class CatalogoCastigos {
         registrar("carcelerodecadenas", NivelRuleta.NIVEL_6, "El Carcelero de Cadenas",
                 "Aparece El Carcelero de Cadenas en fortalezas, bastiones, strongholds y noches del Overworld: encadena jugadores en un radio de 5 bloques bloqueando Ender Pearls y descarga golpes de yunque.",
                 (level, player) -> CursosActivos.activarCarceleroDeCadenas());
+
+        registrar("bleaze", NivelRuleta.NIVEL_6, "Bleaze",
+                "Sombra abisal que aparece sobre el vacío de las islas exteriores y End Cities del End; dispara un orbe de traslación que te teletransporta al vacío con Caída Lenta por 15s y bloquea tu escudo por 30s si lo paras.",
+                (level, player) -> CursosActivos.activarBleaze());
     }
 }

@@ -1,5 +1,7 @@
 package com.luishugomod01;
 
+import com.luishugomod01.entity.BleazeEntity;
+import com.luishugomod01.entity.BleazeOrbeEntity;
 import com.luishugomod01.entity.CarceleroCadenasEntity;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
@@ -385,6 +387,37 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(CARCELERO_CADENAS_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> BLEAZE_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "bleaze")
+    );
+
+    public static final EntityType<BleazeEntity> BLEAZE = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            BLEAZE_KEY,
+            EntityType.Builder.of(BleazeEntity::new, MobCategory.MONSTER)
+                    .sized(0.65F, 1.80F)
+                    .eyeHeight(1.41F)
+                    .fireImmune()
+                    .clientTrackingRange(10)
+                    .build(BLEAZE_KEY)
+    );
+
+    public static final ResourceKey<EntityType<?>> BLEAZE_ORBE_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "bleaze_orbe")
+    );
+
+    public static final EntityType<BleazeOrbeEntity> BLEAZE_ORBE = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            BLEAZE_ORBE_KEY,
+            EntityType.Builder.<BleazeOrbeEntity>of(BleazeOrbeEntity::new, MobCategory.MISC)
+                    .sized(0.55F, 0.55F)
+                    .clientTrackingRange(8)
+                    .updateInterval(10)
+                    .build(BLEAZE_ORBE_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -419,7 +452,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             "campeon_abisal",
             "campeon_dorado",
             "campeon_espectral",
-            "carcelero_cadenas"
+            "carcelero_cadenas",
+            "bleaze"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -447,6 +481,8 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, Long> ULTIMA_ONDA_PHANTOM_ALFA = new HashMap<>();
     private static final Map<UUID, Integer> TICKS_AVISO_RAYO = new HashMap<>();
     private static final Map<UUID, Integer> RAYOS_IMPACTADOS = new HashMap<>();
+    private static final Map<UUID, Integer> BLOQUEO_ESCUDO_BLEAZE = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_AVISO_ESCUDO_BLEAZE = new HashMap<>();
     private static final Map<UUID, Boolean> JUGADORES_SUELO_PREVIO = new HashMap<>();
     private static final Map<UUID, Long> DESESTABILIZACION_HOGLIN_EXPIRY = new HashMap<>();
     private static final Map<UUID, Boolean> COLOSAL_SUELO_PREVIO = new HashMap<>();
@@ -610,6 +646,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || mob instanceof MimicEntity
                 || mob instanceof HombreRocaEntity
                 || mob instanceof CarceleroCadenasEntity
+                || mob instanceof BleazeEntity
                 || mob instanceof ElderGuardian) {
             return false;
         }
@@ -871,6 +908,95 @@ public class Ruleta_Hardcore implements ModInitializer {
         return RAYOS_IMPACTADOS;
     }
 
+    public static Map<UUID, Integer> getBloqueoEscudoBleaze() {
+        return BLOQUEO_ESCUDO_BLEAZE;
+    }
+
+    public static boolean esEscudo(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(Items.SHIELD) || stack.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS));
+    }
+
+    public static boolean tieneEscudoBloqueadoBleaze(Player player) {
+        return player != null && BLOQUEO_ESCUDO_BLEAZE.getOrDefault(player.getUUID(), 0) > 0;
+    }
+
+    public static int getTicksBloqueoEscudoBleaze(UUID uuid) {
+        return BLOQUEO_ESCUDO_BLEAZE.getOrDefault(uuid, 0);
+    }
+
+    public static void aplicarCooldownEscudoBleaze(ServerPlayer player, int ticks) {
+        if (player == null || ticks <= 0) return;
+        player.getCooldowns().addCooldown(Items.SHIELD.getDefaultInstance(), ticks);
+        if (esEscudo(player.getMainHandItem())) {
+            player.getCooldowns().addCooldown(player.getMainHandItem(), ticks);
+        }
+        if (esEscudo(player.getOffhandItem())) {
+            player.getCooldowns().addCooldown(player.getOffhandItem(), ticks);
+        }
+    }
+
+    public static void activarBloqueoEscudoBleaze(ServerPlayer player, int ticks) {
+        if (player == null || ticks <= 0) return;
+        BLOQUEO_ESCUDO_BLEAZE.put(player.getUUID(), ticks);
+        if (esEscudo(player.getUseItem())) {
+            player.stopUsingItem();
+        }
+        aplicarCooldownEscudoBleaze(player, ticks);
+        if (player.level().getServer() != null) {
+            RuletaPersistencia.guardar(player.level().getServer());
+        }
+    }
+
+    private static void intentarSpawnBleaze(ServerLevel level, ServerPlayer player) {
+        var cercanos = level.getEntitiesOfClass(BleazeEntity.class, player.getBoundingBox().inflate(80.0), Entity::isAlive);
+        if (cercanos.size() >= 2) {
+            return;
+        }
+        boolean cercaEndCity = level.structureManager()
+                .getStructureWithPieceAt(player.blockPosition(), h -> h.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY))
+                .isValid();
+        if (!cercaEndCity) {
+            BlockPos base = player.blockPosition();
+            for (int i = 0; i < 12; i++) {
+                int ox = base.getX() + ThreadLocalRandom.current().nextInt(-24, 25);
+                int oz = base.getZ() + ThreadLocalRandom.current().nextInt(-24, 25);
+                int oy = Math.clamp(base.getY() + ThreadLocalRandom.current().nextInt(-10, 16), level.getMinY() + 1, level.getMaxY() - 2);
+                var st = level.getBlockState(new BlockPos(ox, oy, oz));
+                if (st.is(Blocks.PURPUR_BLOCK) || st.is(Blocks.PURPUR_PILLAR) || st.is(Blocks.END_STONE_BRICKS)) {
+                    cercaEndCity = true;
+                    break;
+                }
+            }
+        }
+        float chance = cercaEndCity ? 0.14F : 0.03F;
+        if (ThreadLocalRandom.current().nextFloat() >= chance) {
+            return;
+        }
+        for (int attempt = 0; attempt < 10; attempt++) {
+            double angle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+            double dist = 18.0 + ThreadLocalRandom.current().nextDouble() * 22.0;
+            int sx = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
+            int sz = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
+            if ((double) sx * sx + (double) sz * sz <= 700.0 * 700.0) {
+                continue;
+            }
+            int sy = ThreadLocalRandom.current().nextInt(50, 96);
+            BlockPos spawnPos = new BlockPos(sx, sy, sz);
+            if (!level.isEmptyBlock(spawnPos) || !level.isEmptyBlock(spawnPos.above())) {
+                continue;
+            }
+            if (!BleazeEntity.estaSobreVacio(level, spawnPos)) {
+                continue;
+            }
+            BleazeEntity bleaze = BLEAZE.create(level, EntitySpawnReason.NATURAL);
+            if (bleaze != null) {
+                bleaze.snapTo(sx + 0.5, sy, sz + 0.5, ThreadLocalRandom.current().nextFloat() * 360.0F, 0.0F);
+                level.addFreshEntity(bleaze);
+                return;
+            }
+        }
+    }
+
     @Override
     public void onInitialize() {
         LOGGER.info("Ruleta Hardcore inicializada correctamente.");
@@ -879,6 +1005,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(HOMBRE_ROCA, HombreRocaEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(FROGZILLA, FrogzillaEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(CARCELERO_CADENAS, CarceleroCadenasEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(BLEAZE, BleazeEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -1142,6 +1269,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("mochilamaldita").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "mochilamaldita")))
                     .then(Commands.literal("campeonesdelcaos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "campeonesdelcaos")))
                     .then(Commands.literal("carcelerodecadenas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "carcelerodecadenas")))
+                    .then(Commands.literal("bleaze").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "bleaze")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
                     .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
@@ -1414,7 +1542,32 @@ public class Ruleta_Hardcore implements ModInitializer {
         // Espejismo de Ender Pearl: 5% de probabilidad de generar un Creeper al lanzar
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
-                if (sp.getItemInHand(hand).is(Items.ENDER_PEARL)
+                ItemStack held = sp.getItemInHand(hand);
+                if (tieneEscudoBloqueadoBleaze(sp) && esEscudo(held)) {
+                    int rem = getTicksBloqueoEscudoBleaze(sp.getUUID());
+                    aplicarCooldownEscudoBleaze(sp, rem);
+                    sp.stopUsingItem();
+                    if (world instanceof ServerLevel sLvl) {
+                        long now = sLvl.getGameTime();
+                        long prev = ULTIMO_AVISO_ESCUDO_BLEAZE.getOrDefault(sp.getUUID(), Long.MIN_VALUE);
+                        if (now - prev >= 10L) {
+                            ULTIMO_AVISO_ESCUDO_BLEAZE.put(sp.getUUID(), now);
+                            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.55F, 0.55F);
+                            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.AMETHYST_CLUSTER_HIT, SoundSource.PLAYERS, 0.45F, 1.6F);
+                            Vec3 look = sp.getLookAngle();
+                            double px = sp.getX() + look.x * 0.65;
+                            double py = sp.getEyeY() - 0.25 + look.y * 0.65;
+                            double pz = sp.getZ() + look.z * 0.65;
+                            sLvl.sendParticles(ParticleTypes.END_ROD, px, py, pz, 2, 0.08, 0.08, 0.08, 0.01);
+                            sLvl.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0x6CE8FF, 0.85F),
+                                    px, py, pz, 4, 0.12, 0.12, 0.12, 0.01);
+                        }
+                    }
+                    return InteractionResult.FAIL;
+                }
+                if (held.is(Items.ENDER_PEARL)
                         && CursosActivos.isCreepersEnPerla()
                         && ThreadLocalRandom.current().nextFloat() < 0.05f) {
                     ServerLevel serverLevel = (ServerLevel) world;
@@ -1743,6 +1896,10 @@ public class Ruleta_Hardcore implements ModInitializer {
             ULTIMA_PARANOIA_NOTIFICACION.remove(uuid);
             DESESTABILIZACION_HOGLIN_EXPIRY.remove(uuid);
             JUGADORES_SUELO_PREVIO.remove(uuid);
+            ULTIMO_AVISO_ESCUDO_BLEAZE.remove(uuid);
+            if (BLOQUEO_ESCUDO_BLEAZE.containsKey(uuid)) {
+                RuletaPersistencia.guardar(server);
+            }
             RitualRevivirServidor pendiente = RITUALES_REVIVIR_ACTIVOS.remove(uuid);
             if (pendiente != null) {
                 finalizarAterrizajeRitualRevivir(server, player, pendiente, false);
@@ -1776,6 +1933,10 @@ public class Ruleta_Hardcore implements ModInitializer {
                 sincronizarVidasJugador(player);
                 ControlledSpectatorServerManager.onPlayerJoin(player, server);
                 aplicarMochilaMaldita(player);
+                int bleazeLockTicks = getTicksBloqueoEscudoBleaze(player.getUUID());
+                if (bleazeLockTicks > 0) {
+                    aplicarCooldownEscudoBleaze(player, bleazeLockTicks);
+                }
 
                 for (ServerPlayer existing : server.getPlayerList().getPlayers()) {
                     if (existing != player && existing instanceof VidasJugadorAccessor existingAccessor) {
@@ -2011,6 +2172,43 @@ public class Ruleta_Hardcore implements ModInitializer {
             ControlledSpectatorServerManager.tick(server);
             if (CursosActivos.isMochilaMaldita() && currentTick % 20 == 0) {
                 aplicarMochilaMalditaATodos(server);
+            }
+            if (!BLOQUEO_ESCUDO_BLEAZE.isEmpty()) {
+                var it = BLOQUEO_ESCUDO_BLEAZE.entrySet().iterator();
+                while (it.hasNext()) {
+                    var entry = it.next();
+                    ServerPlayer sp = server.getPlayerList().getPlayer(entry.getKey());
+                    if (sp == null || sp.hasDisconnected()) {
+                        continue;
+                    }
+                    int rem = entry.getValue() - 1;
+                    if (rem <= 0) {
+                        it.remove();
+                        if (sp.level() instanceof ServerLevel sLvl) {
+                            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6F, 1.35F);
+                        }
+                        continue;
+                    }
+                    entry.setValue(rem);
+                    if (sp.isUsingItem() && esEscudo(sp.getUseItem())) {
+                        sp.stopUsingItem();
+                    }
+                    if (!sp.getCooldowns().isOnCooldown(Items.SHIELD.getDefaultInstance()) || rem % 20 == 0) {
+                        aplicarCooldownEscudoBleaze(sp, rem);
+                    }
+                }
+            }
+            if (CursosActivos.isBleaze() && currentTick % 160 == 0) {
+                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                    if (!sp.isAlive() || sp.isCreative() || sp.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) sp.level();
+                    if (sLvl.dimension().equals(Level.END) && sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        if (sp.getX() * sp.getX() + sp.getZ() * sp.getZ() > 700.0 * 700.0) {
+                            intentarSpawnBleaze(sLvl, sp);
+                        }
+                    }
+                }
             }
 
             // Tareas programadas (animaciones y eventos diferidos)
@@ -6796,6 +6994,14 @@ public class Ruleta_Hardcore implements ModInitializer {
                     mobNombre = "§8§l⛓ El Carcelero de Cadenas";
                 }
             }
+            case "bleaze" -> {
+                BleazeEntity bleaze = BLEAZE.create(level, EntitySpawnReason.COMMAND);
+                if (bleaze != null) {
+                    bleaze.addTag("bleaze_comando");
+                    entity = bleaze;
+                    mobNombre = "§b§l👁 Bleaze";
+                }
+            }
             default -> {
                 source.sendFailure(Component.literal("§c[PermaRuleta] Tipo de mob desconocido: " + tipo));
                 return 0;
@@ -8427,6 +8633,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         ULTIMA_ONDA_PHANTOM_ALFA.clear();
         TICKS_AVISO_RAYO.clear();
         RAYOS_IMPACTADOS.clear();
+        BLOQUEO_ESCUDO_BLEAZE.clear();
+        ULTIMO_AVISO_ESCUDO_BLEAZE.clear();
         JUGADORES_SUELO_PREVIO.clear();
         DESESTABILIZACION_HOGLIN_EXPIRY.clear();
         COLOSAL_SUELO_PREVIO.clear();
