@@ -10,11 +10,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.Unit;
 import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.damagesource.CombatTracker;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractBedBlock;
@@ -141,6 +144,25 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
                 self.setGameMode(GameType.SPECTATOR);
             }
             Ruleta_Hardcore.sincronizarVidasJugador(self);
+            Ruleta_Hardcore.aplicarMochilaMaldita(self);
+        }
+    }
+
+    @Inject(method = "drop(Z)V", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearDropTeclaCadenaVacio(boolean dropAll, CallbackInfo ci) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        if (self.getInventory().getSelectedItem().is(Ruleta_Hardcore.CADENA_VACIO)) {
+            self.inventoryMenu.broadcastChanges();
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearDropStackCadenaVacio(ItemStack stack, boolean randomly, Prediction prediction, CallbackInfoReturnable<ItemEntity> cir) {
+        if (stack != null && stack.is(Ruleta_Hardcore.CADENA_VACIO)) {
+            ServerPlayer self = (ServerPlayer) (Object) this;
+            self.inventoryMenu.broadcastChanges();
+            cir.setReturnValue(null);
         }
     }
 

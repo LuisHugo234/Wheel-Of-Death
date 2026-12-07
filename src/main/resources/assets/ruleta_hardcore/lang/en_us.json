@@ -10,5 +10,7 @@
   "entity.ruleta_hardcore.frogzilla": "Frogzilla",
   "entity.ruleta_hardcore.hombre_roca": "Hombre Roca",
   "entity.ruleta_hardcore.roca_proyectil": "Roca",
-  "entity.ruleta_hardcore.mimic": "Mimic"
+  "entity.ruleta_hardcore.mimic": "Mimic",
+  "item.ruleta_hardcore.cadena_vacio": "Void Chain",
+  "entity.ruleta_hardcore.carcelero_cadenas": "Chain Jailer"
 }

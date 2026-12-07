@@ -395,6 +395,10 @@ public class CatalogoCastigos {
                 "Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas durante 5 segundos.",
                 (level, player) -> CursosActivos.activarIntoleranciaLactea());
 
+        registrar("adiosgranjas", NivelRuleta.NIVEL_4, "Adiós Granjas",
+                "Gólems y Piglins Zombificados dejan de soltar hierro y oro, los Evokers tienen cooldown anti-granja, las granjas AFK de mobs no dan loot ni XP y se anulan los descuentos masivos de aldeanos.",
+                (level, player) -> CursosActivos.activarAdiosGranjas());
+
         // --- NIVEL 5 ---
         registrar("intrusoscalavericos", NivelRuleta.NIVEL_5, "Intrusos Calavéricos",
                 "Wither Skeletons con armadura diamante y espada Filo V aparecen de noche.",
@@ -523,5 +527,22 @@ public class CatalogoCastigos {
         registrar("ghastsdemoniacos", NivelRuleta.NIVEL_6, "Ghasts Demoníacos",
                 "En el Overworld aparecen Ghasts Demoníacos patrullando el cielo (Y=105..175) que atacan a jugadores en alturas elevadas (Y>=95) con ráfagas dobles de fuego volcánico y ondas de empuje.",
                 (level, player) -> CursosActivos.activarGhastsDemoniacos());
+
+        registrar("mochilamaldita", NivelRuleta.NIVEL_6, "Mochila Maldita",
+                "6 slots del inventario principal de cada jugador quedan sellados permanentemente con Cadenas del Vacío inamovibles.",
+                (level, player) -> {
+                    CursosActivos.activarMochilaMaldita();
+                    if (level != null && level.getServer() != null) {
+                        com.luishugomod01.Ruleta_Hardcore.aplicarMochilaMalditaATodos(level.getServer());
+                    }
+                });
+
+        registrar("campeonesdelcaos", NivelRuleta.NIVEL_6, "Campeones del Caos",
+                "6% de los mobs hostiles naturales aparecen como Campeones del Caos (Carmesí, Tóxico, Abisal, Dorado o Espectral) con aura elemental, estadísticas reforzadas y botín especial.",
+                (level, player) -> CursosActivos.activarCampeonesDelCaos());
+
+        registrar("carcelerodecadenas", NivelRuleta.NIVEL_6, "El Carcelero de Cadenas",
+                "Aparece El Carcelero de Cadenas en fortalezas, bastiones, strongholds y noches del Overworld: encadena jugadores en un radio de 5 bloques bloqueando Ender Pearls y descarga golpes de yunque.",
+                (level, player) -> CursosActivos.activarCarceleroDeCadenas());
     }
 }

@@ -3,6 +3,8 @@ package com.luishugomod01.mixin;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
+import com.luishugomod01.ruleta.CampeonCaosAccessor;
+import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -19,24 +21,30 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.monster.Silverfish;
 import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.monster.illager.Evoker;
 import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.entity.monster.piglin.PiglinBrute;
 import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.LlamaSpit;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
@@ -89,6 +97,22 @@ public abstract class LivingEntityMixin {
     @Unique
     private long ruleta$corrupcionVacioExpiry = 0L;
 
+    @Unique
+    private long ruleta$lastDirectPlayerHitTick = Long.MIN_VALUE;
+
+    @Unique
+    private static boolean ruleta$esMuerteAmbientalOPasiva(DamageSource damageSource) {
+        return damageSource.is(DamageTypeTags.IS_FALL)
+                || damageSource.is(DamageTypeTags.IS_FIRE)
+                || damageSource.is(DamageTypeTags.IS_DROWNING)
+                || damageSource.is(DamageTypes.LAVA)
+                || damageSource.is(DamageTypes.HOT_FLOOR)
+                || damageSource.is(DamageTypes.CAMPFIRE)
+                || damageSource.is(DamageTypes.IN_WALL)
+                || damageSource.is(DamageTypes.CRAMMING)
+                || damageSource.is(DamageTypes.CACTUS);
+    }
+
     @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
     private void ruleta$escalarParedes(CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -104,6 +128,12 @@ public abstract class LivingEntityMixin {
         // Santuario Efímero y Destierro (Momento Oguh): Zona Segura total frente a mobs, proyectiles, explosiones o ataques externos
         if (self instanceof ServerPlayer sp
                 && (MomentoOguhServerManager.estaProtegidoEnSantuario(sp) || MomentoOguhServerManager.estaEnDestierroOguh(sp))
+                && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (self instanceof CampeonCaosAccessor acc && acc.ruleta$getCampeonTier() == 5
+                && level.getGameTime() <= acc.ruleta$getFaseIntangibleHastaTick()
                 && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             cir.setReturnValue(false);
             return;
@@ -209,6 +239,10 @@ public abstract class LivingEntityMixin {
         if (CursosActivos.isEscupitajoMortal() && (Object) this instanceof Player
                 && (damageSource.is(DamageTypes.SPIT) || damageSource.getDirectEntity() instanceof LlamaSpit)) {
             amount = 10.0f;
+        }
+        if ((Object) this instanceof CampeonCaosAccessor acc && acc.ruleta$getCampeonTier() == 4
+                && damageSource.is(DamageTypeTags.IS_PROJECTILE)) {
+            amount *= 0.65f;
         }
         return amount;
     }
@@ -336,11 +370,69 @@ public abstract class LivingEntityMixin {
                 && damageSource.getEntity() instanceof Bat bat && bat.isAlive()) {
             bat.heal(amount * 0.5f);
         }
+
+        if (cir.getReturnValueZ() && damageSource.getEntity() instanceof Player) {
+            this.ruleta$lastDirectPlayerHitTick = level.getGameTime();
+        }
+
+        if (cir.getReturnValueZ()) {
+            if (damageSource.getEntity() instanceof CampeonCaosAccessor atkAcc && atkAcc.ruleta$getCampeonTier() > 0) {
+                byte atkTier = atkAcc.ruleta$getCampeonTier();
+                LivingEntity attackerLiving = (LivingEntity) damageSource.getEntity();
+                if (atkTier == 1) {
+                    if (attackerLiving.isAlive()) {
+                        attackerLiving.heal(amount * 0.5f);
+                    }
+                    self.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+                } else if (atkTier == 2 && self instanceof ServerPlayer sp) {
+                    EquipmentSlot[] armorSlots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
+                    for (EquipmentSlot slot : armorSlots) {
+                        ItemStack armor = sp.getItemBySlot(slot);
+                        if (!armor.isEmpty() && armor.isDamageableItem()) {
+                            armor.hurtAndBreak(Math.max(3, Math.round(amount * 3.0f)), sp, slot);
+                        }
+                    }
+                } else if (atkTier == 3 && self instanceof ServerPlayer sp && ThreadLocalRandom.current().nextFloat() < 0.20f) {
+                    ItemStack held = sp.getMainHandItem();
+                    if (!held.isEmpty() && !held.is(Ruleta_Hardcore.CADENA_VACIO)) {
+                        ItemEntity dropped = new ItemEntity(level, sp.getX(), sp.getY() + 0.5, sp.getZ(), held.copy());
+                        dropped.setDefaultPickUpDelay();
+                        level.addFreshEntity(dropped);
+                        sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                        sp.getCooldowns().addCooldown(held, 40);
+                    }
+                }
+            }
+
+            if (self instanceof CampeonCaosAccessor defAcc && defAcc.ruleta$getCampeonTier() > 0) {
+                byte defTier = defAcc.ruleta$getCampeonTier();
+                if (defTier == 1 && !damageSource.is(DamageTypes.THORNS) && !damageSource.is(DamageTypeTags.IS_PROJECTILE)
+                        && damageSource.getDirectEntity() instanceof LivingEntity meleeAtk && meleeAtk.isAlive() && meleeAtk != self) {
+                    meleeAtk.hurtServer(level, level.damageSources().thorns(self), Math.max(0.5f, amount * 0.25f));
+                } else if (defTier == 2 && self.isAlive()) {
+                    AreaEffectCloud cloud = new AreaEffectCloud(level, self.getX(), self.getY(), self.getZ());
+                    cloud.setOwner(self);
+                    cloud.setRadius(2.8F);
+                    cloud.setDuration(100);
+                    cloud.setRadiusPerTick(-cloud.getRadius() / (float) cloud.getDuration());
+                    cloud.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 2));
+                    cloud.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1));
+                    level.addFreshEntity(cloud);
+                }
+            }
+        }
     }
 
     @Inject(method = "applyItemBlocking", at = @At("RETURN"))
     private void ruleta$escudoPesadoConsumoComida(ServerLevel level, DamageSource damageSource, float damage, CallbackInfoReturnable<Float> cir) {
         if (cir.getReturnValueF() > 0.0f && (Object) this instanceof ServerPlayer sp) {
+            if (damageSource.getEntity() instanceof CampeonCaosAccessor atkAcc && atkAcc.ruleta$getCampeonTier() == 2) {
+                ItemStack blockingStack = sp.getItemBlockingWith();
+                if (blockingStack != null && !blockingStack.isEmpty() && blockingStack.isDamageableItem()) {
+                    EquipmentSlot shieldSlot = sp.getOffhandItem() == blockingStack ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+                    blockingStack.hurtAndBreak(Math.max(3, Math.round(damage * 3.0f)), sp, shieldSlot);
+                }
+            }
             // Berserker (Nivel 5): Vindicador rompe el escudo por 10 segundos y aplica Lentitud III por 2 segundos debido al impacto cinético
             if (CursosActivos.isBerserker() && damageSource.getEntity() instanceof Vindicator) {
                 ItemStack blockingStack = sp.getItemBlockingWith();
@@ -559,12 +651,21 @@ public abstract class LivingEntityMixin {
 
     @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
     private void ruleta$errorTotemico(DamageSource damageSource, CallbackInfoReturnable<Boolean> cir) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self instanceof Mob mob && mob instanceof CampeonCaosAccessor acc
+                && acc.ruleta$getCampeonTier() == 4 && !acc.ruleta$isDoradoRevivido()
+                && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && mob.level() instanceof ServerLevel sLvl) {
+            acc.ruleta$setDoradoRevivido(true);
+            Ruleta_Hardcore.activarRevivirDorado(mob, sLvl);
+            cir.setReturnValue(true);
+            return;
+        }
         if (!CursosActivos.isErrorTotemico())
             return;
         if (damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
             return;
 
-        LivingEntity self = (LivingEntity) (Object) this;
         boolean failedAny = false;
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack held = self.getItemInHand(hand);
@@ -612,8 +713,56 @@ public abstract class LivingEntityMixin {
     @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
     private void ruleta$cancelCreeperEscondidoLoot(ServerLevel level, DamageSource damageSource, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
+        if (self instanceof ServerPlayer sp) {
+            Ruleta_Hardcore.removerCadenasVacio(sp);
+        }
         if (self.entityTags().contains("creeper_escondido")) {
             ci.cancel();
+            return;
+        }
+        if (CursosActivos.isAdiosGranjas()) {
+            boolean golpeDirectoJugador = damageSource.getEntity() instanceof Player;
+            boolean recienteJugador = (level.getGameTime() - this.ruleta$lastDirectPlayerHitTick) <= 100L;
+            boolean muertePasiva = ruleta$esMuerteAmbientalOPasiva(damageSource);
+
+            if (self instanceof IronGolem) {
+                if (!(self instanceof ColosoRuinaAccessor col && col.ruleta$isColosoRuina())) {
+                    self.skipDropExperience();
+                    ci.cancel();
+                }
+                return;
+            }
+            if (self instanceof ZombifiedPiglin) {
+                if (recienteJugador && (!muertePasiva || golpeDirectoJugador)) {
+                    if (ThreadLocalRandom.current().nextBoolean()) {
+                        self.spawnAtLocation(level, new ItemStack(Items.ROTTEN_FLESH, 1));
+                    }
+                } else {
+                    self.skipDropExperience();
+                }
+                ci.cancel();
+                return;
+            }
+            if (self instanceof Evoker) {
+                if (!golpeDirectoJugador || muertePasiva || !Ruleta_Hardcore.puedeDropearTotemEvoker(level, self.blockPosition())) {
+                    if (!recienteJugador || (muertePasiva && !golpeDirectoJugador)) {
+                        self.skipDropExperience();
+                    }
+                    ci.cancel();
+                }
+                return;
+            }
+            if (self instanceof Monster || self instanceof Enemy) {
+                if (!recienteJugador || (muertePasiva && !golpeDirectoJugador)) {
+                    self.skipDropExperience();
+                    ci.cancel();
+                    return;
+                }
+            }
+        }
+        if (self instanceof Mob mob && mob instanceof CampeonCaosAccessor acc
+                && acc.ruleta$getCampeonTier() > 0 && damageSource.getEntity() instanceof Player killer) {
+            Ruleta_Hardcore.dropearLootCampeonCaos(mob, level, killer, acc.ruleta$getCampeonTier());
         }
     }
 
@@ -621,6 +770,13 @@ public abstract class LivingEntityMixin {
     private void ruleta$cancelCreeperEscondidoXp(CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self.entityTags().contains("creeper_escondido")) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (CursosActivos.isAdiosGranjas()
+                && (self instanceof Monster || self instanceof Enemy)
+                && self.level() instanceof ServerLevel serverLevel
+                && (serverLevel.getGameTime() - this.ruleta$lastDirectPlayerHitTick) > 100L) {
             cir.setReturnValue(false);
         }
     }
@@ -653,6 +809,11 @@ public abstract class LivingEntityMixin {
             float postArmor = cir.getReturnValueF();
             if (postArmor < damage) {
                 cir.setReturnValue((damage + postArmor) * 0.5f);
+            }
+        } else if (damageSource.getEntity() instanceof CampeonCaosAccessor acc && acc.ruleta$getCampeonTier() == 5) {
+            float postArmor = cir.getReturnValueF();
+            if (postArmor < damage) {
+                cir.setReturnValue(postArmor + (damage - postArmor) * 0.35f);
             }
         }
     }

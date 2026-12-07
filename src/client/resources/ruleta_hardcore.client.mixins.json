@@ -25,6 +25,7 @@
 		"AbstractSkeletonRendererMixin",
 		"StrayRendererMixin",
 		"ElderGuardianRendererMixin",
+		"LivingEntityRenderStateMixin",
 		"LivingEntityRendererMixin",
 		"BossHealthOverlayMixin",
 		"PhantomRenderStateMixin",

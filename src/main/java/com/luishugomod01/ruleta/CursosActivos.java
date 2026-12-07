@@ -96,6 +96,7 @@ public class CursosActivos {
     private static volatile boolean plagaFungica              = false;
     private static volatile boolean impuestoDeSangre          = false;
     private static volatile boolean intoleranciaLactea        = false;
+    private static volatile boolean adiosGranjas              = false;
 
     // Nivel 5
     private static volatile boolean intrusosCalavericos       = false;
@@ -130,6 +131,9 @@ public class CursosActivos {
     private static volatile boolean creeperTermonuclear       = false;
     private static volatile boolean colosoRuina               = false;
     private static volatile boolean ghastsDemoniacos          = false;
+    private static volatile boolean mochilaMaldita            = false;
+    private static volatile boolean campeonesDelCaos          = false;
+    private static volatile boolean carceleroDeCadenas        = false;
 
     // Estados dinámicos de eventos temporales (Luna de Sangre / Eclipse Solar)
     private static volatile boolean isBloodMoonActive         = false;
@@ -388,6 +392,9 @@ public class CursosActivos {
     public static void activarIntoleranciaLactea() { intoleranciaLactea = true; }
     public static boolean isIntoleranciaLactea() { return intoleranciaLactea; }
 
+    public static void activarAdiosGranjas() { adiosGranjas = true; }
+    public static boolean isAdiosGranjas() { return adiosGranjas; }
+
     public static void activarMimic() { mimic = true; }
     public static boolean isMimic() { return mimic; }
 
@@ -492,6 +499,15 @@ public class CursosActivos {
     public static void activarGhastsDemoniacos() { ghastsDemoniacos = true; }
     public static boolean isGhastsDemoniacos() { return ghastsDemoniacos; }
 
+    public static void activarMochilaMaldita() { mochilaMaldita = true; }
+    public static boolean isMochilaMaldita() { return mochilaMaldita; }
+
+    public static void activarCampeonesDelCaos() { campeonesDelCaos = true; }
+    public static boolean isCampeonesDelCaos() { return campeonesDelCaos; }
+
+    public static void activarCarceleroDeCadenas() { carceleroDeCadenas = true; }
+    public static boolean isCarceleroDeCadenas() { return carceleroDeCadenas; }
+
     public static void setBloodMoonActive(boolean active) { isBloodMoonActive = active; }
     public static boolean isBloodMoonActive() { return isBloodMoonActive; }
 
@@ -530,7 +546,8 @@ public class CursosActivos {
                 || anomaliaGravitacional || corrupcionVacio || creeperAntimateria || creeperTermonuclear || colosoRuina
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
-                || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos;
+                || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
+                || creeperAvispon || hombreRoca || adiosGranjas || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -643,7 +660,16 @@ public class CursosActivos {
         if (impuestoDeSangre) ids.add("impuestodesangre");
         if (intoleranciaLactea) ids.add("intolerancialactea");
         if (ghastsDemoniacos) ids.add("ghastsdemoniacos");
+        if (adiosGranjas) ids.add("adiosgranjas");
+        if (mochilaMaldita) ids.add("mochilamaldita");
+        if (campeonesDelCaos) ids.add("campeonesdelcaos");
+        if (carceleroDeCadenas) ids.add("carcelerodecadenas");
         return ids;
+    }
+
+    public static boolean estaActivo(String id) {
+        if (id == null || id.isEmpty()) return false;
+        return obtenerIdsActivas().contains(id.toLowerCase());
     }
 
     public static void activarPorId(String id) {
@@ -756,6 +782,10 @@ public class CursosActivos {
             case "impuestodesangre" -> activarImpuestoDeSangre();
             case "intolerancialactea" -> activarIntoleranciaLactea();
             case "ghastsdemoniacos" -> activarGhastsDemoniacos();
+            case "adiosgranjas" -> activarAdiosGranjas();
+            case "mochilamaldita" -> activarMochilaMaldita();
+            case "campeonesdelcaos" -> activarCampeonesDelCaos();
+            case "carcelerodecadenas" -> activarCarceleroDeCadenas();
         }
     }
 
@@ -1085,6 +1115,18 @@ public class CursosActivos {
         if (ghastsDemoniacos) {
             lista.add(Component.literal("  §4🔥 GHASTS DEMONÍACOS:§r Ghasts gigantes patrullan el cielo del Overworld (Y=105..175) atacando a quienes suban a Y>=95 con ráfagas volcánicas dobles."));
         }
+        if (adiosGranjas) {
+            lista.add(Component.literal("  §c🚫 ADIÓS GRANJAS:§r Gólems y Piglins Zombificados ya no dropean hierro ni oro, los Evokers tienen cooldown anti-granjas y los mobs sin combate directo de jugador no dan loot ni XP."));
+        }
+        if (mochilaMaldita) {
+            lista.add(Component.literal("  §5⛓ MOCHILA MALDITA:§r 6 slots de tu inventario quedan sellados permanentemente por Cadenas del Vacío inamovibles."));
+        }
+        if (campeonesDelCaos) {
+            lista.add(Component.literal("  §4⚡ CAMPEONES DEL CAOS:§r 6% de los mobs hostiles naturales nacen como Campeones elementales (Carmesí, Tóxico, Abisal, Dorado o Espectral) con habilidades únicas y botín épico."));
+        }
+        if (carceleroDeCadenas) {
+            lista.add(Component.literal("  §8⛓ EL CARCELERO DE CADENAS:§r Coloso acorazado con jaula fundida que encadena jugadores (radio 5 bloques), bloquea Ender Pearls y descarga golpes de yunque."));
+        }
         return lista;
     }
 
@@ -1175,6 +1217,7 @@ public class CursosActivos {
         if (plagaFungica) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Plaga Fúngica", "En las islas champiñón aparecen mobs hostiles de día y noche con efectos potenciados."));
         if (impuestoDeSangre) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Impuesto de Sangre", "4+ aldeanos encerrados en 24 bloques invocan patrullas con Pillagers de Escopeta, Illusioner y Ravager."));
         if (intoleranciaLactea) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Intolerancia Láctea", "Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas por 5 segundos."));
+        if (adiosGranjas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Adiós Granjas", "Anula granjas de hierro, oro, tótems, experiencia/drops AFK y descuentos infinitos de aldeanos."));
 
         // Nivel 5
         if (intrusosCalavericos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Intrusos Calavéricos", "Wither Skeletons con armadura de diamante y Filo V aparecen de noche."));
@@ -1209,6 +1252,9 @@ public class CursosActivos {
         if (creeperTermonuclear) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Creeper Termonuclear", "Creeper acorazado de magma cuya temperatura sube en combate hasta detonar; enfriable con agua o nieve."));
         if (colosoRuina) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Coloso de Ruina", "Golem titánico (300 HP) con armadura de basalto. Destruye torres y desata Golpes Sísmicos esquivables saltando."));
         if (ghastsDemoniacos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Ghasts Demoníacos", "Ghasts gigantes patrullan el cielo del Overworld (Y=105..175) atacando jugadores en Y>=95 con ráfagas volcánicas dobles."));
+        if (mochilaMaldita) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Mochila Maldita", "6 slots aleatorios del inventario quedan bloqueados permanentemente por Cadenas del Vacío."));
+        if (campeonesDelCaos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Campeones del Caos", "6% de los mobs hostiles naturales aparecen como Campeones potenciados (Carmesí, Tóxico, Abisal, Dorado o Espectral) con botín y XP x5."));
+        if (carceleroDeCadenas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Carcelero de Cadenas", "Coloso con jaula de hierro fundido que encadena a jugadores en 5 bloques, anula Ender Pearls y ejecuta golpes de yunque."));
 
         return lista;
     }
@@ -1322,6 +1368,10 @@ public class CursosActivos {
         impuestoDeSangre = false;
         intoleranciaLactea = false;
         ghastsDemoniacos = false;
+        adiosGranjas = false;
+        mochilaMaldita = false;
+        campeonesDelCaos = false;
+        carceleroDeCadenas = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;

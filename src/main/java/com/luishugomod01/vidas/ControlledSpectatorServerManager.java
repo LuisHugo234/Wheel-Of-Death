@@ -120,6 +120,7 @@ public final class ControlledSpectatorServerManager {
                 }
             }
 
+            Ruleta_Hardcore.removerCadenasVacio(sp);
             if (dropLootCallback != null) {
                 dropLootCallback.run();
             }
@@ -394,6 +395,7 @@ public final class ControlledSpectatorServerManager {
         sp.getFoodData().setSaturation(5.0f);
         sp.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 60, 0, false, false, false));
+        Ruleta_Hardcore.aplicarMochilaMaldita(sp);
         reengancharEspectadoresSinObjetivo(srv);
     }
 

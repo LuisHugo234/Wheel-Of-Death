@@ -1,9 +1,11 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.entity.CarceleroCadenasEntity;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,6 +33,17 @@ public abstract class ProjectileMixin {
     @Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
     private void ruleta$reflejarOtrosProyectilesADistancia(HitResult hitResult, CallbackInfo ci) {
         Projectile selfProj = (Projectile) (Object) this;
+        if (selfProj instanceof ThrownEnderpearl
+                && selfProj.level() instanceof ServerLevel pearlLvl
+                && selfProj.getOwner() instanceof ServerPlayer ownerSp
+                && CarceleroCadenasEntity.estaEncadenado(ownerSp.getUUID())) {
+            pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.1F, 0.8F);
+            pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.5F, 1.4F);
+            ownerSp.sendOverlayMessage(Component.literal("§c⛓ ¡Estás encadenado!"));
+            selfProj.discard();
+            ci.cancel();
+            return;
+        }
         if (!(selfProj instanceof ThrownEnderpearl)
                 && selfProj.level() instanceof ServerLevel sLvl
                 && (MomentoOguhServerManager.esPosicionDentroDeSantuario(sLvl, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 0.75)

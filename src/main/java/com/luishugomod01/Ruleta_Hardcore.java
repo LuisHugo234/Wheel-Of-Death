@@ -1,9 +1,11 @@
 package com.luishugomod01;
 
+import com.luishugomod01.entity.CarceleroCadenasEntity;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
 import com.luishugomod01.entity.RocaProyectilEntity;
+import com.luishugomod01.item.CadenaVacioItem;
 import com.luishugomod01.item.CorazonDoradoItem;
 import com.luishugomod01.item.CorazonRojoItem;
 import com.luishugomod01.item.MaterialRuletaItem;
@@ -36,6 +38,7 @@ import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.network.VidasJugadorPayload;
 import com.luishugomod01.network.VidasSyncPayload;
 import com.luishugomod01.ruleta.CatalogoCastigos;
+import com.luishugomod01.ruleta.CampeonCaosAccessor;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CreeperCustomAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
@@ -121,6 +124,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.NeutralMob;
@@ -171,6 +175,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -275,6 +281,13 @@ public class Ruleta_Hardcore implements ModInitializer {
             new CorazonDoradoItem(new Item.Properties().setId(CORAZON_DORADO_KEY).stacksTo(1).rarity(Rarity.EPIC))
     );
 
+    public static final ResourceKey<Item> CADENA_VACIO_KEY = ResourceKey.create(
+            Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "cadena_vacio"));
+    public static final Item CADENA_VACIO = Registry.register(
+            BuiltInRegistries.ITEM, CADENA_VACIO_KEY,
+            new CadenaVacioItem(new Item.Properties().setId(CADENA_VACIO_KEY).stacksTo(1).rarity(Rarity.EPIC))
+    );
+
     public static final EntityType<MimicEntity> MIMIC = Registry.register(
             BuiltInRegistries.ENTITY_TYPE,
             MIMIC_KEY,
@@ -357,6 +370,21 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(FROGZILLA_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> CARCELERO_CADENAS_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "carcelero_cadenas")
+    );
+
+    public static final EntityType<CarceleroCadenasEntity> CARCELERO_CADENAS = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            CARCELERO_CADENAS_KEY,
+            EntityType.Builder.of(CarceleroCadenasEntity::new, MobCategory.MONSTER)
+                    .sized(1.10F, 2.60F)
+                    .fireImmune()
+                    .clientTrackingRange(10)
+                    .build(CARCELERO_CADENAS_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -385,7 +413,13 @@ public class Ruleta_Hardcore implements ModInitializer {
             "cucco_salvaje",
             "apocalipsis_zombie",
             "pykete",
-            "sombra_parpadeante"
+            "sombra_parpadeante",
+            "campeon_carmesi",
+            "campeon_toxico",
+            "campeon_abisal",
+            "campeon_dorado",
+            "campeon_espectral",
+            "carcelero_cadenas"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -449,6 +483,386 @@ public class Ruleta_Hardcore implements ModInitializer {
 
     private record HieloTemporal(ServerLevel level, BlockPos pos, BlockState prevState, long expiryTick) {}
     private static final Map<net.minecraft.core.GlobalPos, HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new HashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> EVOKER_TOTEM_CHUNK_COOLDOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static boolean puedeDropearTotemEvoker(ServerLevel level, BlockPos pos) {
+        long chunkKey = ((long) (pos.getX() >> 4) & 0xFFFFFFFFL) | (((long) (pos.getZ() >> 4) & 0xFFFFFFFFL) << 32);
+        long now = level.getGameTime();
+        Long last = EVOKER_TOTEM_CHUNK_COOLDOWN.get(chunkKey);
+        if (last != null && (now - last) < 12000L) {
+            return false;
+        }
+        EVOKER_TOTEM_CHUNK_COOLDOWN.put(chunkKey, now);
+        return true;
+    }
+
+    public static int[] obtenerSlotsMochilaMaldita(UUID uuid) {
+        List<Integer> pool = new ArrayList<>(27);
+        for (int i = 9; i <= 35; i++) {
+            pool.add(i);
+        }
+        long seed = uuid.getMostSignificantBits() ^ uuid.getLeastSignificantBits() ^ 0x52554C45544136L;
+        java.util.Collections.shuffle(pool, new java.util.Random(seed));
+        int[] res = new int[6];
+        for (int i = 0; i < 6; i++) {
+            res[i] = pool.get(i);
+        }
+        return res;
+    }
+
+    public static void aplicarMochilaMaldita(ServerPlayer sp) {
+        if (sp == null || !CursosActivos.isMochilaMaldita()) {
+            return;
+        }
+        GameType gm = sp.gameMode.getGameModeForPlayer();
+        if (gm == GameType.CREATIVE || gm == GameType.SPECTATOR) {
+            return;
+        }
+        int[] bloqueados = obtenerSlotsMochilaMaldita(sp.getUUID());
+        Set<Integer> setBloqueados = new HashSet<>();
+        for (int s : bloqueados) {
+            setBloqueados.add(s);
+        }
+        var inv = sp.getInventory();
+        boolean changed = false;
+
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (!setBloqueados.contains(i) && inv.getItem(i).is(CADENA_VACIO)) {
+                inv.setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (sp.containerMenu != null && sp.containerMenu.getCarried().is(CADENA_VACIO)) {
+            sp.containerMenu.setCarried(ItemStack.EMPTY);
+            changed = true;
+        }
+
+        for (int slotIdx : bloqueados) {
+            ItemStack actual = inv.getItem(slotIdx);
+            if (!actual.is(CADENA_VACIO)) {
+                if (!actual.isEmpty()) {
+                    ItemStack copy = actual.copy();
+                    inv.setItem(slotIdx, ItemStack.EMPTY);
+                    boolean movido = false;
+                    for (int j = 0; j <= 35; j++) {
+                        if (setBloqueados.contains(j)) continue;
+                        if (inv.getItem(j).isEmpty()) {
+                            inv.setItem(j, copy);
+                            movido = true;
+                            break;
+                        }
+                    }
+                    if (!movido) {
+                        sp.drop(copy, false, net.minecraft.util.Prediction.SERVER_ONLY);
+                    }
+                }
+                inv.setItem(slotIdx, new ItemStack(CADENA_VACIO));
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            sp.inventoryMenu.broadcastChanges();
+        }
+    }
+
+    public static void removerCadenasVacio(ServerPlayer sp) {
+        if (sp == null) return;
+        var inv = sp.getInventory();
+        boolean changed = false;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(CADENA_VACIO)) {
+                inv.setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (sp.containerMenu != null && sp.containerMenu.getCarried().is(CADENA_VACIO)) {
+            sp.containerMenu.setCarried(ItemStack.EMPTY);
+            changed = true;
+        }
+        if (changed) {
+            sp.inventoryMenu.broadcastChanges();
+        }
+    }
+
+    public static void aplicarMochilaMalditaATodos(MinecraftServer srv) {
+        if (srv == null || !CursosActivos.isMochilaMaldita()) return;
+        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+            aplicarMochilaMaldita(sp);
+        }
+    }
+
+    public static void limpiarCadenasVacioTodos(MinecraftServer srv) {
+        if (srv == null) return;
+        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+            removerCadenasVacio(sp);
+        }
+    }
+
+    public static boolean esElegibleCampeonCaos(Mob mob) {
+        if (mob == null || !(mob instanceof net.minecraft.world.entity.monster.Enemy)) {
+            return false;
+        }
+        if (mob instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon
+                || mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+                || mob instanceof net.minecraft.world.entity.monster.warden.Warden
+                || mob instanceof FrogzillaEntity
+                || mob instanceof MimicEntity
+                || mob instanceof HombreRocaEntity
+                || mob instanceof CarceleroCadenasEntity
+                || mob instanceof ElderGuardian) {
+            return false;
+        }
+        if (mob instanceof ColosoRuinaAccessor col && col.ruleta$isColosoRuina()) {
+            return false;
+        }
+        if (mob instanceof GhastDemoniacoAccessor gh && gh.ruleta$isGhastDemoniaco()) {
+            return false;
+        }
+        if (mob instanceof NigromanteAccessor nig && nig.ruleta$isNigromante()) {
+            return false;
+        }
+        for (String tag : mob.entityTags()) {
+            if (tag.startsWith("oguh_") || tag.startsWith("evento_oguh")
+                    || tag.equals("alucinacion_cordura") || tag.equals("pesadilla_materializada")
+                    || tag.equals("coloso_ruina") || tag.equals("ghast_demoniaco")
+                    || tag.equals("nigromante_criptas") || tag.equals("creeper_termonuclear")
+                    || tag.equals("creeper_cosmico") || tag.equals("creeper_antimateria")
+                    || tag.equals("creeper_fantasma") || tag.equals("creeper_atomico")
+                    || tag.equals("creeper_avispon") || tag.equals("creeper_escondido")
+                    || tag.equals("mini_multicreeper")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void intentarSpawnearCarcelero(ServerLevel level, Mob spawnerMob) {
+        if (!CursosActivos.isCarceleroDeCadenas() || level == null || spawnerMob == null) {
+            return;
+        }
+        if (!(spawnerMob instanceof net.minecraft.world.entity.monster.Enemy)) {
+            return;
+        }
+        boolean valido = false;
+        if (level.dimension().equals(Level.OVERWORLD)) {
+            long dayTime = ((level.getOverworldClockTime() % 24000L) + 24000L) % 24000L;
+            if (dayTime >= 12500L && dayTime <= 23500L) {
+                valido = true;
+            }
+        }
+        var sm = level.structureManager();
+        BlockPos pos = spawnerMob.blockPosition();
+        if (!valido && level.dimension().equals(Level.OVERWORLD)) {
+            if (sm.getStructureWithPieceAt(pos, h -> h.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.STRONGHOLD)).isValid()) {
+                valido = true;
+            }
+        } else if (!valido && level.dimension().equals(Level.NETHER)) {
+            if (sm.getStructureWithPieceAt(pos, h -> h.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.FORTRESS)
+                    || h.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.BASTION_REMNANT)).isValid()) {
+                valido = true;
+            }
+        }
+        if (!valido || ThreadLocalRandom.current().nextFloat() >= 0.02F) {
+            return;
+        }
+        var cercanos = level.getEntitiesOfClass(CarceleroCadenasEntity.class, spawnerMob.getBoundingBox().inflate(48.0), Entity::isAlive);
+        if (!cercanos.isEmpty()) {
+            return;
+        }
+        CarceleroCadenasEntity carcelero = CARCELERO_CADENAS.create(level, EntitySpawnReason.NATURAL);
+        if (carcelero != null) {
+            carcelero.snapTo(spawnerMob.getX(), spawnerMob.getY(), spawnerMob.getZ(), spawnerMob.getYRot(), 0.0F);
+            level.addFreshEntity(carcelero);
+        }
+    }
+
+    public static byte sortearTierCampeonCaos() {
+        int roll = ThreadLocalRandom.current().nextInt(100);
+        if (roll < 28) return 1;
+        if (roll < 52) return 2;
+        if (roll < 74) return 3;
+        if (roll < 88) return 4;
+        return 5;
+    }
+
+    public static void configurarCampeonCaos(Mob mob, byte tier) {
+        if (mob == null || tier < 1 || tier > 5) return;
+        if (mob instanceof CampeonCaosAccessor acc) {
+            acc.ruleta$setCampeonTier(tier);
+        }
+        mob.addTag("campeon_caos");
+        var scaleAttr = mob.getAttribute(Attributes.SCALE);
+        if (scaleAttr != null) {
+            scaleAttr.setBaseValue(scaleAttr.getBaseValue() * 1.25);
+        }
+        var hpAttr = mob.getAttribute(Attributes.MAX_HEALTH);
+        if (hpAttr != null) {
+            double nuevaHp = Math.max(80.0, hpAttr.getBaseValue() * 2.5);
+            hpAttr.setBaseValue(nuevaHp);
+            mob.setHealth((float) nuevaHp);
+        }
+        var dmgAttr = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (dmgAttr != null) {
+            dmgAttr.setBaseValue(dmgAttr.getBaseValue() * 1.55);
+        }
+        var armorAttr = mob.getAttribute(Attributes.ARMOR);
+        if (armorAttr != null) {
+            armorAttr.setBaseValue(armorAttr.getBaseValue() + 10.0);
+        }
+        var kbAttr = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (kbAttr != null) {
+            kbAttr.setBaseValue(Math.min(1.0, kbAttr.getBaseValue() + 0.60));
+        }
+        if (tier == 5) {
+            var spdAttr = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (spdAttr != null) {
+                spdAttr.setBaseValue(spdAttr.getBaseValue() * 1.40);
+            }
+        }
+    }
+
+    public static void tickCampeonCaos(Mob mob, ServerLevel level, byte tier) {
+        if (mob == null || !mob.isAlive() || !(mob instanceof CampeonCaosAccessor acc)) {
+            return;
+        }
+        long now = level.getGameTime();
+        if (now % 9 == 0) {
+            int colorRgb = switch (tier) {
+                case 1 -> 0xFF2E38;
+                case 2 -> 0x39FF14;
+                case 3 -> 0xA23BFF;
+                case 4 -> 0xFFD000;
+                case 5 -> 0x6CEEFF;
+                default -> 0xFFFFFF;
+            };
+            level.sendParticles(
+                    new net.minecraft.core.particles.DustParticleOptions(colorRgb, 0.65F),
+                    mob.getX(), mob.getY() + 0.15, mob.getZ(),
+                    1, 0.30, 0.12, 0.30, 0.01
+            );
+        }
+
+        if (!(mob.getTarget() instanceof ServerPlayer target) || !target.isAlive() || target.isSpectator()) {
+            return;
+        }
+
+        if (tier == 3 && (now - acc.ruleta$getUltimoHabilidadCampeonTick()) >= 120L) {
+            acc.ruleta$setUltimoHabilidadCampeonTick(now);
+            double distSq = mob.distanceToSqr(target);
+            if (distSq <= 64.0) {
+                Vec3 cur = target.getDeltaMovement();
+                target.setDeltaMovement(cur.x, 1.15, cur.z);
+                target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(target));
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), target.getY() + 0.5, target.getZ(), 18, 0.3, 0.4, 0.3, 0.12);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.SHULKER_TELEPORT, SoundSource.HOSTILE, 1.0f, 0.7f);
+            } else if (distSq <= 576.0) {
+                Vec3 pull = mob.position().subtract(target.position()).normalize().scale(1.45);
+                target.setDeltaMovement(pull.x, Math.max(0.38, pull.y + 0.3), pull.z);
+                target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(target));
+                level.sendParticles(ParticleTypes.PORTAL, target.getX(), target.getY() + 1.0, target.getZ(), 20, 0.3, 0.5, 0.3, 0.15);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0f, 0.6f);
+            }
+        } else if (tier == 5) {
+            if (now <= acc.ruleta$getFaseIntangibleHastaTick()) {
+                mob.setInvisible(true);
+            } else {
+                if (mob.isInvisible() && !mob.hasEffect(MobEffects.INVISIBILITY)) {
+                    mob.setInvisible(false);
+                }
+                if ((now - acc.ruleta$getUltimoHabilidadCampeonTick()) >= 140L) {
+                    acc.ruleta$setUltimoHabilidadCampeonTick(now);
+                    acc.ruleta$setFaseIntangibleHastaTick(now + 40L);
+                    Vec3 look = target.getLookAngle();
+                    Vec3 behind = target.position().subtract(new Vec3(look.x, 0.0, look.z).normalize().scale(2.2));
+                    mob.teleportTo(behind.x, target.getY(), behind.z);
+                    level.sendParticles(ParticleTypes.SOUL, mob.getX(), mob.getY() + 1.0, mob.getZ(), 18, 0.35, 0.5, 0.35, 0.05);
+                    level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 1.1f, 1.4f);
+                }
+            }
+        }
+    }
+
+    public static void activarRevivirDorado(Mob mob, ServerLevel level) {
+        mob.setHealth(Math.max(1.0f, mob.getMaxHealth() * 0.75f));
+        mob.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 2400, 1));
+        mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 2400, 1));
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, mob.getX(), mob.getY() + 1.0, mob.getZ(), 45, 0.6, 0.8, 0.6, 0.35);
+        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.TOTEM_USE, SoundSource.HOSTILE, 1.5f, 1.0f);
+        for (ServerPlayer sp : level.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(7.0))) {
+            if (sp.isAlive() && !sp.isSpectator()) {
+                Vec3 push = sp.position().subtract(mob.position());
+                double len = Math.max(0.1, push.horizontalDistance());
+                sp.setDeltaMovement(push.x / len * 1.4, 0.55, push.z / len * 1.4);
+                sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(sp));
+            }
+        }
+    }
+
+    public static void dropearLootCampeonCaos(Mob mob, ServerLevel level, Player killer, byte tier) {
+        if (mob == null || level == null || killer == null) return;
+        int baseXp = mob.getExperienceReward(level, killer);
+        if (baseXp > 0) {
+            ExperienceOrb.award(level, mob.position(), baseXp * 4);
+        }
+        var rng = ThreadLocalRandom.current();
+        switch (tier) {
+            case 1 -> {
+                int totems = rng.nextFloat() < 0.35f ? 2 : 1;
+                for (int i = 0; i < totems; i++) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.TOTEM_OF_UNDYING));
+                }
+                mob.spawnAtLocation(level, new ItemStack(Items.GOLDEN_APPLE, 2 + rng.nextInt(3)));
+            }
+            case 2 -> {
+                var enchRegistry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+                int choice = rng.nextInt(6);
+                var key = switch (choice) {
+                    case 0 -> Enchantments.MENDING;
+                    case 1 -> Enchantments.PROTECTION;
+                    case 2 -> Enchantments.SHARPNESS;
+                    case 3 -> Enchantments.UNBREAKING;
+                    case 4 -> Enchantments.LOOTING;
+                    default -> Enchantments.EFFICIENCY;
+                };
+                int lvl = switch (choice) {
+                    case 0 -> 1;
+                    case 1 -> 4;
+                    case 2, 5 -> 5;
+                    default -> 3;
+                };
+                ItemStack book = EnchantmentHelper.createBook(new EnchantmentInstance(enchRegistry.getOrThrow(key), lvl));
+                mob.spawnAtLocation(level, book);
+                mob.spawnAtLocation(level, new ItemStack(Items.DIAMOND, 3 + rng.nextInt(3)));
+                mob.spawnAtLocation(level, new ItemStack(Items.EXPERIENCE_BOTTLE, 6));
+            }
+            case 3 -> {
+                if (rng.nextFloat() < 0.40f) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.NETHERITE_INGOT, 1));
+                } else {
+                    mob.spawnAtLocation(level, new ItemStack(Items.ANCIENT_DEBRIS, 2 + rng.nextInt(2)));
+                }
+                if (rng.nextFloat() < 0.30f) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1));
+                }
+            }
+            case 4 -> {
+                mob.spawnAtLocation(level, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                if (rng.nextFloat() < 0.45f) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                }
+            }
+            case 5 -> {
+                mob.spawnAtLocation(level, new ItemStack(Items.TOTEM_OF_UNDYING, 2));
+                float bonus = rng.nextFloat();
+                if (bonus < 0.15f) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.NETHER_STAR, 1));
+                } else if (bonus < 0.40f) {
+                    mob.spawnAtLocation(level, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                }
+            }
+        }
+    }
 
     public record VorticeAntimateria(ServerLevel level, double x, double y, double z, long tickFin) {}
     private static final List<VorticeAntimateria> VORTICES_ANTIMATERIA = new ArrayList<>();
@@ -464,6 +878,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(MIMIC, MimicEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(HOMBRE_ROCA, HombreRocaEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(FROGZILLA, FrogzillaEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(CARCELERO_CADENAS, CarceleroCadenasEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -723,6 +1138,10 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("impuestodesangre").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "impuestodesangre")))
                     .then(Commands.literal("intolerancialactea").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "intolerancialactea")))
                     .then(Commands.literal("ghastsdemoniacos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "ghastsdemoniacos")))
+                    .then(Commands.literal("adiosgranjas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "adiosgranjas")))
+                    .then(Commands.literal("mochilamaldita").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "mochilamaldita")))
+                    .then(Commands.literal("campeonesdelcaos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "campeonesdelcaos")))
+                    .then(Commands.literal("carcelerodecadenas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "carcelerodecadenas")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
                     .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
@@ -886,6 +1305,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ULTIMO_AURA_BRUJA_REFLEJANTE.clear();
                         BERSERKER_SALTO_ACTIVO.clear();
                         restaurarTodoHieloTemporal();
+                        EVOKER_TOTEM_CHUNK_COOLDOWN.clear();
+                        limpiarCadenasVacioTodos(srv);
                         CORDURA_JUGADOR.clear();
                         ULTIMA_BAJADA_CORDURA.clear();
                         ULTIMO_SONIDO_CORDURA.clear();
@@ -1354,6 +1775,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 }
                 sincronizarVidasJugador(player);
                 ControlledSpectatorServerManager.onPlayerJoin(player, server);
+                aplicarMochilaMaldita(player);
 
                 for (ServerPlayer existing : server.getPlayerList().getPlayers()) {
                     if (existing != player && existing instanceof VidasJugadorAccessor existingAccessor) {
@@ -1587,6 +2009,9 @@ public class Ruleta_Hardcore implements ModInitializer {
             long currentTick = server.getTickCount();
             MomentoOguhServerManager.tick(server);
             ControlledSpectatorServerManager.tick(server);
+            if (CursosActivos.isMochilaMaldita() && currentTick % 20 == 0) {
+                aplicarMochilaMalditaATodos(server);
+            }
 
             // Tareas programadas (animaciones y eventos diferidos)
             if (!TAREAS_PROGRAMADAS.isEmpty()) {
@@ -6324,6 +6749,53 @@ public class Ruleta_Hardcore implements ModInitializer {
                     mobNombre = "§8§l👁 Sombra Parpadeante 👁";
                 }
             }
+            case "campeon_carmesi" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "zombie")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Zombie zombie) {
+                    configurarCampeonCaos(zombie, (byte) 1);
+                    entity = zombie;
+                    mobNombre = "§4§l⚡ Campeón Carmesí";
+                }
+            }
+            case "campeon_toxico" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "zombie")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Zombie zombie) {
+                    configurarCampeonCaos(zombie, (byte) 2);
+                    entity = zombie;
+                    mobNombre = "§a§l☣ Campeón Tóxico";
+                }
+            }
+            case "campeon_abisal" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "zombie")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Zombie zombie) {
+                    configurarCampeonCaos(zombie, (byte) 3);
+                    entity = zombie;
+                    mobNombre = "§5§l✦ Campeón Abisal";
+                }
+            }
+            case "campeon_dorado" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "zombie")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Zombie zombie) {
+                    configurarCampeonCaos(zombie, (byte) 4);
+                    entity = zombie;
+                    mobNombre = "§6§l☀ Campeón Dorado";
+                }
+            }
+            case "campeon_espectral" -> {
+                EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("minecraft", "zombie")).orElse(null);
+                if (type != null && type.create(level, EntitySpawnReason.COMMAND) instanceof Zombie zombie) {
+                    configurarCampeonCaos(zombie, (byte) 5);
+                    entity = zombie;
+                    mobNombre = "§b§l👻 Campeón Espectral";
+                }
+            }
+            case "carcelero_cadenas" -> {
+                CarceleroCadenasEntity carcelero = CARCELERO_CADENAS.create(level, EntitySpawnReason.COMMAND);
+                if (carcelero != null) {
+                    entity = carcelero;
+                    mobNombre = "§8§l⛓ El Carcelero de Cadenas";
+                }
+            }
             default -> {
                 source.sendFailure(Component.literal("§c[PermaRuleta] Tipo de mob desconocido: " + tipo));
                 return 0;
@@ -7944,6 +8416,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         CatalogoCastigos.reiniciar();
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
+        CarceleroCadenasEntity.limpiarEncadenados();
         limpiarBossBars();
         proximoTickGiroAutomaticoPermitido = 0L;
         TICKS_EXPOSICION_NIEVE.clear();
@@ -7992,6 +8465,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         BERSERKER_SALTO_ACTIVO.clear();
         ULTIMO_IMPUESTO_SANGRE.clear();
         HIELO_TEMPORAL_NIGROMANTE.clear();
+        EVOKER_TOTEM_CHUNK_COOLDOWN.clear();
         RITUALES_REVIVIR_ACTIVOS.clear();
     }
 

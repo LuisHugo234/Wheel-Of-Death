@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ruleta_hardcore:item/cadena_vacio"
+  }
+}
