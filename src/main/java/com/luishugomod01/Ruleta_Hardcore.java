@@ -8,6 +8,7 @@ import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
 import com.luishugomod01.entity.RocaProyectilEntity;
+import com.luishugomod01.entity.ZoglinDemoledorEntity;
 import com.luishugomod01.item.CadenaVacioItem;
 import com.luishugomod01.item.CorazonDoradoItem;
 import com.luishugomod01.item.CorazonRojoItem;
@@ -434,6 +435,22 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(DELFIN_TORPEDO_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> ZOGLIN_DEMOLEDOR_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "zoglin_demoledor")
+    );
+
+    public static final EntityType<ZoglinDemoledorEntity> ZOGLIN_DEMOLEDOR = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            ZOGLIN_DEMOLEDOR_KEY,
+            EntityType.Builder.of(ZoglinDemoledorEntity::new, MobCategory.MONSTER)
+                    .sized(1.85F, 1.85F)
+                    .eyeHeight(1.38F)
+                    .fireImmune()
+                    .clientTrackingRange(10)
+                    .build(ZOGLIN_DEMOLEDOR_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -470,7 +487,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             "campeon_espectral",
             "carcelero_cadenas",
             "bleaze",
-            "delfin_torpedo"
+            "delfin_torpedo",
+            "zoglin_demoledor"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -665,6 +683,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || mob instanceof CarceleroCadenasEntity
                 || mob instanceof BleazeEntity
                 || mob instanceof DelfinTorpedoEntity
+                || mob instanceof ZoglinDemoledorEntity
                 || mob instanceof ElderGuardian) {
             return false;
         }
@@ -729,6 +748,44 @@ public class Ruleta_Hardcore implements ModInitializer {
         if (carcelero != null) {
             carcelero.snapTo(spawnerMob.getX(), spawnerMob.getY(), spawnerMob.getZ(), spawnerMob.getYRot(), 0.0F);
             level.addFreshEntity(carcelero);
+        }
+    }
+
+    public static void intentarSpawnearZoglinDemoledor(ServerLevel level, Mob spawnerMob) {
+        if (!CursosActivos.isZoglinDemoledor() || level == null || spawnerMob == null) {
+            return;
+        }
+        if (!(spawnerMob instanceof net.minecraft.world.entity.monster.Enemy)) {
+            return;
+        }
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        long dayTime = ((level.getOverworldClockTime() % 24000L) + 24000L) % 24000L;
+        boolean validoTiempo = (dayTime >= 12500L && dayTime <= 23500L) || level.isThundering();
+        if (!validoTiempo) {
+            return;
+        }
+        var biome = level.getBiome(spawnerMob.blockPosition());
+        boolean biomaSalvaje = biome.is(net.minecraft.world.level.biome.Biomes.DARK_FOREST)
+                || biome.is(net.minecraft.world.level.biome.Biomes.SWAMP)
+                || biome.is(net.minecraft.world.level.biome.Biomes.MANGROVE_SWAMP)
+                || biome.is(net.minecraft.world.level.biome.Biomes.OLD_GROWTH_PINE_TAIGA)
+                || biome.is(net.minecraft.world.level.biome.Biomes.OLD_GROWTH_SPRUCE_TAIGA)
+                || biome.is(net.minecraft.world.level.biome.Biomes.BADLANDS)
+                || biome.is(net.minecraft.world.level.biome.Biomes.ERODED_BADLANDS)
+                || biome.is(net.minecraft.world.level.biome.Biomes.WOODED_BADLANDS);
+        if (!biomaSalvaje || ThreadLocalRandom.current().nextFloat() >= 0.025F) {
+            return;
+        }
+        var cercanos = level.getEntitiesOfClass(ZoglinDemoledorEntity.class, spawnerMob.getBoundingBox().inflate(96.0), Entity::isAlive);
+        if (!cercanos.isEmpty()) {
+            return;
+        }
+        ZoglinDemoledorEntity zoglin = ZOGLIN_DEMOLEDOR.create(level, EntitySpawnReason.NATURAL);
+        if (zoglin != null) {
+            zoglin.snapTo(spawnerMob.getX(), spawnerMob.getY(), spawnerMob.getZ(), spawnerMob.getYRot(), 0.0F);
+            level.addFreshEntity(zoglin);
         }
     }
 
@@ -1060,6 +1117,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(CARCELERO_CADENAS, CarceleroCadenasEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(BLEAZE, BleazeEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(DELFIN_TORPEDO, DelfinTorpedoEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(ZOGLIN_DEMOLEDOR, ZoglinDemoledorEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -7074,6 +7132,13 @@ public class Ruleta_Hardcore implements ModInitializer {
                 if (delfin != null) {
                     entity = delfin;
                     mobNombre = "§c§l🐬 Delfín Torpedo";
+                }
+            }
+            case "zoglin_demoledor" -> {
+                ZoglinDemoledorEntity zoglin = ZOGLIN_DEMOLEDOR.create(level, EntitySpawnReason.COMMAND);
+                if (zoglin != null) {
+                    entity = zoglin;
+                    mobNombre = "§4§l🐗 Zoglin Demoledor";
                 }
             }
             default -> {

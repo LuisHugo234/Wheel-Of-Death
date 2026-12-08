@@ -472,6 +472,10 @@ public class CatalogoCastigos {
                 "Cofre trampa indistinguible de un cofre vanilla. Al recibir daño, intentar abrirlo o acercarse a menos de 2.5 bloques, despierta en postura cuadrúpeda arácnida y ataca con embestidas y mordidas de cepo (80 HP, 16 de daño y Lentitud III).",
                 (level, player) -> CursosActivos.activarMimic());
 
+        registrar("zoglindemoledor", NivelRuleta.NIVEL_5, "Zoglin Demoledor",
+                "Zoglin gigante blindado que aparece raramente de noche o tormenta en biomas salvajes del Overworld (Bosque Oscuro, Pantanos, Taiga Antigua y Badlands). Prepara embestidas demoledoras que destrozan vallas, hojas y puertas, y sus cornadas lanzan a los jugadores ~9 bloques por los aires.",
+                (level, player) -> CursosActivos.activarZoglinDemoledor());
+
         // --- NIVEL 6 ---
         registrar("permadeath", NivelRuleta.NIVEL_6, "PERMADEATH",
                 "Se elimina permanentemente la regeneración pasiva de vida natural.",

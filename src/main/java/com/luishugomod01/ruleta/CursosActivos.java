@@ -117,6 +117,7 @@ public class CursosActivos {
     private static volatile boolean nigromanteCriptas         = false;
     private static volatile boolean creeperFantasma           = false;
     private static volatile boolean mimic                     = false;
+    private static volatile boolean zoglinDemoledor           = false;
 
     // Nivel 6
     private static volatile boolean permadeath                = false;
@@ -403,6 +404,9 @@ public class CursosActivos {
     public static void activarMimic() { mimic = true; }
     public static boolean isMimic() { return mimic; }
 
+    public static void activarZoglinDemoledor() { zoglinDemoledor = true; }
+    public static boolean isZoglinDemoledor() { return zoglinDemoledor; }
+
     // --- Nivel 5 ---
     public static void activarIntrusosCalavericos() { intrusosCalavericos = true; }
     public static boolean isIntrusosCalavericos() { return intrusosCalavericos; }
@@ -555,7 +559,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze;
+                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -674,6 +678,7 @@ public class CursosActivos {
         if (campeonesDelCaos) ids.add("campeonesdelcaos");
         if (carceleroDeCadenas) ids.add("carcelerodecadenas");
         if (bleaze) ids.add("bleaze");
+        if (zoglinDemoledor) ids.add("zoglindemoledor");
         return ids;
     }
 
@@ -798,6 +803,7 @@ public class CursosActivos {
             case "campeonesdelcaos" -> activarCampeonesDelCaos();
             case "carcelerodecadenas" -> activarCarceleroDeCadenas();
             case "bleaze" -> activarBleaze();
+            case "zoglindemoledor" -> activarZoglinDemoledor();
         }
     }
 
@@ -1133,6 +1139,9 @@ public class CursosActivos {
         if (delfinesTorpedo) {
             lista.add(Component.literal("  §3🐬 DELFINES TORPEDO:§r En océanos y ríos profundos aparecen delfines torpedo que fijan al jugador, embisten en línea recta y detonan con la potencia de un Creeper."));
         }
+        if (zoglinDemoledor) {
+            lista.add(Component.literal("  §4🐗 ZOGLIN DEMOLEDOR:§r Coloso blindado nocturno y de tormenta en biomas salvajes que embiste destrozando obstáculos y lanza por los aires de una cornada."));
+        }
         if (mochilaMaldita) {
             lista.add(Component.literal("  §5⛓ MOCHILA MALDITA:§r 6 slots de tu inventario quedan sellados permanentemente por Cadenas del Vacío inamovibles."));
         }
@@ -1256,6 +1265,7 @@ public class CursosActivos {
         if (nigromanteCriptas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "El Nigromante de las Criptas", "Stray con báculo de hielo que congela el suelo con un rayo e invoca mini-strays con hachas."));
         if (creeperFantasma) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Creeper Fantasma", "Creeper espectral con manta translúcida que flota estilo Vex, atraviesa bloques e inmune a proyectiles."));
         if (mimic) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Mimic", "Cofres trampa indistinguibles de un cofre normal que despiertan en forma arácnida al acercarse (80 HP, 16 daño y Lentitud III)."));
+        if (zoglinDemoledor) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Zoglin Demoledor", "Zoglin gigante blindado en biomas salvajes nocturnos/tormentosos que embiste destrozando obstáculos y lanza ~9 bloques por los aires."));
 
         // Nivel 6
         if (permadeath) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "PERMADEATH", "Se elimina permanentemente la regeneración natural de salud."));
@@ -1394,6 +1404,7 @@ public class CursosActivos {
         campeonesDelCaos = false;
         carceleroDeCadenas = false;
         bleaze = false;
+        zoglinDemoledor = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;

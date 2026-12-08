@@ -27,6 +27,8 @@ import com.luishugomod01.client.carcelero.CarceleroCadenasModel;
 import com.luishugomod01.client.carcelero.CarceleroCadenasRenderer;
 import com.luishugomod01.client.delfin.DelfinTorpedoModel;
 import com.luishugomod01.client.delfin.DelfinTorpedoRenderer;
+import com.luishugomod01.client.zoglin.ZoglinDemoledorModel;
+import com.luishugomod01.client.zoglin.ZoglinDemoledorRenderer;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.frogzilla.FrogzillaModel;
 import com.luishugomod01.client.frogzilla.FrogzillaRenderer;
@@ -93,6 +95,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(CarceleroCadenasModel.LAYER_LOCATION, CarceleroCadenasModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(BleazeModel.LAYER_LOCATION, BleazeModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(DelfinTorpedoModel.LAYER_LOCATION, DelfinTorpedoModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(ZoglinDemoledorModel.LAYER_LOCATION, ZoglinDemoledorModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(AngelRevivirModel.LAYER_LOCATION, AngelRevivirModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(RitualRevivirVfxModel.LAYER_LOCATION, RitualRevivirVfxModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(CreeperAtomicoModel.LAYER_LOCATION, CreeperAtomicoModel::createBodyLayer);
@@ -106,6 +109,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         EntityRendererRegistry.register(Ruleta_Hardcore.BLEAZE, BleazeRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.BLEAZE_ORBE, BleazeOrbeRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.DELFIN_TORPEDO, DelfinTorpedoRenderer::new);
+        EntityRendererRegistry.register(Ruleta_Hardcore.ZOGLIN_DEMOLEDOR, ZoglinDemoledorRenderer::new);
 
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("frogzilla_devour_hud"),
