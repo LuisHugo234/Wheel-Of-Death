@@ -1,0 +1,765 @@
+{
+	"meta": {
+		"format_version": "4.10",
+		"model_format": "modded_entity",
+		"box_uv": true
+	},
+	"name": "delfin_torpedo",
+	"model_identifier": "delfin_torpedo",
+	"modded_entity_version": "1.17_mojmap",
+	"modded_entity_flip_y": true,
+	"visible_box": [
+		2,
+		2,
+		0
+	],
+	"variable_placeholders": "",
+	"resolution": {
+		"width": 64,
+		"height": 64
+	},
+	"elements": [
+		{
+			"name": "warhead_collar",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-2.5,
+				2.0,
+				-13.0
+			],
+			"to": [
+				2.5,
+				6.0,
+				-11.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-2.5,
+				2.0,
+				-13.0
+			],
+			"uv_offset": [
+				26,
+				19
+			],
+			"uuid": "91037d4f-f7b1-40dd-9257-28b8923fd48b"
+		},
+		{
+			"name": "warhead_body",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-2.0,
+				2.5,
+				-16.0
+			],
+			"to": [
+				2.0,
+				5.5,
+				-13.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-2.0,
+				2.5,
+				-16.0
+			],
+			"uv_offset": [
+				26,
+				25
+			],
+			"uuid": "c627c63b-6505-4dcd-837c-18880ee1e1ce"
+		},
+		{
+			"name": "warhead_tip",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-1.0,
+				3.0,
+				-17.8
+			],
+			"to": [
+				1.0,
+				5.0,
+				-15.8
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-1.0,
+				3.0,
+				-17.8
+			],
+			"uv_offset": [
+				40,
+				25
+			],
+			"uuid": "2a525f4a-8fe7-4d55-953d-fcb860cdada3"
+		},
+		{
+			"name": "head_skull",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-3.5,
+				1.8,
+				-11.0
+			],
+			"to": [
+				3.5,
+				7.8,
+				-5.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-3.5,
+				1.8,
+				-11.0
+			],
+			"uv_offset": [
+				0,
+				19
+			],
+			"uuid": "eadcff53-478a-47ad-8586-e2598ad470dd"
+		},
+		{
+			"name": "dorsal_base",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-1.0,
+				8.2,
+				0.0
+			],
+			"to": [
+				1.0,
+				12.2,
+				3.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-1.0,
+				8.2,
+				0.0
+			],
+			"uv_offset": [
+				40,
+				0
+			],
+			"uuid": "ac9036b5-e679-4b7c-b3e0-db3e85d59f81"
+		},
+		{
+			"name": "dorsal_tip",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-0.5,
+				11.7,
+				1.2
+			],
+			"to": [
+				0.5,
+				13.7,
+				4.2
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-0.5,
+				11.7,
+				1.2
+			],
+			"uv_offset": [
+				50,
+				0
+			],
+			"uuid": "7649f056-9897-45cf-a500-56b8ea71a798"
+		},
+		{
+			"name": "left_fin_box",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				4.0,
+				2.3,
+				-3.5
+			],
+			"to": [
+				10.0,
+				3.3,
+				-0.5
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				4.0,
+				2.3,
+				-3.5
+			],
+			"uv_offset": [
+				40,
+				8
+			],
+			"uuid": "8034df73-f3d4-418f-8dd0-1b449164608a"
+		},
+		{
+			"name": "right_fin_box",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-10.0,
+				2.3,
+				-3.5
+			],
+			"to": [
+				-4.0,
+				3.3,
+				-0.5
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-10.0,
+				2.3,
+				-3.5
+			],
+			"uv_offset": [
+				40,
+				8
+			],
+			"uuid": "6e8f1558-d438-47e9-8570-8312ee023182"
+		},
+		{
+			"name": "prop_hub",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-1.0,
+				3.2,
+				18.6
+			],
+			"to": [
+				1.0,
+				5.2,
+				20.6
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-1.0,
+				3.2,
+				18.6
+			],
+			"uv_offset": [
+				40,
+				13
+			],
+			"uuid": "93f9fc8d-8cf1-44c8-a94a-e401672b04f5"
+		},
+		{
+			"name": "prop_blade_v",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-0.5,
+				2.2,
+				19.1
+			],
+			"to": [
+				0.5,
+				6.2,
+				20.1
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-0.5,
+				2.2,
+				19.1
+			],
+			"uv_offset": [
+				48,
+				13
+			],
+			"uuid": "53bd13f9-2325-41d6-9e97-0c6398e4ea7e"
+		},
+		{
+			"name": "prop_blade_h",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-2.0,
+				3.7,
+				19.1
+			],
+			"to": [
+				2.0,
+				4.7,
+				20.1
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-2.0,
+				3.7,
+				19.1
+			],
+			"uv_offset": [
+				40,
+				18
+			],
+			"uuid": "33eb4563-e4e9-439c-8fca-2d004da37e22"
+		},
+		{
+			"name": "tail_fluke_box",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-5.0,
+				3.7,
+				15.0
+			],
+			"to": [
+				5.0,
+				4.7,
+				19.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-5.0,
+				3.7,
+				15.0
+			],
+			"uv_offset": [
+				16,
+				41
+			],
+			"uuid": "22f000e6-2279-4a9f-929b-e0488b36d3e8"
+		},
+		{
+			"name": "tail_tip_box",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-1.5,
+				2.9,
+				12.5
+			],
+			"to": [
+				1.5,
+				5.9,
+				17.5
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-1.5,
+				2.9,
+				12.5
+			],
+			"uv_offset": [
+				0,
+				41
+			],
+			"uuid": "ac83798d-019c-4d2a-93c7-144fa351d735"
+		},
+		{
+			"name": "tail_base_box",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-2.5,
+				2.6,
+				7.0
+			],
+			"to": [
+				2.5,
+				6.6,
+				13.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-2.5,
+				2.6,
+				7.0
+			],
+			"uv_offset": [
+				0,
+				31
+			],
+			"uuid": "b235988c-a58b-4f77-8827-38b27ecb361a"
+		},
+		{
+			"name": "hull",
+			"box_uv": true,
+			"rescale": false,
+			"locked": false,
+			"from": [
+				-4.0,
+				1.5,
+				-5.0
+			],
+			"to": [
+				4.0,
+				8.5,
+				7.0
+			],
+			"autouv": 0,
+			"color": 0,
+			"origin": [
+				-4.0,
+				1.5,
+				-5.0
+			],
+			"uv_offset": [
+				0,
+				0
+			],
+			"uuid": "acc866e2-3512-4255-9ff8-e3e501d18ecc"
+		}
+	],
+	"outliner": [
+		{
+			"name": "root",
+			"origin": [
+				0,
+				0,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			],
+			"bedrock_binding": "",
+			"uuid": "7a0a015c-6789-4cbc-8859-54d8795acec9",
+			"export": true,
+			"mirror_uv": false,
+			"isOpen": true,
+			"locked": false,
+			"visibility": true,
+			"autouv": 0,
+			"children": [
+				{
+					"name": "body",
+					"origin": [
+						0,
+						4.8,
+						0.0
+					],
+					"rotation": [
+						0,
+						0,
+						0
+					],
+					"bedrock_binding": "",
+					"uuid": "fbf737ad-c906-4289-9575-108cbf20ce16",
+					"export": true,
+					"mirror_uv": false,
+					"isOpen": true,
+					"locked": false,
+					"visibility": true,
+					"autouv": 0,
+					"children": [
+						"acc866e2-3512-4255-9ff8-e3e501d18ecc",
+						{
+							"name": "head",
+							"origin": [
+								0,
+								4.8,
+								-5.0
+							],
+							"rotation": [
+								0,
+								0,
+								0
+							],
+							"bedrock_binding": "",
+							"uuid": "50cc5b23-89ca-4d45-93a9-a318b45a6419",
+							"export": true,
+							"mirror_uv": false,
+							"isOpen": true,
+							"locked": false,
+							"visibility": true,
+							"autouv": 0,
+							"children": [
+								"eadcff53-478a-47ad-8586-e2598ad470dd",
+								{
+									"name": "snout_warhead",
+									"origin": [
+										0,
+										4.0,
+										-11.0
+									],
+									"rotation": [
+										0,
+										0,
+										0
+									],
+									"bedrock_binding": "",
+									"uuid": "7178cfb5-8ca5-42e6-b9fc-a6e55a92cf79",
+									"export": true,
+									"mirror_uv": false,
+									"isOpen": true,
+									"locked": false,
+									"visibility": true,
+									"autouv": 0,
+									"children": [
+										"91037d4f-f7b1-40dd-9257-28b8923fd48b",
+										"c627c63b-6505-4dcd-837c-18880ee1e1ce",
+										"2a525f4a-8fe7-4d55-953d-fcb860cdada3"
+									]
+								}
+							]
+						},
+						{
+							"name": "dorsal_fin",
+							"origin": [
+								0,
+								8.2,
+								0.0
+							],
+							"rotation": [
+								35,
+								0,
+								0
+							],
+							"bedrock_binding": "",
+							"uuid": "2d8a24b8-7cec-4d80-bb0d-3de860fcc1ee",
+							"export": true,
+							"mirror_uv": false,
+							"isOpen": true,
+							"locked": false,
+							"visibility": true,
+							"autouv": 0,
+							"children": [
+								"ac9036b5-e679-4b7c-b3e0-db3e85d59f81",
+								"7649f056-9897-45cf-a500-56b8ea71a798"
+							]
+						},
+						{
+							"name": "left_fin",
+							"origin": [
+								4.0,
+								2.8,
+								-2.0
+							],
+							"rotation": [
+								0,
+								30,
+								22
+							],
+							"bedrock_binding": "",
+							"uuid": "fa147d29-c742-4339-bb54-4cbfbb9f90c4",
+							"export": true,
+							"mirror_uv": false,
+							"isOpen": true,
+							"locked": false,
+							"visibility": true,
+							"autouv": 0,
+							"children": [
+								"8034df73-f3d4-418f-8dd0-1b449164608a"
+							]
+						},
+						{
+							"name": "right_fin",
+							"origin": [
+								-4.0,
+								2.8,
+								-2.0
+							],
+							"rotation": [
+								0,
+								-30,
+								-22
+							],
+							"bedrock_binding": "",
+							"uuid": "5c08a82f-2888-4169-a273-8fa9bc73dec9",
+							"export": true,
+							"mirror_uv": false,
+							"isOpen": true,
+							"locked": false,
+							"visibility": true,
+							"autouv": 0,
+							"children": [
+								"6e8f1558-d438-47e9-8570-8312ee023182"
+							]
+						},
+						{
+							"name": "tail_base",
+							"origin": [
+								0,
+								4.6,
+								7.0
+							],
+							"rotation": [
+								0,
+								0,
+								0
+							],
+							"bedrock_binding": "",
+							"uuid": "028301d2-3c9e-4adc-8e84-2b5bbbd32316",
+							"export": true,
+							"mirror_uv": false,
+							"isOpen": true,
+							"locked": false,
+							"visibility": true,
+							"autouv": 0,
+							"children": [
+								"b235988c-a58b-4f77-8827-38b27ecb361a",
+								{
+									"name": "tail_tip",
+									"origin": [
+										0,
+										4.4,
+										12.5
+									],
+									"rotation": [
+										0,
+										0,
+										0
+									],
+									"bedrock_binding": "",
+									"uuid": "1f2807a8-92b2-4934-8a4a-6d20e8c19ab4",
+									"export": true,
+									"mirror_uv": false,
+									"isOpen": true,
+									"locked": false,
+									"visibility": true,
+									"autouv": 0,
+									"children": [
+										"ac83798d-019c-4d2a-93c7-144fa351d735",
+										{
+											"name": "tail_fluke",
+											"origin": [
+												0,
+												4.2,
+												16.5
+											],
+											"rotation": [
+												0,
+												0,
+												0
+											],
+											"bedrock_binding": "",
+											"uuid": "43c76c5c-ba64-49c0-bdc2-d8b52512c0ca",
+											"export": true,
+											"mirror_uv": false,
+											"isOpen": true,
+											"locked": false,
+											"visibility": true,
+											"autouv": 0,
+											"children": [
+												"22f000e6-2279-4a9f-929b-e0488b36d3e8"
+											]
+										},
+										{
+											"name": "propeller",
+											"origin": [
+												0,
+												4.2,
+												19.6
+											],
+											"rotation": [
+												0,
+												0,
+												0
+											],
+											"bedrock_binding": "",
+											"uuid": "d2b11c3e-22b7-4229-b787-e6ec8bdd9b4a",
+											"export": true,
+											"mirror_uv": false,
+											"isOpen": true,
+											"locked": false,
+											"visibility": true,
+											"autouv": 0,
+											"children": [
+												"93f9fc8d-8cf1-44c8-a94a-e401672b04f5",
+												"53bd13f9-2325-41d6-9e97-0c6398e4ea7e",
+												"33eb4563-e4e9-439c-8fca-2d004da37e22"
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"textures": [
+		{
+			"path": "src\\main\\resources\\assets\\ruleta_hardcore\\textures\\entity\\delfin_torpedo.png",
+			"name": "delfin_torpedo.png",
+			"folder": "entity",
+			"namespace": "ruleta_hardcore",
+			"id": "0",
+			"width": 64,
+			"height": 64,
+			"uv_width": 64,
+			"uv_height": 64,
+			"particle": false,
+			"use_as_default": true,
+			"layers_enabled": false,
+			"sync_to_project": "",
+			"render_mode": "default",
+			"render_sides": "auto",
+			"frame_time": 1,
+			"frame_order_type": "loop",
+			"frame_order": "",
+			"frame_interpolate": false,
+			"visible": true,
+			"saved": true,
+			"uuid": "e218f6dc-0325-4c33-a5ef-7180ccd7511e",
+			"source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAEFklEQVR4nO2aS0wTQRiA/93MAXkIGigUBYSIhEca9AIGMB40JsSLGmJiggdN1MTHRfSg8WIiBxMPciImnDQmxKgHiW8vKPiKAQmlIokNBSmvRF5FTtbMlIHZ7ux2d2lh290v2e7O/P9Md/55/TM7AuikeM/BoJq8una/avr7LdcFMEhZVT3572n/MAlP+tyCkh7WUZKziEZeZP7PBLmSU9PJRcOUvPx8ck1N+slFw2ZEBIuDwOQ48suDmc4CKK2sXo2srAZP7yf8JOmOEr2QDukKGKXuIILFQZAg4Bqe9Llh4PNzXelEsDgIErRmE8YALMfO3uT6IO9ftPOiNfkBCOKI5ZE/qiCII+iUtuEGSNuSTe6LC7OSMGXE5yP3LIdTEl6L+4uR+AIKLYM1EvYhInUHIafQperbh5NbWKoqH/N6IJqMe/sMrx20gMJrb63ozY9dQ6hR7KqRVNRQX9eKYcY7zxFZzr5W3cZCOXlF4MjZBnOzMzDY+wEKSnYTQdKmFEmYEpifUc0Q58cyPNgDJZW1sPQ3IAlvTs+AyfHfmg2gBC08fdZrBIR/8IuEQ1+YvnS4ISLBpmHzouHwOK01Hx7v/zVAwt++j4ERRPyDW8B6sxH/yUNovHRL1yDo7u9TlZdXuHS9wJtnfCdG6yDIdgGM7i6Qp3OjIpIBYrHxgQvZ8fQteT585AC5N99+siI3MvhRBCNbX2rbXpG2vLwPd8ryffxuWqbX1DYjsDVM+7qzqGxFhxrh2tWjho2A1IR0hM7O2wUTIz8l0xyvprU4PFWX/3Fit3LiQrONvGCdMs2WjlYwigjrxOvm3KDDWaTYqh5cXJKEsa6afrQQweKIYHGQ1kWP0oIn3hH0LoaMws7nA/WrKzzMne6vEt22mSnZiH7hxl2SpudLNwl3vWoXTLcYmtfo1/u8o2AWEF68YL+dRYvfz0uz1oUNj5pDx7kt9HRGVlCptRgaA5JHQ47G4vZVRyMSetK8LHUFzwST4J6wBJ65OYmswekEKnvk968UDvNj+U6bfrRB9EFPwY2kIYVOS5IVPpJMqa93QXRAdXW1gK9w1EZ57AXy0gz1fVRM0x8IAKSF7hUpKYqy9UbQsxZoOHFSptfc1BjTLatYg9SE7KAW7a0zsyCCxRHB4ohgcZCaMFH7vaa1QC7nA4iejx6x/qARLVCxay93K5u3/6+kqzb/mx0RLA7aUbC6t8c+u/vlLUBJN55bgMCLZMeFU+ev6PL6lA4xaD3UYOSQg6nOB3iWP1UvzMq3ujGp6ZlgJlCsMjZbQdfNANMxOMVhagOUMSc41E5xRDrvo2Q49pRHLMYEgecIsU5QJOcnXhweTY4QhXWCePJ4nvZU/QCeD8CTJ5IBbGxsbGxsbGxsbGxsbGzAevwHuW+4IDA8T7oAAAAASUVORK5CYII="
+		},
+		{
+			"path": "src\\main\\resources\\assets\\ruleta_hardcore\\textures\\entity\\delfin_torpedo_eyes.png",
+			"name": "delfin_torpedo_eyes.png",
+			"folder": "entity",
+			"namespace": "ruleta_hardcore",
+			"id": "1",
+			"width": 64,
+			"height": 64,
+			"uv_width": 64,
+			"uv_height": 64,
+			"particle": false,
+			"use_as_default": false,
+			"layers_enabled": false,
+			"sync_to_project": "",
+			"render_mode": "default",
+			"render_sides": "auto",
+			"frame_time": 1,
+			"frame_order_type": "loop",
+			"frame_order": "",
+			"frame_interpolate": false,
+			"visible": true,
+			"saved": true,
+			"uuid": "1707c7bf-5aef-4513-9510-30e6c8b3fc0e",
+			"source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAANUlEQVR4nO3LMQ0AMAwEsQcTOuUPJ1VANEtt6cZLAAAAAAAAgK/0qZ5ePwAAAAAAAAAAQDZdrL4Jvb0uXZ0AAAAASUVORK5CYII="
+		}
+	]
+}

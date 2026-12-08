@@ -14,5 +14,6 @@
   "item.ruleta_hardcore.cadena_vacio": "Void Chain",
   "entity.ruleta_hardcore.carcelero_cadenas": "Chain Jailer",
   "entity.ruleta_hardcore.bleaze": "Bleaze",
-  "entity.ruleta_hardcore.bleaze_orbe": "Orbe de Bleaze"
+  "entity.ruleta_hardcore.bleaze_orbe": "Orbe de Bleaze",
+  "entity.ruleta_hardcore.delfin_torpedo": "Delfín Torpedo"
 }

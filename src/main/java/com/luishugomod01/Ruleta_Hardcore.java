@@ -3,6 +3,7 @@ package com.luishugomod01;
 import com.luishugomod01.entity.BleazeEntity;
 import com.luishugomod01.entity.BleazeOrbeEntity;
 import com.luishugomod01.entity.CarceleroCadenasEntity;
+import com.luishugomod01.entity.DelfinTorpedoEntity;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
@@ -418,6 +419,21 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(BLEAZE_ORBE_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> DELFIN_TORPEDO_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "delfin_torpedo")
+    );
+
+    public static final EntityType<DelfinTorpedoEntity> DELFIN_TORPEDO = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            DELFIN_TORPEDO_KEY,
+            EntityType.Builder.of(DelfinTorpedoEntity::new, MobCategory.MONSTER)
+                    .sized(0.95F, 0.65F)
+                    .eyeHeight(0.32F)
+                    .clientTrackingRange(10)
+                    .build(DELFIN_TORPEDO_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -453,7 +469,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             "campeon_dorado",
             "campeon_espectral",
             "carcelero_cadenas",
-            "bleaze"
+            "bleaze",
+            "delfin_torpedo"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -647,6 +664,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || mob instanceof HombreRocaEntity
                 || mob instanceof CarceleroCadenasEntity
                 || mob instanceof BleazeEntity
+                || mob instanceof DelfinTorpedoEntity
                 || mob instanceof ElderGuardian) {
             return false;
         }
@@ -947,6 +965,41 @@ public class Ruleta_Hardcore implements ModInitializer {
         }
     }
 
+    private static void intentarSpawnDelfinTorpedo(ServerLevel level, ServerPlayer player) {
+        var cercanos = level.getEntitiesOfClass(DelfinTorpedoEntity.class, player.getBoundingBox().inflate(64.0), Entity::isAlive);
+        if (cercanos.size() >= 3) {
+            return;
+        }
+        if (ThreadLocalRandom.current().nextFloat() >= 0.22F) {
+            return;
+        }
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+            double dist = 16.0 + ThreadLocalRandom.current().nextDouble() * 22.0;
+            int sx = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
+            int sz = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
+            int sy = Math.clamp((int) Math.floor(player.getY()) + ThreadLocalRandom.current().nextInt(-6, 5), level.getMinY() + 2, level.getMaxY() - 2);
+            BlockPos pos = new BlockPos(sx, sy, sz);
+            var biome = level.getBiome(pos);
+            boolean esOceanoORio = biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+                    || biome.is(net.minecraft.tags.BiomeTags.IS_DEEP_OCEAN)
+                    || biome.is(net.minecraft.tags.BiomeTags.IS_RIVER);
+            if (!esOceanoORio) {
+                continue;
+            }
+            if (!level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                    || !level.getFluidState(pos.below()).is(net.minecraft.tags.FluidTags.WATER)) {
+                continue;
+            }
+            DelfinTorpedoEntity delfin = DELFIN_TORPEDO.create(level, EntitySpawnReason.NATURAL);
+            if (delfin != null) {
+                delfin.snapTo(sx + 0.5, sy + 0.2, sz + 0.5, ThreadLocalRandom.current().nextFloat() * 360.0F, 0.0F);
+                level.addFreshEntity(delfin);
+                return;
+            }
+        }
+    }
+
     private static void intentarSpawnBleaze(ServerLevel level, ServerPlayer player) {
         var cercanos = level.getEntitiesOfClass(BleazeEntity.class, player.getBoundingBox().inflate(80.0), Entity::isAlive);
         if (cercanos.size() >= 2) {
@@ -1006,6 +1059,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(FROGZILLA, FrogzillaEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(CARCELERO_CADENAS, CarceleroCadenasEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(BLEAZE, BleazeEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(DELFIN_TORPEDO, DelfinTorpedoEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -1266,6 +1320,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("intolerancialactea").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "intolerancialactea")))
                     .then(Commands.literal("ghastsdemoniacos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "ghastsdemoniacos")))
                     .then(Commands.literal("adiosgranjas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "adiosgranjas")))
+                    .then(Commands.literal("delfinestorpedo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "delfinestorpedo")))
                     .then(Commands.literal("mochilamaldita").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "mochilamaldita")))
                     .then(Commands.literal("campeonesdelcaos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "campeonesdelcaos")))
                     .then(Commands.literal("carcelerodecadenas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "carcelerodecadenas")))
@@ -2207,6 +2262,15 @@ public class Ruleta_Hardcore implements ModInitializer {
                         if (sp.getX() * sp.getX() + sp.getZ() * sp.getZ() > 700.0 * 700.0) {
                             intentarSpawnBleaze(sLvl, sp);
                         }
+                    }
+                }
+            }
+            if (CursosActivos.isDelfinesTorpedo() && currentTick % 140 == 0) {
+                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                    if (!sp.isAlive() || sp.isCreative() || sp.isSpectator()) continue;
+                    ServerLevel sLvl = (ServerLevel) sp.level();
+                    if (sLvl.dimension().equals(Level.OVERWORLD) && sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        intentarSpawnDelfinTorpedo(sLvl, sp);
                     }
                 }
             }
@@ -5463,6 +5527,9 @@ public class Ruleta_Hardcore implements ModInitializer {
             if (mountType != null) {
                 Entity created = mountType.create(level, EntitySpawnReason.JOCKEY);
                 if (created instanceof Mob mount) {
+                    if (mountType == getDolphinType()) {
+                        mount.addTag("montura_acuatica_delfin");
+                    }
                     mount.snapTo(drowned.getX(), drowned.getY(), drowned.getZ(), drowned.getYRot(), 0.0f);
                     mount.finalizeSpawn(level, level.getCurrentDifficultyAt(drowned.blockPosition()), EntitySpawnReason.JOCKEY, null);
                     level.addFreshEntity(mount);
@@ -7000,6 +7067,13 @@ public class Ruleta_Hardcore implements ModInitializer {
                     bleaze.addTag("bleaze_comando");
                     entity = bleaze;
                     mobNombre = "§b§l👁 Bleaze";
+                }
+            }
+            case "delfin_torpedo" -> {
+                DelfinTorpedoEntity delfin = DELFIN_TORPEDO.create(level, EntitySpawnReason.COMMAND);
+                if (delfin != null) {
+                    entity = delfin;
+                    mobNombre = "§c§l🐬 Delfín Torpedo";
                 }
             }
             default -> {

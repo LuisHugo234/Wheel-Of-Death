@@ -97,6 +97,7 @@ public class CursosActivos {
     private static volatile boolean impuestoDeSangre          = false;
     private static volatile boolean intoleranciaLactea        = false;
     private static volatile boolean adiosGranjas              = false;
+    private static volatile boolean delfinesTorpedo           = false;
 
     // Nivel 5
     private static volatile boolean intrusosCalavericos       = false;
@@ -396,6 +397,9 @@ public class CursosActivos {
     public static void activarAdiosGranjas() { adiosGranjas = true; }
     public static boolean isAdiosGranjas() { return adiosGranjas; }
 
+    public static void activarDelfinesTorpedo() { delfinesTorpedo = true; }
+    public static boolean isDelfinesTorpedo() { return delfinesTorpedo; }
+
     public static void activarMimic() { mimic = true; }
     public static boolean isMimic() { return mimic; }
 
@@ -551,7 +555,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze;
+                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -665,6 +669,7 @@ public class CursosActivos {
         if (intoleranciaLactea) ids.add("intolerancialactea");
         if (ghastsDemoniacos) ids.add("ghastsdemoniacos");
         if (adiosGranjas) ids.add("adiosgranjas");
+        if (delfinesTorpedo) ids.add("delfinestorpedo");
         if (mochilaMaldita) ids.add("mochilamaldita");
         if (campeonesDelCaos) ids.add("campeonesdelcaos");
         if (carceleroDeCadenas) ids.add("carcelerodecadenas");
@@ -788,6 +793,7 @@ public class CursosActivos {
             case "intolerancialactea" -> activarIntoleranciaLactea();
             case "ghastsdemoniacos" -> activarGhastsDemoniacos();
             case "adiosgranjas" -> activarAdiosGranjas();
+            case "delfinestorpedo" -> activarDelfinesTorpedo();
             case "mochilamaldita" -> activarMochilaMaldita();
             case "campeonesdelcaos" -> activarCampeonesDelCaos();
             case "carcelerodecadenas" -> activarCarceleroDeCadenas();
@@ -1122,7 +1128,10 @@ public class CursosActivos {
             lista.add(Component.literal("  §4🔥 GHASTS DEMONÍACOS:§r Ghasts gigantes patrullan el cielo del Overworld (Y=105..175) atacando a quienes suban a Y>=95 con ráfagas volcánicas dobles."));
         }
         if (adiosGranjas) {
-            lista.add(Component.literal("  §c🚫 ADIÓS GRANJAS:§r Gólems y Piglins Zombificados ya no dropean hierro ni oro, los Evokers tienen cooldown anti-granjas y los mobs sin combate directo de jugador no dan loot ni XP."));
+            lista.add(Component.literal("  §c🚫 ADIÓS GRANJAS:§r Gólems y Piglins Zombificados ya no dropean hierro ni oro, los Evokers tienen cooldown anti-granjas, los lepismas no sueltan XP y los mobs sin combate directo de jugador no dan loot ni XP."));
+        }
+        if (delfinesTorpedo) {
+            lista.add(Component.literal("  §3🐬 DELFINES TORPEDO:§r En océanos y ríos profundos aparecen delfines torpedo que fijan al jugador, embisten en línea recta y detonan con la potencia de un Creeper."));
         }
         if (mochilaMaldita) {
             lista.add(Component.literal("  §5⛓ MOCHILA MALDITA:§r 6 slots de tu inventario quedan sellados permanentemente por Cadenas del Vacío inamovibles."));
@@ -1226,7 +1235,8 @@ public class CursosActivos {
         if (plagaFungica) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Plaga Fúngica", "En las islas champiñón aparecen mobs hostiles de día y noche con efectos potenciados."));
         if (impuestoDeSangre) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Impuesto de Sangre", "4+ aldeanos encerrados en 24 bloques invocan patrullas con Pillagers de Escopeta, Illusioner y Ravager."));
         if (intoleranciaLactea) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Intolerancia Láctea", "Beber cubos de leche deja de curar efectos negativos y solo provoca Náuseas por 5 segundos."));
-        if (adiosGranjas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Adiós Granjas", "Anula granjas de hierro, oro, tótems, experiencia/drops AFK y descuentos infinitos de aldeanos."));
+        if (adiosGranjas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Adiós Granjas", "Anula granjas de hierro, oro, tótems, XP de lepismas, experiencia/drops AFK y descuentos infinitos de aldeanos."));
+        if (delfinesTorpedo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(4, "Delfines Torpedo", "Delfines torpedo hostiles en océanos y ríos profundos que fijan objetivos, se lanzan en línea recta y explotan al impacto."));
 
         // Nivel 5
         if (intrusosCalavericos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Intrusos Calavéricos", "Wither Skeletons con armadura de diamante y Filo V aparecen de noche."));
@@ -1379,6 +1389,7 @@ public class CursosActivos {
         intoleranciaLactea = false;
         ghastsDemoniacos = false;
         adiosGranjas = false;
+        delfinesTorpedo = false;
         mochilaMaldita = false;
         campeonesDelCaos = false;
         carceleroDeCadenas = false;

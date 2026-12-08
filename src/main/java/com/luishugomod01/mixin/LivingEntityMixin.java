@@ -775,6 +775,9 @@ public abstract class LivingEntityMixin {
                 return;
             }
             if (self instanceof Monster || self instanceof Enemy) {
+                if (self instanceof Silverfish) {
+                    self.skipDropExperience();
+                }
                 if (!recienteJugador || (muertePasiva && !golpeDirectoJugador)) {
                     self.skipDropExperience();
                     ci.cancel();
@@ -792,6 +795,10 @@ public abstract class LivingEntityMixin {
     private void ruleta$cancelCreeperEscondidoXp(CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self.entityTags().contains("creeper_escondido")) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (CursosActivos.isAdiosGranjas() && self instanceof Silverfish) {
             cir.setReturnValue(false);
             return;
         }

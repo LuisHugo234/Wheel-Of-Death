@@ -396,8 +396,12 @@ public class CatalogoCastigos {
                 (level, player) -> CursosActivos.activarIntoleranciaLactea());
 
         registrar("adiosgranjas", NivelRuleta.NIVEL_4, "Adiós Granjas",
-                "Gólems y Piglins Zombificados dejan de soltar hierro y oro, los Evokers tienen cooldown anti-granja, las granjas AFK de mobs no dan loot ni XP y se anulan los descuentos masivos de aldeanos.",
+                "Gólems y Piglins Zombificados dejan de soltar hierro y oro, los Evokers tienen cooldown anti-granja, los lepismas no sueltan XP, las granjas AFK de mobs no dan loot ni XP y se anulan los descuentos masivos de aldeanos.",
                 (level, player) -> CursosActivos.activarAdiosGranjas());
+
+        registrar("delfinestorpedo", NivelRuleta.NIVEL_4, "Delfines Torpedo",
+                "En océanos y ríos profundos aparecen delfines torpedo hostiles que fijan al jugador con sonar, salen disparados en línea recta y explotan al tocar jugador, bloque o pez con la potencia de un Creeper.",
+                (level, player) -> CursosActivos.activarDelfinesTorpedo());
 
         // --- NIVEL 5 ---
         registrar("intrusoscalavericos", NivelRuleta.NIVEL_5, "Intrusos Calavéricos",
