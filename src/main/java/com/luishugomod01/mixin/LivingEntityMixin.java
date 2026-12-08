@@ -138,6 +138,13 @@ public abstract class LivingEntityMixin {
             cir.setReturnValue(false);
             return;
         }
+        if (CursosActivos.isSenorDeLaDesolacion()
+                && self instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+                && (damageSource.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+                        || damageSource.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING))) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (damageSource.getEntity() instanceof ServerPlayer attacker) {
             MomentoOguhServerManager.registrarRuidoAtaque(attacker);
         }
@@ -249,6 +256,15 @@ public abstract class LivingEntityMixin {
     @Inject(method = "hurtServer", at = @At("RETURN"))
     private void ruleta$efectosPostGolpe(ServerLevel level, DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
+
+        if (CursosActivos.isCieloHostil() && cir.getReturnValueZ()
+                && amount > 0.0F
+                && self instanceof ServerPlayer sp
+                && !sp.isCreative() && !sp.isSpectator()
+                && sp.isFallFlying()
+                && (damageSource.getEntity() != null || damageSource.getDirectEntity() != null)) {
+            Ruleta_Hardcore.deshabilitarElytrasCieloHostil(sp, 160);
+        }
 
         if (CursosActivos.isCuccosSalvajes() && cir.getReturnValueZ()
                 && self instanceof Chicken chicken && damageSource.getEntity() instanceof Player) {
@@ -875,6 +891,14 @@ public abstract class LivingEntityMixin {
         if (CursosActivos.isAnomaliaGravitacional() && self instanceof ServerPlayer sp
                 && sp.level().dimension().equals(Level.END)) {
             sp.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false, true));
+        }
+    }
+
+    @Inject(method = "canGlide", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearPlaneoCieloHostil(CallbackInfoReturnable<Boolean> cir) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self instanceof ServerPlayer sp && Ruleta_Hardcore.tieneElytrasBloqueadasCieloHostil(sp.getUUID())) {
+            cir.setReturnValue(false);
         }
     }
 }

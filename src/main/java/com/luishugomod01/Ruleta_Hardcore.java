@@ -518,6 +518,8 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, Integer> RAYOS_IMPACTADOS = new HashMap<>();
     private static final Map<UUID, Integer> BLOQUEO_ESCUDO_BLEAZE = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_AVISO_ESCUDO_BLEAZE = new HashMap<>();
+    private static final Map<UUID, Integer> BLOQUEO_ELYTRA_CIELO_HOSTIL = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, java.util.Deque<Long>> HISTORIAL_COHETES_CIELO_HOSTIL = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> JUGADORES_SUELO_PREVIO = new HashMap<>();
     private static final Map<UUID, Long> DESESTABILIZACION_HOGLIN_EXPIRY = new HashMap<>();
     private static final Map<UUID, Boolean> COLOSAL_SUELO_PREVIO = new HashMap<>();
@@ -1022,6 +1024,27 @@ public class Ruleta_Hardcore implements ModInitializer {
         }
     }
 
+    public static boolean tieneElytrasBloqueadasCieloHostil(UUID uuid) {
+        return uuid != null && BLOQUEO_ELYTRA_CIELO_HOSTIL.getOrDefault(uuid, 0) > 0;
+    }
+
+    public static void deshabilitarElytrasCieloHostil(ServerPlayer sp, int ticks) {
+        if (sp == null || ticks <= 0 || sp.isCreative() || sp.isSpectator()) {
+            return;
+        }
+        BLOQUEO_ELYTRA_CIELO_HOSTIL.put(sp.getUUID(), Math.max(ticks, BLOQUEO_ELYTRA_CIELO_HOSTIL.getOrDefault(sp.getUUID(), 0)));
+        if (sp.isFallFlying()) {
+            sp.stopFallFlying();
+        }
+        sp.getCooldowns().addCooldown(Items.ELYTRA.getDefaultInstance(), ticks);
+        if (sp.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, sp.getX(), sp.getY() + 1.0, sp.getZ(), 10, 0.35, 0.35, 0.35, 0.03);
+            serverLevel.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 1.0, sp.getZ(), 8, 0.3, 0.3, 0.3, 0.04);
+            serverLevel.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                    SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.9F, 0.85F);
+        }
+    }
+
     private static void intentarSpawnDelfinTorpedo(ServerLevel level, ServerPlayer player) {
         var cercanos = level.getEntitiesOfClass(DelfinTorpedoEntity.class, player.getBoundingBox().inflate(64.0), Entity::isAlive);
         if (cercanos.size() >= 3) {
@@ -1383,6 +1406,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("campeonesdelcaos").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "campeonesdelcaos")))
                     .then(Commands.literal("carcelerodecadenas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "carcelerodecadenas")))
                     .then(Commands.literal("bleaze").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "bleaze")))
+                    .then(Commands.literal("cielohostil").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "cielohostil")))
+                    .then(Commands.literal("senordeladesolacion").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "senordeladesolacion")))
+                    .then(Commands.literal("eldragondelabismo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "eldragondelabismo")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
                     .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
@@ -1679,6 +1705,41 @@ public class Ruleta_Hardcore implements ModInitializer {
                         }
                     }
                     return InteractionResult.FAIL;
+                }
+                if (held.is(Items.FIREWORK_ROCKET)
+                        && CursosActivos.isCieloHostil()
+                        && sp.isFallFlying()
+                        && !sp.isCreative()
+                        && !sp.isSpectator()
+                        && world instanceof ServerLevel serverLevel) {
+                    if (ThreadLocalRandom.current().nextFloat() < 0.15F) {
+                        held.shrink(1);
+                        serverLevel.explode(null, sp.getX(), sp.getY() + 0.8, sp.getZ(), 1.6F, false, Level.ExplosionInteraction.NONE);
+                        serverLevel.sendParticles(ParticleTypes.EXPLOSION, sp.getX(), sp.getY() + 0.9, sp.getZ(), 3, 0.25, 0.25, 0.25, 0.02);
+                        serverLevel.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 0.9, sp.getZ(), 12, 0.35, 0.35, 0.35, 0.06);
+                        serverLevel.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9F, 1.15F);
+                        Vec3 look = sp.getLookAngle();
+                        Vec3 currentVel = sp.getDeltaMovement();
+                        sp.setDeltaMovement(currentVel.x - look.x * 0.45, Math.min(currentVel.y, 0.0) - 0.18, currentVel.z - look.z * 0.45);
+                        sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(sp));
+                        deshabilitarElytrasCieloHostil(sp, 160);
+                        return InteractionResult.FAIL;
+                    }
+                    long now = serverLevel.getGameTime();
+                    var deque = HISTORIAL_COHETES_CIELO_HOSTIL.computeIfAbsent(sp.getUUID(), k -> new java.util.ArrayDeque<>());
+                    while (!deque.isEmpty() && now - deque.peekFirst() > 100L) {
+                        deque.pollFirst();
+                    }
+                    deque.addLast(now);
+                    if (deque.size() >= 3) {
+                        deque.clear();
+                        held.shrink(1);
+                        serverLevel.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.ITEM_BREAK.value(), SoundSource.PLAYERS, 0.7F, 0.8F);
+                        deshabilitarElytrasCieloHostil(sp, 160);
+                        return InteractionResult.FAIL;
+                    }
                 }
                 if (held.is(Items.ENDER_PEARL)
                         && CursosActivos.isCreepersEnPerla()
@@ -2010,6 +2071,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             DESESTABILIZACION_HOGLIN_EXPIRY.remove(uuid);
             JUGADORES_SUELO_PREVIO.remove(uuid);
             ULTIMO_AVISO_ESCUDO_BLEAZE.remove(uuid);
+            BLOQUEO_ELYTRA_CIELO_HOSTIL.remove(uuid);
+            HISTORIAL_COHETES_CIELO_HOSTIL.remove(uuid);
             if (BLOQUEO_ESCUDO_BLEAZE.containsKey(uuid)) {
                 RuletaPersistencia.guardar(server);
             }
@@ -2309,6 +2372,32 @@ public class Ruleta_Hardcore implements ModInitializer {
                     }
                     if (!sp.getCooldowns().isOnCooldown(Items.SHIELD.getDefaultInstance()) || rem % 20 == 0) {
                         aplicarCooldownEscudoBleaze(sp, rem);
+                    }
+                }
+            }
+            if (!BLOQUEO_ELYTRA_CIELO_HOSTIL.isEmpty()) {
+                var itElytra = BLOQUEO_ELYTRA_CIELO_HOSTIL.entrySet().iterator();
+                while (itElytra.hasNext()) {
+                    var entry = itElytra.next();
+                    ServerPlayer sp = server.getPlayerList().getPlayer(entry.getKey());
+                    if (sp == null || sp.hasDisconnected()) {
+                        continue;
+                    }
+                    int rem = entry.getValue() - 1;
+                    if (rem <= 0) {
+                        itElytra.remove();
+                        if (sp.level() instanceof ServerLevel sLvl) {
+                            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55F, 1.35F);
+                        }
+                        continue;
+                    }
+                    entry.setValue(rem);
+                    if (sp.isFallFlying()) {
+                        sp.stopFallFlying();
+                    }
+                    if (rem % 8 == 0 && sp.level() instanceof ServerLevel sLvl) {
+                        sLvl.sendParticles(ParticleTypes.SMOKE, sp.getX(), sp.getY() + 1.0, sp.getZ(), 2, 0.2, 0.2, 0.2, 0.01);
                     }
                 }
             }
@@ -8774,6 +8863,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         RAYOS_IMPACTADOS.clear();
         BLOQUEO_ESCUDO_BLEAZE.clear();
         ULTIMO_AVISO_ESCUDO_BLEAZE.clear();
+        BLOQUEO_ELYTRA_CIELO_HOSTIL.clear();
+        HISTORIAL_COHETES_CIELO_HOSTIL.clear();
         JUGADORES_SUELO_PREVIO.clear();
         DESESTABILIZACION_HOGLIN_EXPIRY.clear();
         COLOSAL_SUELO_PREVIO.clear();

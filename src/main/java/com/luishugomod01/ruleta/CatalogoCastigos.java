@@ -476,6 +476,10 @@ public class CatalogoCastigos {
                 "Zoglin gigante blindado que aparece raramente de noche o tormenta en biomas salvajes del Overworld (Bosque Oscuro, Pantanos, Taiga Antigua y Badlands). Prepara embestidas demoledoras que destrozan vallas, hojas y puertas, y sus cornadas lanzan a los jugadores ~9 bloques por los aires.",
                 (level, player) -> CursosActivos.activarZoglinDemoledor());
 
+        registrar("cielohostil", NivelRuleta.NIVEL_5, "Cielo Hostil",
+                "Al volar con Elytras, los cohetes de pólvora tienen 15% de probabilidad de detonar en tu espalda cortando el vuelo. Spamear 3 o más cohetes en 5 segundos o recibir daño en el aire sobrecalienta y deshabilita tus Elytras durante 8 segundos.",
+                (level, player) -> CursosActivos.activarCieloHostil());
+
         // --- NIVEL 6 ---
         registrar("permadeath", NivelRuleta.NIVEL_6, "PERMADEATH",
                 "Se elimina permanentemente la regeneración pasiva de vida natural.",
@@ -556,5 +560,13 @@ public class CatalogoCastigos {
         registrar("bleaze", NivelRuleta.NIVEL_6, "Bleaze",
                 "Sombra abisal que aparece sobre el vacío de las islas exteriores y End Cities del End; dispara un orbe de traslación que te teletransporta al vacío con Caída Lenta por 15s y bloquea tu escudo por 30s si lo paras.",
                 (level, player) -> CursosActivos.activarBleaze());
+
+        registrar("senordeladesolacion", NivelRuleta.NIVEL_6, "Señor de la Desolación",
+                "El Wither Boss pasa a 500 HP, es inmune a la asfixia en bloques (adiós techo del Nether), rompe bloques en un radio mayor si intentan encerrarlo y al bajar del 50% de vida entra en fase desatada invocando 4 Esqueletos Wither y disparando ráfagas de calaveras azules con Wither III y fuerte empuje.",
+                (level, player) -> CursosActivos.activarSenorDeLaDesolacion());
+
+        registrar("eldragondelabismo", NivelRuleta.NIVEL_6, "El Dragón del Abismo",
+                "El Ender Dragon pasa a 600 HP (x3), dispara ráfagas triples de bolas ácidas que dejan nubes con Wither II, cada Cristal del End roto descarga un rayo e invoca 2 Endermites o Phantoms de élite, y por debajo del 50% de vida entra en frenesí embistiendo más seguido y liberando una onda expansiva de empuje cada vez que aterriza en el portal.",
+                (level, player) -> CursosActivos.activarElDragonDelAbismo());
     }
 }

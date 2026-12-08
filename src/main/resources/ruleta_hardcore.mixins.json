@@ -28,7 +28,12 @@
 		"ProjectileMixin",
 		"ClearAllStatusEffectsConsumeEffectMixin",
 		"AbstractContainerMenuMixin",
-		"SlotMixin"
+		"SlotMixin",
+		"WitherBossMixin",
+		"WitherSkullMixin",
+		"EnderDragonMixin",
+		"DragonFireballMixin",
+		"EndCrystalMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

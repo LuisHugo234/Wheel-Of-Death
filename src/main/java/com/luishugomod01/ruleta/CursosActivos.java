@@ -118,6 +118,7 @@ public class CursosActivos {
     private static volatile boolean creeperFantasma           = false;
     private static volatile boolean mimic                     = false;
     private static volatile boolean zoglinDemoledor           = false;
+    private static volatile boolean cieloHostil               = false;
 
     // Nivel 6
     private static volatile boolean permadeath                = false;
@@ -137,6 +138,8 @@ public class CursosActivos {
     private static volatile boolean campeonesDelCaos          = false;
     private static volatile boolean carceleroDeCadenas        = false;
     private static volatile boolean bleaze                    = false;
+    private static volatile boolean senorDeLaDesolacion       = false;
+    private static volatile boolean elDragonDelAbismo         = false;
 
     // Estados dinámicos de eventos temporales (Luna de Sangre / Eclipse Solar)
     private static volatile boolean isBloodMoonActive         = false;
@@ -407,6 +410,9 @@ public class CursosActivos {
     public static void activarZoglinDemoledor() { zoglinDemoledor = true; }
     public static boolean isZoglinDemoledor() { return zoglinDemoledor; }
 
+    public static void activarCieloHostil() { cieloHostil = true; }
+    public static boolean isCieloHostil() { return cieloHostil; }
+
     // --- Nivel 5 ---
     public static void activarIntrusosCalavericos() { intrusosCalavericos = true; }
     public static boolean isIntrusosCalavericos() { return intrusosCalavericos; }
@@ -520,6 +526,12 @@ public class CursosActivos {
     public static void activarBleaze() { bleaze = true; }
     public static boolean isBleaze() { return bleaze; }
 
+    public static void activarSenorDeLaDesolacion() { senorDeLaDesolacion = true; }
+    public static boolean isSenorDeLaDesolacion() { return senorDeLaDesolacion; }
+
+    public static void activarElDragonDelAbismo() { elDragonDelAbismo = true; }
+    public static boolean isElDragonDelAbismo() { return elDragonDelAbismo; }
+
     public static void setBloodMoonActive(boolean active) { isBloodMoonActive = active; }
     public static boolean isBloodMoonActive() { return isBloodMoonActive; }
 
@@ -559,7 +571,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor;
+                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor || cieloHostil || senorDeLaDesolacion || elDragonDelAbismo;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -679,6 +691,9 @@ public class CursosActivos {
         if (carceleroDeCadenas) ids.add("carcelerodecadenas");
         if (bleaze) ids.add("bleaze");
         if (zoglinDemoledor) ids.add("zoglindemoledor");
+        if (cieloHostil) ids.add("cielohostil");
+        if (senorDeLaDesolacion) ids.add("senordeladesolacion");
+        if (elDragonDelAbismo) ids.add("eldragondelabismo");
         return ids;
     }
 
@@ -804,6 +819,9 @@ public class CursosActivos {
             case "carcelerodecadenas" -> activarCarceleroDeCadenas();
             case "bleaze" -> activarBleaze();
             case "zoglindemoledor" -> activarZoglinDemoledor();
+            case "cielohostil" -> activarCieloHostil();
+            case "senordeladesolacion" -> activarSenorDeLaDesolacion();
+            case "eldragondelabismo" -> activarElDragonDelAbismo();
         }
     }
 
@@ -1154,6 +1172,15 @@ public class CursosActivos {
         if (bleaze) {
             lista.add(Component.literal("  §b👁 BLEAZE:§r Sombra voladora en el vacío de las islas exteriores y End Cities; su orbe traslada al vacío con Caída Lenta 15s y bloquea escudos por 30s."));
         }
+        if (cieloHostil) {
+            lista.add(Component.literal("  §6🚀 CIELO HOSTIL:§r Cohetes en Elytras tienen 15% de detonar en tu espalda; spamear 3 en 5s o recibir daño aéreo deshabilita las Elytras 8s."));
+        }
+        if (senorDeLaDesolacion) {
+            lista.add(Component.literal("  §5☠ SEÑOR DE LA DESOLACIÓN:§r Wither Boss de 500 HP inmune a asfixia/encierros con fase desatada al 50% HP, Esqueletos Wither y ráfagas de calaveras azules."));
+        }
+        if (elDragonDelAbismo) {
+            lista.add(Component.literal("  §5🐉 EL DRAGÓN DEL ABISMO:§r Ender Dragon de 600 HP (x3) con ráfagas triples con Wither II, rayos/invocaciones de élite al romper cristales y frenesí con onda de empuje al aterrizar."));
+        }
         return lista;
     }
 
@@ -1266,6 +1293,7 @@ public class CursosActivos {
         if (creeperFantasma) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Creeper Fantasma", "Creeper espectral con manta translúcida que flota estilo Vex, atraviesa bloques e inmune a proyectiles."));
         if (mimic) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Mimic", "Cofres trampa indistinguibles de un cofre normal que despiertan en forma arácnida al acercarse (80 HP, 16 daño y Lentitud III)."));
         if (zoglinDemoledor) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Zoglin Demoledor", "Zoglin gigante blindado en biomas salvajes nocturnos/tormentosos que embiste destrozando obstáculos y lanza ~9 bloques por los aires."));
+        if (cieloHostil) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Cielo Hostil", "15% de detonación de cohetes en la espalda al volar; spamear 3 en 5s o recibir daño aéreo deshabilita las Elytras 8s."));
 
         // Nivel 6
         if (permadeath) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "PERMADEATH", "Se elimina permanentemente la regeneración natural de salud."));
@@ -1285,6 +1313,8 @@ public class CursosActivos {
         if (campeonesDelCaos) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Campeones del Caos", "6% de los mobs hostiles naturales aparecen como Campeones potenciados (Carmesí, Tóxico, Abisal, Dorado o Espectral) con botín y XP x5."));
         if (carceleroDeCadenas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Carcelero de Cadenas", "Coloso con jaula de hierro fundido que encadena a jugadores en 5 bloques, anula Ender Pearls y ejecuta golpes de yunque."));
         if (bleaze) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Bleaze", "Sombra abisal sobre el vacío de las End Cities; dispara orbes de traslación con Caída Lenta 15s y bloquea escudos por 30s."));
+        if (senorDeLaDesolacion) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Señor de la Desolación", "Wither Boss de 500 HP inmune a asfixia/encierros; al 50% HP invoca 4 Esqueletos Wither y dispara ráfagas de calaveras azules con Wither III."));
+        if (elDragonDelAbismo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Dragón del Abismo", "Ender Dragon de 600 HP (x3), ráfagas triples con Wither II, cristales con rayo + 2 élites y frenesí al 50% HP con onda expansiva al aterrizar."));
 
         return lista;
     }
@@ -1405,6 +1435,9 @@ public class CursosActivos {
         carceleroDeCadenas = false;
         bleaze = false;
         zoglinDemoledor = false;
+        cieloHostil = false;
+        senorDeLaDesolacion = false;
+        elDragonDelAbismo = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;
