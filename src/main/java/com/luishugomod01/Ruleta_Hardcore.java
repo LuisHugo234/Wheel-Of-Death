@@ -7,6 +7,7 @@ import com.luishugomod01.entity.DelfinTorpedoEntity;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
+import com.luishugomod01.entity.PhantomPesadillaEntity;
 import com.luishugomod01.entity.RocaProyectilEntity;
 import com.luishugomod01.entity.ZoglinDemoledorEntity;
 import com.luishugomod01.item.CadenaVacioItem;
@@ -451,6 +452,21 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(ZOGLIN_DEMOLEDOR_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> PHANTOM_PESADILLA_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "phantom_pesadilla")
+    );
+
+    public static final EntityType<PhantomPesadillaEntity> PHANTOM_PESADILLA = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            PHANTOM_PESADILLA_KEY,
+            EntityType.Builder.of(PhantomPesadillaEntity::new, MobCategory.MONSTER)
+                    .sized(1.05F, 0.55F)
+                    .eyeHeight(0.28F)
+                    .clientTrackingRange(10)
+                    .build(PHANTOM_PESADILLA_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -488,7 +504,10 @@ public class Ruleta_Hardcore implements ModInitializer {
             "carcelero_cadenas",
             "bleaze",
             "delfin_torpedo",
-            "zoglin_demoledor"
+            "zoglin_demoledor",
+            "phantom_oscuro",
+            "phantom_explosivo",
+            "phantom_somnifero"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -557,6 +576,14 @@ public class Ruleta_Hardcore implements ModInitializer {
     private record HieloTemporal(ServerLevel level, BlockPos pos, BlockState prevState, long expiryTick) {}
     private static final Map<net.minecraft.core.GlobalPos, HieloTemporal> HIELO_TEMPORAL_NIGROMANTE = new HashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<Long, Long> EVOKER_TOTEM_CHUNK_COOLDOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static final int DESCANSO_MAX_TICKS = 48000;
+    private static final Map<UUID, Integer> DESCANSO_PESADILLAS = new HashMap<>();
+    private static final Map<UUID, Integer> TICKS_CAMA_PESADILLAS = new HashMap<>();
+    private static final Set<UUID> AVISO_50_PESADILLAS = new HashSet<>();
+    private static final Set<UUID> AVISO_0_PESADILLAS = new HashSet<>();
+    private static final Map<UUID, Integer> COOLDOWN_OLEADA_PESADILLAS = new HashMap<>();
+    private static final Map<UUID, Long> BLOQUEO_SPRINT_SOMNIFERO = new HashMap<>();
 
     public static boolean puedeDropearTotemEvoker(ServerLevel level, BlockPos pos) {
         long chunkKey = ((long) (pos.getX() >> 4) & 0xFFFFFFFFL) | (((long) (pos.getZ() >> 4) & 0xFFFFFFFFL) << 32);
@@ -686,6 +713,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || mob instanceof BleazeEntity
                 || mob instanceof DelfinTorpedoEntity
                 || mob instanceof ZoglinDemoledorEntity
+                || mob instanceof PhantomPesadillaEntity
                 || mob instanceof ElderGuardian) {
             return false;
         }
@@ -989,6 +1017,53 @@ public class Ruleta_Hardcore implements ModInitializer {
         return BLOQUEO_ESCUDO_BLEAZE;
     }
 
+    public static Map<UUID, Integer> getDescansoPesadillas() {
+        return DESCANSO_PESADILLAS;
+    }
+
+    public static int getDescansoPct(UUID id) {
+        if (!CursosActivos.isPesadillas() || id == null) {
+            return -1;
+        }
+        int ticks = Math.clamp(DESCANSO_PESADILLAS.getOrDefault(id, DESCANSO_MAX_TICKS), 0, DESCANSO_MAX_TICKS);
+        return Math.round((ticks * 100.0F) / (float) DESCANSO_MAX_TICKS);
+    }
+
+    public static void reiniciarDescansoJugador(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        UUID id = player.getUUID();
+        DESCANSO_PESADILLAS.put(id, DESCANSO_MAX_TICKS);
+        TICKS_CAMA_PESADILLAS.remove(id);
+        AVISO_50_PESADILLAS.remove(id);
+        AVISO_0_PESADILLAS.remove(id);
+        COOLDOWN_OLEADA_PESADILLAS.remove(id);
+        sincronizarEstadoPeligrosJugador(player);
+    }
+
+    public static void inicializarFlagsDescansoCargado(UUID id, int ticks) {
+        if (id == null) {
+            return;
+        }
+        int pct = Math.round((Math.clamp(ticks, 0, DESCANSO_MAX_TICKS) * 100.0F) / (float) DESCANSO_MAX_TICKS);
+        if (pct <= 50) {
+            AVISO_50_PESADILLAS.add(id);
+        }
+        if (ticks <= 0) {
+            AVISO_0_PESADILLAS.add(id);
+        }
+    }
+
+    public static void bloquearSprintSomnifero(ServerPlayer player, int ticks) {
+        if (player == null || ticks <= 0) {
+            return;
+        }
+        long expiry = player.level().getGameTime() + ticks;
+        BLOQUEO_SPRINT_SOMNIFERO.put(player.getUUID(), expiry);
+        player.setSprinting(false);
+    }
+
     public static boolean esEscudo(ItemStack stack) {
         return !stack.isEmpty() && (stack.is(Items.SHIELD) || stack.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS));
     }
@@ -1141,6 +1216,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(BLEAZE, BleazeEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(DELFIN_TORPEDO, DelfinTorpedoEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(ZOGLIN_DEMOLEDOR, ZoglinDemoledorEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(PHANTOM_PESADILLA, PhantomPesadillaEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -1407,6 +1483,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("carcelerodecadenas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "carcelerodecadenas")))
                     .then(Commands.literal("bleaze").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "bleaze")))
                     .then(Commands.literal("cielohostil").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "cielohostil")))
+                    .then(Commands.literal("pesadillas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "pesadillas")))
                     .then(Commands.literal("senordeladesolacion").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "senordeladesolacion")))
                     .then(Commands.literal("eldragondelabismo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "eldragondelabismo")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
@@ -1532,6 +1609,15 @@ public class Ruleta_Hardcore implements ModInitializer {
                                 int pct = IntegerArgumentType.getInteger(ctx, "porcentaje");
                                 return ejecutarSetCordura(ctx.getSource(), target, pct);
                             }))))
+                .then(Commands.literal("descanso")
+                    .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                    .then(Commands.argument("objetivo", EntityArgument.player())
+                        .then(Commands.argument("porcentaje", IntegerArgumentType.integer(0, 100))
+                            .executes(ctx -> {
+                                ServerPlayer target = EntityArgument.getPlayer(ctx, "objetivo");
+                                int pct = IntegerArgumentType.getInteger(ctx, "porcentaje");
+                                return ejecutarSetDescanso(ctx.getSource(), target, pct);
+                            }))))
                 .then(Commands.literal("vidas")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("agregar")
@@ -1578,6 +1664,13 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ULTIMA_BAJADA_CORDURA.clear();
                         ULTIMO_SONIDO_CORDURA.clear();
                         ULTIMA_ALUCINACION_CORDURA.clear();
+                        DESCANSO_PESADILLAS.clear();
+                        TICKS_CAMA_PESADILLAS.clear();
+                        AVISO_50_PESADILLAS.clear();
+                        AVISO_0_PESADILLAS.clear();
+                        COOLDOWN_OLEADA_PESADILLAS.clear();
+                        BLOQUEO_SPRINT_SOMNIFERO.clear();
+                        srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
                         sincronizarLunaSangreClientes(srv);
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
                         for (ServerLevel lvl : srv.getAllLevels()) {
@@ -4116,6 +4209,25 @@ public class Ruleta_Hardcore implements ModInitializer {
                 }
             }
 
+            if (!BLOQUEO_SPRINT_SOMNIFERO.isEmpty()) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    Long expiry = BLOQUEO_SPRINT_SOMNIFERO.get(player.getUUID());
+                    if (expiry != null) {
+                        if (player.level().getGameTime() < expiry) {
+                            if (player.isSprinting()) {
+                                player.setSprinting(false);
+                            }
+                        } else {
+                            BLOQUEO_SPRINT_SOMNIFERO.remove(player.getUUID());
+                        }
+                    }
+                }
+            }
+
+            if (CursosActivos.isPesadillas()) {
+                procesarPesadillasServidor(server, currentTick);
+            }
+
             // Sincronización periódica de indicadores de peligro del HUD (Insolación, Congelación, Cordura, Aviso de Rayo)
             if (currentTick % 10 == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -4180,13 +4292,16 @@ public class Ruleta_Hardcore implements ModInitializer {
         int avisoRayoTicks = CursosActivos.isPareceQueVaALlover() ? TICKS_AVISO_RAYO.getOrDefault(id, -1) : -1;
         int avisoRayoSeg = avisoRayoTicks > 0 ? Math.max(1, (int) Math.ceil(avisoRayoTicks / 20.0)) : 0;
 
+        int descansoPct = getDescansoPct(id);
+
         ServerPlayNetworking.send(player, new VidasSyncPayload(
                 restantes,
                 maximas,
                 insolacionPct,
                 congelacionPct,
                 corduraPct,
-                avisoRayoSeg
+                avisoRayoSeg,
+                descansoPct
         ));
     }
 
@@ -4223,6 +4338,204 @@ public class Ruleta_Hardcore implements ModInitializer {
                 "§d[PermaRuleta] Cordura de §f" + target.getScoreboardName() + " §dajustada a §f" + clamped + "%§d." + extra),
                 true);
         return 1;
+    }
+
+    private static int ejecutarSetDescanso(CommandSourceStack source, ServerPlayer target, int porcentaje) {
+        UUID id = target.getUUID();
+        int clamped = Math.clamp(porcentaje, 0, 100);
+        int ticks = Math.round((clamped / 100.0F) * DESCANSO_MAX_TICKS);
+        DESCANSO_PESADILLAS.put(id, ticks);
+        TICKS_CAMA_PESADILLAS.remove(id);
+        if (clamped > 50) {
+            AVISO_50_PESADILLAS.remove(id);
+        } else {
+            AVISO_50_PESADILLAS.add(id);
+        }
+        if (clamped > 0) {
+            AVISO_0_PESADILLAS.remove(id);
+            COOLDOWN_OLEADA_PESADILLAS.remove(id);
+        } else {
+            AVISO_0_PESADILLAS.remove(id);
+            COOLDOWN_OLEADA_PESADILLAS.put(id, 0);
+        }
+        sincronizarEstadoPeligrosJugador(target);
+
+        String extra = CursosActivos.isPesadillas()
+                ? ""
+                : " §7(Nota: la dificultad Pesadillas no está activa aún; usa /ruleta activar pesadillas)";
+        source.sendSuccess(() -> Component.literal(
+                "§5[PermaRuleta] Descanso de §f" + target.getScoreboardName() + " §5ajustado a §f" + clamped + "%§5." + extra),
+                true);
+        return 1;
+    }
+
+    private static void procesarPesadillasServidor(MinecraftServer server, long currentTick) {
+        ServerLevel overworld = server.overworld();
+        if (overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE) != 101) {
+            overworld.getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 101, server);
+        }
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!player.isAlive()) {
+                continue;
+            }
+            GameType gm = player.gameMode.getGameModeForPlayer();
+            if (gm != GameType.SURVIVAL && gm != GameType.ADVENTURE) {
+                continue;
+            }
+            UUID id = player.getUUID();
+            if (player.isSleeping()) {
+                int camaTicks = TICKS_CAMA_PESADILLAS.getOrDefault(id, 0) + 1;
+                if (camaTicks >= 60) {
+                    DESCANSO_PESADILLAS.put(id, DESCANSO_MAX_TICKS);
+                    TICKS_CAMA_PESADILLAS.remove(id);
+                    AVISO_50_PESADILLAS.remove(id);
+                    AVISO_0_PESADILLAS.remove(id);
+                    COOLDOWN_OLEADA_PESADILLAS.remove(id);
+                    sincronizarEstadoPeligrosJugador(player);
+                    player.stopSleepInBed(false, true);
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    sLvl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65F, 1.15F);
+                    player.sendSystemMessage(Component.literal("§b☾ Has descansado lo suficiente. Las pesadillas se desvanecen (100%)."));
+                    List<PhantomPesadillaEntity> propias = sLvl.getEntitiesOfClass(
+                            PhantomPesadillaEntity.class,
+                            player.getBoundingBox().inflate(56.0),
+                            p -> p.isAlive() && id.equals(p.getOwnerUuid())
+                    );
+                    for (PhantomPesadillaEntity phantom : propias) {
+                        sLvl.sendParticles(ParticleTypes.LARGE_SMOKE, phantom.getX(), phantom.getY() + 0.35, phantom.getZ(), 12, 0.35, 0.25, 0.35, 0.03);
+                        phantom.discard();
+                    }
+                } else {
+                    TICKS_CAMA_PESADILLAS.put(id, camaTicks);
+                }
+                continue;
+            }
+
+            TICKS_CAMA_PESADILLAS.remove(id);
+            int descansoTicks = DESCANSO_PESADILLAS.computeIfAbsent(id, k -> DESCANSO_MAX_TICKS);
+            if (descansoTicks > 0) {
+                descansoTicks = Math.max(0, descansoTicks - 1);
+                DESCANSO_PESADILLAS.put(id, descansoTicks);
+            }
+
+            int pct = Math.round((descansoTicks * 100.0F) / (float) DESCANSO_MAX_TICKS);
+            if (pct <= 50 && !AVISO_50_PESADILLAS.contains(id)) {
+                AVISO_50_PESADILLAS.add(id);
+                player.sendSystemMessage(Component.literal("§5☾ Tus párpados pesan... ve a descansar en una cama (50%)."));
+                notificarOtrosJugadoresPesadillas(server, player, "§5☾ A §d" + player.getName().getString() + " §5se le están acercando las pesadillas (50%)...");
+                ServerLevel sLvl = (ServerLevel) player.level();
+                sLvl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.PHANTOM_AMBIENT, SoundSource.HOSTILE, 0.6F, 0.7F);
+            }
+
+            if (descansoTicks == 0) {
+                if (!AVISO_0_PESADILLAS.contains(id)) {
+                    AVISO_0_PESADILLAS.add(id);
+                    COOLDOWN_OLEADA_PESADILLAS.put(id, 0);
+                    player.sendSystemMessage(Component.literal("§5§l⚠ ¡Tus pesadillas se han manifestado! Ve a descansar en una cama."));
+                    notificarOtrosJugadoresPesadillas(server, player, "§5§l⚠ ¡A §d§l" + player.getName().getString() + " §5§lse le han manifestado las pesadillas!");
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    sLvl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 1.0F, 0.75F);
+                    sLvl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.PHANTOM_SWOOP, SoundSource.HOSTILE, 1.0F, 0.6F);
+                }
+
+                int cooldown = COOLDOWN_OLEADA_PESADILLAS.getOrDefault(id, 0);
+                if (cooldown <= 0) {
+                    COOLDOWN_OLEADA_PESADILLAS.put(id, 1800);
+                    ServerLevel sLvl = (ServerLevel) player.level();
+                    if (sLvl.getDifficulty() != Difficulty.PEACEFUL) {
+                        List<PhantomPesadillaEntity> vivos = sLvl.getEntitiesOfClass(
+                                PhantomPesadillaEntity.class,
+                                player.getBoundingBox().inflate(56.0),
+                                p -> p.isAlive() && id.equals(p.getOwnerUuid())
+                        );
+                        if (vivos.size() < 3) {
+                            Set<Integer> tiposVivos = new HashSet<>();
+                            for (PhantomPesadillaEntity vivo : vivos) {
+                                tiposVivos.add(vivo.getTipoPesadilla());
+                            }
+                            List<Integer> faltantes = new ArrayList<>();
+                            if (!tiposVivos.contains(PhantomPesadillaEntity.TIPO_OSCURO)) {
+                                faltantes.add(PhantomPesadillaEntity.TIPO_OSCURO);
+                            }
+                            if (!tiposVivos.contains(PhantomPesadillaEntity.TIPO_EXPLOSIVO)) {
+                                faltantes.add(PhantomPesadillaEntity.TIPO_EXPLOSIVO);
+                            }
+                            if (!tiposVivos.contains(PhantomPesadillaEntity.TIPO_SOMNIFERO)) {
+                                faltantes.add(PhantomPesadillaEntity.TIPO_SOMNIFERO);
+                            }
+                            int limite = Math.min(faltantes.size(), 3 - vivos.size());
+                            if (limite > 0) {
+                                invocarOleadaPesadillas(sLvl, player, faltantes.subList(0, limite));
+                            }
+                        }
+                    }
+                } else {
+                    COOLDOWN_OLEADA_PESADILLAS.put(id, cooldown - 1);
+                }
+            }
+        }
+    }
+
+    private static void notificarOtrosJugadoresPesadillas(MinecraftServer server, ServerPlayer afectado, String mensaje) {
+        if (server == null || afectado == null) {
+            return;
+        }
+        UUID afectadoId = afectado.getUUID();
+        Component comp = Component.literal(mensaje);
+        for (ServerPlayer otro : server.getPlayerList().getPlayers()) {
+            if (!otro.getUUID().equals(afectadoId)) {
+                otro.sendSystemMessage(comp);
+            }
+        }
+    }
+
+    private static void invocarOleadaPesadillas(ServerLevel level, ServerPlayer player, List<Integer> tipos) {
+        for (int tipo : tipos) {
+            PhantomPesadillaEntity phantom = PHANTOM_PESADILLA.create(level, EntitySpawnReason.EVENT);
+            if (phantom == null) {
+                continue;
+            }
+            phantom.setTipoPesadilla(tipo);
+            phantom.setOwnerUuid(player.getUUID());
+            phantom.setTarget(player);
+            Vec3 spawnPos = buscarPosicionSpawnPesadilla(level, player);
+            phantom.snapTo(spawnPos.x, spawnPos.y, spawnPos.z, ThreadLocalRandom.current().nextFloat() * 360.0F, 0.0F);
+            level.addFreshEntity(phantom);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, spawnPos.x, spawnPos.y + 0.35, spawnPos.z, 10, 0.35, 0.25, 0.35, 0.02);
+        }
+    }
+
+    private static Vec3 buscarPosicionSpawnPesadilla(ServerLevel level, ServerPlayer player) {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double angle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+            double dist = 10.0 + ThreadLocalRandom.current().nextDouble() * 8.0;
+            double dy = 8.0 + ThreadLocalRandom.current().nextDouble() * 7.0;
+            double x = player.getX() + Math.cos(angle) * dist;
+            double y = Math.min(level.getMaxY() - 2, player.getY() + dy);
+            double z = player.getZ() + Math.sin(angle) * dist;
+            BlockPos pos = BlockPos.containing(x, y, z);
+            if (level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above())) {
+                return new Vec3(x, y, z);
+            }
+        }
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double angle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+            double dist = 4.0 + ThreadLocalRandom.current().nextDouble() * 2.0;
+            double dy = 1.5 + ThreadLocalRandom.current().nextDouble() * 3.0;
+            double x = player.getX() + Math.cos(angle) * dist;
+            double y = Math.clamp(player.getY() + dy, level.getMinY() + 2, level.getMaxY() - 2);
+            double z = player.getZ() + Math.sin(angle) * dist;
+            BlockPos pos = BlockPos.containing(x, y, z);
+            if (level.isEmptyBlock(pos)) {
+                return new Vec3(x, y, z);
+            }
+        }
+        return new Vec3(player.getX(), Math.min(level.getMaxY() - 2, player.getY() + 3.0), player.getZ());
     }
 
     private static AbrirMenuAdminPayload crearAbrirMenuAdminPayload() {
@@ -7230,6 +7543,30 @@ public class Ruleta_Hardcore implements ModInitializer {
                     mobNombre = "§4§l🐗 Zoglin Demoledor";
                 }
             }
+            case "phantom_oscuro" -> {
+                PhantomPesadillaEntity phantom = PHANTOM_PESADILLA.create(level, EntitySpawnReason.COMMAND);
+                if (phantom != null) {
+                    phantom.setTipoPesadilla(PhantomPesadillaEntity.TIPO_OSCURO);
+                    entity = phantom;
+                    mobNombre = "§5§l👁 Phantom Oscuro";
+                }
+            }
+            case "phantom_explosivo" -> {
+                PhantomPesadillaEntity phantom = PHANTOM_PESADILLA.create(level, EntitySpawnReason.COMMAND);
+                if (phantom != null) {
+                    phantom.setTipoPesadilla(PhantomPesadillaEntity.TIPO_EXPLOSIVO);
+                    entity = phantom;
+                    mobNombre = "§c§l💣 Phantom Explosivo";
+                }
+            }
+            case "phantom_somnifero" -> {
+                PhantomPesadillaEntity phantom = PHANTOM_PESADILLA.create(level, EntitySpawnReason.COMMAND);
+                if (phantom != null) {
+                    phantom.setTipoPesadilla(PhantomPesadillaEntity.TIPO_SOMNIFERO);
+                    entity = phantom;
+                    mobNombre = "§b§l☾ Phantom Somnífero";
+                }
+            }
             default -> {
                 source.sendFailure(Component.literal("§c[PermaRuleta] Tipo de mob desconocido: " + tipo));
                 return 0;
@@ -8904,6 +9241,12 @@ public class Ruleta_Hardcore implements ModInitializer {
         ULTIMO_IMPUESTO_SANGRE.clear();
         HIELO_TEMPORAL_NIGROMANTE.clear();
         EVOKER_TOTEM_CHUNK_COOLDOWN.clear();
+        DESCANSO_PESADILLAS.clear();
+        TICKS_CAMA_PESADILLAS.clear();
+        AVISO_50_PESADILLAS.clear();
+        AVISO_0_PESADILLAS.clear();
+        COOLDOWN_OLEADA_PESADILLAS.clear();
+        BLOQUEO_SPRINT_SOMNIFERO.clear();
         RITUALES_REVIVIR_ACTIVOS.clear();
     }
 

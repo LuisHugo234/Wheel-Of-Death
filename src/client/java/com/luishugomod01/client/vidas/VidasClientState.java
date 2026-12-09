@@ -19,6 +19,7 @@ public class VidasClientState {
     private static int congelacionPct = 0;
     private static int corduraPct = -1;
     private static int avisoRayoSegundos = 0;
+    private static int descansoPct = -1;
 
     // Estado para indicadores overhead de otros jugadores
     private static final Map<UUID, Integer> VIDAS_POR_JUGADOR = new ConcurrentHashMap<>();
@@ -27,16 +28,21 @@ public class VidasClientState {
     public static final String GLYPH_CORAZON_VACIO = "\uE002";
 
     public static void actualizar(int restantes, int maximas) {
-        actualizar(restantes, maximas, insolacionPct, congelacionPct, corduraPct, avisoRayoSegundos);
+        actualizar(restantes, maximas, insolacionPct, congelacionPct, corduraPct, avisoRayoSegundos, descansoPct);
     }
 
     public static void actualizar(int restantes, int maximas, int insolacion, int congelacion, int cordura, int avisoRayo) {
+        actualizar(restantes, maximas, insolacion, congelacion, cordura, avisoRayo, descansoPct);
+    }
+
+    public static void actualizar(int restantes, int maximas, int insolacion, int congelacion, int cordura, int avisoRayo, int descanso) {
         vidasRestantes = Math.max(0, restantes);
         vidasMaximas = Math.max(1, maximas);
         insolacionPct = Math.clamp(insolacion, 0, 100);
         congelacionPct = Math.clamp(congelacion, 0, 100);
         corduraPct = cordura < 0 ? -1 : Math.clamp(cordura, 0, 100);
         avisoRayoSegundos = Math.max(0, avisoRayo);
+        descansoPct = descanso < 0 ? -1 : Math.clamp(descanso, 0, 100);
         sincronizado = true;
 
         Minecraft mc = Minecraft.getInstance();
@@ -49,6 +55,7 @@ public class VidasClientState {
     public static int getCongelacionPct() { return congelacionPct; }
     public static int getCorduraPct() { return corduraPct; }
     public static int getAvisoRayoSegundos() { return avisoRayoSegundos; }
+    public static int getDescansoPct() { return descansoPct; }
 
     public static void actualizarOtroJugador(UUID uuid, int restantes, int maximas) {
         if (uuid == null) return;
@@ -76,6 +83,7 @@ public class VidasClientState {
         congelacionPct = 0;
         corduraPct = -1;
         avisoRayoSegundos = 0;
+        descansoPct = -1;
         VIDAS_POR_JUGADOR.clear();
     }
 

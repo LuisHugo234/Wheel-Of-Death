@@ -480,6 +480,15 @@ public class CatalogoCastigos {
                 "Al volar con Elytras, los cohetes de pólvora tienen 15% de probabilidad de detonar en tu espalda cortando el vuelo. Spamear 3 o más cohetes en 5 segundos o recibir daño en el aire sobrecalienta y deshabilita tus Elytras durante 8 segundos.",
                 (level, player) -> CursosActivos.activarCieloHostil());
 
+        registrar("pesadillas", NivelRuleta.NIVEL_5, "Pesadillas",
+                "Las camas ya no pueden saltar la noche (solo guardan punto de reaparición y permiten descansar de noche o en tormentas). Sin descansar, tu descanso baja de 100% a 0% (indicador de cama en tu inventario y avisos en chat al 50% y 0%); al llegar a 0% se manifiestan oleadas periódicas de Phantoms de Pesadilla inmunes al sol (Oscuro, Explosivo y Somnífero) hasta que vuelvas a descansar en una cama.",
+                (level, player) -> {
+                    CursosActivos.activarPesadillas();
+                    if (level != null && level.getServer() != null) {
+                        level.getServer().overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 101, level.getServer());
+                    }
+                });
+
         // --- NIVEL 6 ---
         registrar("permadeath", NivelRuleta.NIVEL_6, "PERMADEATH",
                 "Se elimina permanentemente la regeneración pasiva de vida natural.",

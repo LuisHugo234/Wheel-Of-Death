@@ -141,6 +141,7 @@ public final class ControlledSpectatorServerManager {
             sp.awardStat(Stats.DEATHS);
             sp.resetStat(Stats.CUSTOM.get(Stats.TIME_SINCE_DEATH));
             sp.resetStat(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
+            Ruleta_Hardcore.reiniciarDescansoJugador(sp);
             sp.setLastDeathLocation(Optional.of(GlobalPos.of(sLvl.dimension(), sp.blockPosition())));
 
             sp.stopRiding();

@@ -37,7 +37,8 @@
 		"SpectatorGuiMixin",
 		"LevelRendererMixin",
 		"BiomeWaterColorMixin",
-		"BiomeColorsMixin"
+		"BiomeColorsMixin",
+		"InventoryScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -119,6 +119,7 @@ public class CursosActivos {
     private static volatile boolean mimic                     = false;
     private static volatile boolean zoglinDemoledor           = false;
     private static volatile boolean cieloHostil               = false;
+    private static volatile boolean pesadillas                = false;
 
     // Nivel 6
     private static volatile boolean permadeath                = false;
@@ -413,6 +414,9 @@ public class CursosActivos {
     public static void activarCieloHostil() { cieloHostil = true; }
     public static boolean isCieloHostil() { return cieloHostil; }
 
+    public static void activarPesadillas() { pesadillas = true; }
+    public static boolean isPesadillas() { return pesadillas; }
+
     // --- Nivel 5 ---
     public static void activarIntrusosCalavericos() { intrusosCalavericos = true; }
     public static boolean isIntrusosCalavericos() { return intrusosCalavericos; }
@@ -571,7 +575,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor || cieloHostil || senorDeLaDesolacion || elDragonDelAbismo;
+                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor || cieloHostil || pesadillas || senorDeLaDesolacion || elDragonDelAbismo;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -692,6 +696,7 @@ public class CursosActivos {
         if (bleaze) ids.add("bleaze");
         if (zoglinDemoledor) ids.add("zoglindemoledor");
         if (cieloHostil) ids.add("cielohostil");
+        if (pesadillas) ids.add("pesadillas");
         if (senorDeLaDesolacion) ids.add("senordeladesolacion");
         if (elDragonDelAbismo) ids.add("eldragondelabismo");
         return ids;
@@ -820,6 +825,7 @@ public class CursosActivos {
             case "bleaze" -> activarBleaze();
             case "zoglindemoledor" -> activarZoglinDemoledor();
             case "cielohostil" -> activarCieloHostil();
+            case "pesadillas" -> activarPesadillas();
             case "senordeladesolacion" -> activarSenorDeLaDesolacion();
             case "eldragondelabismo" -> activarElDragonDelAbismo();
         }
@@ -1175,6 +1181,9 @@ public class CursosActivos {
         if (cieloHostil) {
             lista.add(Component.literal("  §6🚀 CIELO HOSTIL:§r Cohetes en Elytras tienen 15% de detonar en tu espalda; spamear 3 en 5s o recibir daño aéreo deshabilita las Elytras 8s."));
         }
+        if (pesadillas) {
+            lista.add(Component.literal("  §5☾ PESADILLAS:§r Las camas no saltan la noche: descansa en una cama de noche o en tormentas para recargar tu descanso y evitar oleadas de Phantoms de Pesadilla."));
+        }
         if (senorDeLaDesolacion) {
             lista.add(Component.literal("  §5☠ SEÑOR DE LA DESOLACIÓN:§r Wither Boss de 500 HP inmune a asfixia/encierros con fase desatada al 50% HP, Esqueletos Wither y ráfagas de calaveras azules."));
         }
@@ -1294,6 +1303,7 @@ public class CursosActivos {
         if (mimic) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Mimic", "Cofres trampa indistinguibles de un cofre normal que despiertan en forma arácnida al acercarse (80 HP, 16 daño y Lentitud III)."));
         if (zoglinDemoledor) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Zoglin Demoledor", "Zoglin gigante blindado en biomas salvajes nocturnos/tormentosos que embiste destrozando obstáculos y lanza ~9 bloques por los aires."));
         if (cieloHostil) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Cielo Hostil", "15% de detonación de cohetes en la espalda al volar; spamear 3 en 5s o recibir daño aéreo deshabilita las Elytras 8s."));
+        if (pesadillas) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(5, "Pesadillas", "Las camas no saltan la noche (solo respawn y descanso de noche o en tormentas). Al 0% de descanso surgen oleadas periódicas de Phantoms de Pesadilla inmunes al sol."));
 
         // Nivel 6
         if (permadeath) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "PERMADEATH", "Se elimina permanentemente la regeneración natural de salud."));
@@ -1436,6 +1446,7 @@ public class CursosActivos {
         bleaze = false;
         zoglinDemoledor = false;
         cieloHostil = false;
+        pesadillas = false;
         senorDeLaDesolacion = false;
         elDragonDelAbismo = false;
         isBloodMoonActive = false;

@@ -12,11 +12,12 @@ public record VidasSyncPayload(
         int insolacionPct,
         int congelacionPct,
         int corduraPct,
-        int avisoRayoSegundos
+        int avisoRayoSegundos,
+        int descansoPct
 ) implements CustomPacketPayload {
 
     public VidasSyncPayload(int vidasRestantes, int vidasMaximas) {
-        this(vidasRestantes, vidasMaximas, 0, 0, -1, 0);
+        this(vidasRestantes, vidasMaximas, 0, 0, -1, 0, -1);
     }
 
     public static final CustomPacketPayload.Type<VidasSyncPayload> TYPE =
@@ -30,8 +31,10 @@ public record VidasSyncPayload(
                 ByteBufCodecs.VAR_INT.encode(buf, payload.congelacionPct());
                 ByteBufCodecs.VAR_INT.encode(buf, payload.corduraPct());
                 ByteBufCodecs.VAR_INT.encode(buf, payload.avisoRayoSegundos());
+                ByteBufCodecs.VAR_INT.encode(buf, payload.descansoPct());
             },
             buf -> new VidasSyncPayload(
+                    ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),

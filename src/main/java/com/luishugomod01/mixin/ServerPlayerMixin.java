@@ -145,6 +145,7 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
             }
             Ruleta_Hardcore.sincronizarVidasJugador(self);
             Ruleta_Hardcore.aplicarMochilaMaldita(self);
+            Ruleta_Hardcore.reiniciarDescansoJugador(self);
         }
     }
 

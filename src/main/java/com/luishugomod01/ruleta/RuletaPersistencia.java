@@ -65,6 +65,12 @@ public class RuletaPersistencia {
             }
             root.put("BleazeEscudoBloqueado", bleazeEscudoTag);
 
+            CompoundTag pesadillasTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : Ruleta_Hardcore.getDescansoPesadillas().entrySet()) {
+                pesadillasTag.putInt(entry.getKey().toString(), Math.clamp(entry.getValue(), 0, Ruleta_Hardcore.DESCANSO_MAX_TICKS));
+            }
+            root.put("PesadillasDescanso", pesadillasTag);
+
             NbtIo.writeCompressed(root, file);
         } catch (Exception e) {
             Ruleta_Hardcore.LOGGER.error("Error al guardar estado de la ruleta en disco", e);
@@ -120,6 +126,20 @@ public class RuletaPersistencia {
                         Ruleta_Hardcore.getBloqueoEscudoBleaze().put(uuid, ticks);
                     }
                 } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag pesadillasTag = root.getCompoundOrEmpty("PesadillasDescanso");
+            for (String key : pesadillasTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = Math.clamp(pesadillasTag.getIntOr(key, Ruleta_Hardcore.DESCANSO_MAX_TICKS), 0, Ruleta_Hardcore.DESCANSO_MAX_TICKS);
+                    Ruleta_Hardcore.getDescansoPesadillas().put(uuid, ticks);
+                    Ruleta_Hardcore.inicializarFlagsDescansoCargado(uuid, ticks);
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            if (CursosActivos.isPesadillas()) {
+                server.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 101, server);
             }
 
             if (CursosActivos.isPermadeath()) {
