@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
+import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
@@ -28,6 +29,10 @@ public abstract class MouseHandlerMixin {
             ci.cancel();
             return;
         }
+        if (ParasitoSculkClientState.isActive()) {
+            this.accumulatedDX *= 0.15;
+            this.accumulatedDY *= 0.15;
+        }
         if (ConejismoClientState.isInverted() && !ControlledSpectatorClientManager.isControlledCameraActive()) {
             this.accumulatedDX = -this.accumulatedDX;
             this.accumulatedDY = -this.accumulatedDY;
@@ -36,6 +41,14 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void ruleta$cambiarObjetivoEspectador(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (ParasitoSculkClientState.isActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            int btn = buttonInfo.button();
+            if (mc != null && mc.mouseHandler.isMouseGrabbed() && (btn == 0 || btn == 1 || btn == 2)) {
+                ci.cancel();
+                return;
+            }
+        }
         if (!ControlledSpectatorClientManager.isControlledCameraActive()) {
             return;
         }

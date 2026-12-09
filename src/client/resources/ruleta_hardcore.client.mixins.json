@@ -38,7 +38,8 @@
 		"LevelRendererMixin",
 		"BiomeWaterColorMixin",
 		"BiomeColorsMixin",
-		"InventoryScreenMixin"
+		"InventoryScreenMixin",
+		"KeyboardHandlerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

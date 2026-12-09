@@ -577,5 +577,9 @@ public class CatalogoCastigos {
         registrar("eldragondelabismo", NivelRuleta.NIVEL_6, "El Dragón del Abismo",
                 "El Ender Dragon pasa a 600 HP (x3), dispara ráfagas triples de bolas ácidas que dejan nubes con Wither II, cada Cristal del End roto descarga un rayo e invoca 2 Endermites o Phantoms de élite, y por debajo del 50% de vida entra en frenesí embistiendo más seguido y liberando una onda expansiva de empuje cada vez que aterriza en el portal.",
                 (level, player) -> CursosActivos.activarElDragonDelAbismo());
+
+        registrar("parasitosculk", NivelRuleta.NIVEL_6, "Parásito de Sculk",
+                "Criatura acechadora de Sculk (45 HP) que aparece en zonas oscuras del Overworld por la noche. Salta a tu cabeza, toma el control de tu movimiento haciéndote caminar erráticamente y te drena vida hasta que completes una secuencia de 6 teclas en pantalla (W, A, S, D, Q, E, F, Espacio); al liberarte huye y entra en cooldown.",
+                (level, player) -> CursosActivos.activarParasitoSculk());
     }
 }

@@ -141,6 +141,7 @@ public class CursosActivos {
     private static volatile boolean bleaze                    = false;
     private static volatile boolean senorDeLaDesolacion       = false;
     private static volatile boolean elDragonDelAbismo         = false;
+    private static volatile boolean parasitoSculk             = false;
 
     // Estados dinámicos de eventos temporales (Luna de Sangre / Eclipse Solar)
     private static volatile boolean isBloodMoonActive         = false;
@@ -536,6 +537,9 @@ public class CursosActivos {
     public static void activarElDragonDelAbismo() { elDragonDelAbismo = true; }
     public static boolean isElDragonDelAbismo() { return elDragonDelAbismo; }
 
+    public static void activarParasitoSculk() { parasitoSculk = true; }
+    public static boolean isParasitoSculk() { return parasitoSculk; }
+
     public static void setBloodMoonActive(boolean active) { isBloodMoonActive = active; }
     public static boolean isBloodMoonActive() { return isBloodMoonActive; }
 
@@ -575,7 +579,7 @@ public class CursosActivos {
                 || escupitajoMortal || camellosFuriosos || totemInestable || superMurcielago || esqueletosConEspada
                 || cordura || travesurasRanicas || frogzilla || mimic || brujasNigromantes || phantomsRaptores
                 || conejismo || techocidio || plagaFungica || impuestoDeSangre || intoleranciaLactea || ghastsDemoniacos
-                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor || cieloHostil || pesadillas || senorDeLaDesolacion || elDragonDelAbismo;
+                || creeperAvispon || hombreRoca || adiosGranjas || delfinesTorpedo || mochilaMaldita || campeonesDelCaos || carceleroDeCadenas || bleaze || zoglinDemoledor || cieloHostil || pesadillas || senorDeLaDesolacion || elDragonDelAbismo || parasitoSculk;
     }
 
     public static List<String> obtenerIdsActivas() {
@@ -699,6 +703,7 @@ public class CursosActivos {
         if (pesadillas) ids.add("pesadillas");
         if (senorDeLaDesolacion) ids.add("senordeladesolacion");
         if (elDragonDelAbismo) ids.add("eldragondelabismo");
+        if (parasitoSculk) ids.add("parasitosculk");
         return ids;
     }
 
@@ -828,6 +833,7 @@ public class CursosActivos {
             case "pesadillas" -> activarPesadillas();
             case "senordeladesolacion" -> activarSenorDeLaDesolacion();
             case "eldragondelabismo" -> activarElDragonDelAbismo();
+            case "parasitosculk" -> activarParasitoSculk();
         }
     }
 
@@ -1190,6 +1196,9 @@ public class CursosActivos {
         if (elDragonDelAbismo) {
             lista.add(Component.literal("  §5🐉 EL DRAGÓN DEL ABISMO:§r Ender Dragon de 600 HP (x3) con ráfagas triples con Wither II, rayos/invocaciones de élite al romper cristales y frenesí con onda de empuje al aterrizar."));
         }
+        if (parasitoSculk) {
+            lista.add(Component.literal("  §3🕷 PARÁSITO DE SCULK:§r Acecha en zonas oscuras del Overworld por la noche, salta a tu cabeza para controlar tu movimiento y drenarte vida hasta completar 6 teclas QTE."));
+        }
         return lista;
     }
 
@@ -1325,6 +1334,7 @@ public class CursosActivos {
         if (bleaze) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Bleaze", "Sombra abisal sobre el vacío de las End Cities; dispara orbes de traslación con Caída Lenta 15s y bloquea escudos por 30s."));
         if (senorDeLaDesolacion) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Señor de la Desolación", "Wither Boss de 500 HP inmune a asfixia/encierros; al 50% HP invoca 4 Esqueletos Wither y dispara ráfagas de calaveras azules con Wither III."));
         if (elDragonDelAbismo) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "El Dragón del Abismo", "Ender Dragon de 600 HP (x3), ráfagas triples con Wither II, cristales con rayo + 2 élites y frenesí al 50% HP con onda expansiva al aterrizar."));
+        if (parasitoSculk) lista.add(new com.luishugomod01.network.AbrirMenuEstadoPayload.MaldicionInfo(6, "Parásito de Sculk", "Acechador nocturno de Sculk (45 HP) que salta a tu cabeza, toma el control errático y drena vida hasta completar 6 teclas QTE (W, A, S, D, Q, E, F, Espacio)."));
 
         return lista;
     }
@@ -1449,6 +1459,7 @@ public class CursosActivos {
         pesadillas = false;
         senorDeLaDesolacion = false;
         elDragonDelAbismo = false;
+        parasitoSculk = false;
         isBloodMoonActive = false;
         ultimoDiaBloodMoon = -1L;
         isEclipseActive = false;

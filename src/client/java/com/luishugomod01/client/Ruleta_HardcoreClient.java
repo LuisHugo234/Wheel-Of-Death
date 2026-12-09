@@ -35,6 +35,10 @@ import com.luishugomod01.client.frogzilla.FrogzillaModel;
 import com.luishugomod01.client.frogzilla.FrogzillaRenderer;
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.gui.FrogzillaDevourHudOverlay;
+import com.luishugomod01.client.gui.ParasitoSculkHudOverlay;
+import com.luishugomod01.client.parasito.ParasitoSculkClientState;
+import com.luishugomod01.client.parasito.ParasitoSculkModel;
+import com.luishugomod01.client.parasito.ParasitoSculkRenderer;
 import com.luishugomod01.client.hombre.HombreRocaModel;
 import com.luishugomod01.client.hombre.HombreRocaRenderer;
 import com.luishugomod01.client.hombre.RocaProyectilRenderer;
@@ -67,6 +71,7 @@ import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.OndaSueloPayload;
+import com.luishugomod01.network.ParasitoSculkSyncPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
 import com.luishugomod01.network.RuletaAnimacionPayload;
@@ -97,6 +102,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(BleazeModel.LAYER_LOCATION, BleazeModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(DelfinTorpedoModel.LAYER_LOCATION, DelfinTorpedoModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(ZoglinDemoledorModel.LAYER_LOCATION, ZoglinDemoledorModel::createBodyLayer);
+        ModelLayerRegistry.registerModelLayer(ParasitoSculkModel.LAYER_LOCATION, ParasitoSculkModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(AngelRevivirModel.LAYER_LOCATION, AngelRevivirModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(RitualRevivirVfxModel.LAYER_LOCATION, RitualRevivirVfxModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(CreeperAtomicoModel.LAYER_LOCATION, CreeperAtomicoModel::createBodyLayer);
@@ -112,6 +118,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         EntityRendererRegistry.register(Ruleta_Hardcore.DELFIN_TORPEDO, DelfinTorpedoRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.ZOGLIN_DEMOLEDOR, ZoglinDemoledorRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.PHANTOM_PESADILLA, PhantomPesadillaRenderer::new);
+        EntityRendererRegistry.register(Ruleta_Hardcore.PARASITO_SCULK, ParasitoSculkRenderer::new);
 
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("frogzilla_devour_hud"),
@@ -151,6 +158,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("conejismo_hud"),
                 new ConejismoHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("parasito_sculk_hud"),
+                new ParasitoSculkHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
@@ -238,6 +250,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> FrogzillaClientState.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(ParasitoSculkSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> ParasitoSculkClientState.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(RanaCamaraRollPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> RanaCamaraClientState.aplicarRotacion(payload.targetRollDegrees(), payload.durationTicks()));
         });
@@ -290,6 +306,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhMomentClientManager.tick(client);
             OguhExtraClientManager.tick(client);
             ConejismoClientState.tick(client);
+            ParasitoSculkClientState.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -305,6 +322,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();
+            ParasitoSculkClientState.reset();
         });
     }
 }

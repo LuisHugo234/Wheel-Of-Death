@@ -7,6 +7,7 @@ import com.luishugomod01.entity.DelfinTorpedoEntity;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
+import com.luishugomod01.entity.ParasitoSculkEntity;
 import com.luishugomod01.entity.PhantomPesadillaEntity;
 import com.luishugomod01.entity.RocaProyectilEntity;
 import com.luishugomod01.entity.ZoglinDemoledorEntity;
@@ -34,6 +35,8 @@ import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.network.OndaSueloPayload;
+import com.luishugomod01.network.ParasitoSculkKeyPayload;
+import com.luishugomod01.network.ParasitoSculkSyncPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
 import com.luishugomod01.network.RitualRevivirPayload;
 import com.luishugomod01.network.RuletaAnimacionPayload;
@@ -467,6 +470,21 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .build(PHANTOM_PESADILLA_KEY)
     );
 
+    public static final ResourceKey<EntityType<?>> PARASITO_SCULK_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "parasito_sculk")
+    );
+
+    public static final EntityType<ParasitoSculkEntity> PARASITO_SCULK = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            PARASITO_SCULK_KEY,
+            EntityType.Builder.of(ParasitoSculkEntity::new, MobCategory.MONSTER)
+                    .sized(0.85F, 0.55F)
+                    .eyeHeight(0.30F)
+                    .clientTrackingRange(10)
+                    .build(PARASITO_SCULK_KEY)
+    );
+
     public static final String[] MOBS_CUSTOM = new String[] {
             "mimic",
             "hombre_roca",
@@ -507,7 +525,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             "zoglin_demoledor",
             "phantom_oscuro",
             "phantom_explosivo",
-            "phantom_somnifero"
+            "phantom_somnifero",
+            "parasito_sculk"
     };
 
     private static EntityType<?> CREEPER_TYPE_CACHE = null;
@@ -714,6 +733,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 || mob instanceof DelfinTorpedoEntity
                 || mob instanceof ZoglinDemoledorEntity
                 || mob instanceof PhantomPesadillaEntity
+                || mob instanceof ParasitoSculkEntity
                 || mob instanceof ElderGuardian) {
             return false;
         }
@@ -778,6 +798,38 @@ public class Ruleta_Hardcore implements ModInitializer {
         if (carcelero != null) {
             carcelero.snapTo(spawnerMob.getX(), spawnerMob.getY(), spawnerMob.getZ(), spawnerMob.getYRot(), 0.0F);
             level.addFreshEntity(carcelero);
+        }
+    }
+
+    public static void intentarSpawnearParasitoSculk(ServerLevel level, Mob spawnerMob) {
+        if (!CursosActivos.isParasitoSculk() || level == null || spawnerMob == null) {
+            return;
+        }
+        if (!(spawnerMob instanceof net.minecraft.world.entity.monster.Enemy)) {
+            return;
+        }
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        long dayTime = ((level.getOverworldClockTime() % 24000L) + 24000L) % 24000L;
+        if (dayTime < 12500L || dayTime > 23500L) {
+            return;
+        }
+        BlockPos pos = spawnerMob.blockPosition();
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos) > 7) {
+            return;
+        }
+        if (ThreadLocalRandom.current().nextFloat() >= 0.04F) {
+            return;
+        }
+        var cercanos = level.getEntitiesOfClass(ParasitoSculkEntity.class, spawnerMob.getBoundingBox().inflate(64.0), Entity::isAlive);
+        if (cercanos.size() >= 2) {
+            return;
+        }
+        ParasitoSculkEntity parasito = PARASITO_SCULK.create(level, EntitySpawnReason.NATURAL);
+        if (parasito != null) {
+            parasito.snapTo(spawnerMob.getX(), spawnerMob.getY(), spawnerMob.getZ(), spawnerMob.getYRot(), 0.0F);
+            level.addFreshEntity(parasito);
         }
     }
 
@@ -1217,6 +1269,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         FabricDefaultAttributeRegistry.register(DELFIN_TORPEDO, DelfinTorpedoEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(ZOGLIN_DEMOLEDOR, ZoglinDemoledorEntity.createAttributes());
         FabricDefaultAttributeRegistry.register(PHANTOM_PESADILLA, PhantomPesadillaEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(PARASITO_SCULK, ParasitoSculkEntity.createAttributes());
 
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
@@ -1238,11 +1291,21 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FrogzillaEscapeTapPayload.TYPE, FrogzillaEscapeTapPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ParasitoSculkKeyPayload.TYPE, ParasitoSculkKeyPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SpectatorSwitchPayload.TYPE, SpectatorSwitchPayload.STREAM_CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(ParasitoSculkKeyPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> ParasitoSculkEntity.procesarTeclaQte(player, payload.keyIndex()));
+            }
+        });
 
         ServerPlayNetworking.registerGlobalReceiver(SpectatorSwitchPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
@@ -1486,6 +1549,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("pesadillas").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "pesadillas")))
                     .then(Commands.literal("senordeladesolacion").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "senordeladesolacion")))
                     .then(Commands.literal("eldragondelabismo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "eldragondelabismo")))
+                    .then(Commands.literal("parasitosculk").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "parasitosculk")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
                     .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
                 .then(Commands.literal("bloodmoon")
@@ -1670,6 +1734,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         AVISO_0_PESADILLAS.clear();
                         COOLDOWN_OLEADA_PESADILLAS.clear();
                         BLOQUEO_SPRINT_SOMNIFERO.clear();
+                        ParasitoSculkEntity.limpiarEstadoEnMemoria();
                         srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
                         sincronizarLunaSangreClientes(srv);
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
@@ -2154,6 +2219,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             ControlledSpectatorServerManager.onPlayerDisconnect(player, server);
             UUID uuid = player.getUUID();
             FrogzillaEntity.liberarSiEstaDevorado(player);
+            ParasitoSculkEntity.liberarSiEstaPoseido(player);
             ultimoAnguloCamaraRana.remove(uuid);
             TICKS_AVISO_RAYO.remove(uuid);
             RAPTOS_PHANTOM.remove(uuid);
@@ -7567,6 +7633,13 @@ public class Ruleta_Hardcore implements ModInitializer {
                     mobNombre = "§b§l☾ Phantom Somnífero";
                 }
             }
+            case "parasito_sculk" -> {
+                ParasitoSculkEntity parasito = PARASITO_SCULK.create(level, EntitySpawnReason.COMMAND);
+                if (parasito != null) {
+                    entity = parasito;
+                    mobNombre = "§3§l🕷 Parásito de Sculk";
+                }
+            }
             default -> {
                 source.sendFailure(Component.literal("§c[PermaRuleta] Tipo de mob desconocido: " + tipo));
                 return 0;
@@ -9247,6 +9320,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         AVISO_0_PESADILLAS.clear();
         COOLDOWN_OLEADA_PESADILLAS.clear();
         BLOQUEO_SPRINT_SOMNIFERO.clear();
+        ParasitoSculkEntity.limpiarEstadoEnMemoria();
         RITUALES_REVIVIR_ACTIVOS.clear();
     }
 

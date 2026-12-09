@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
+import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
@@ -25,6 +26,21 @@ public abstract class KeyboardInputMixin extends ClientInput {
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {
             this.keyPresses = Input.EMPTY;
             this.moveVector = Vec2.ZERO;
+            return;
+        }
+        if (ParasitoSculkClientState.isActive()) {
+            float sx = ParasitoSculkClientState.getSteerX();
+            float sz = ParasitoSculkClientState.getSteerZ();
+            this.keyPresses = new Input(
+                    sz > 0.0F,
+                    sz < 0.0F,
+                    sx > 0.0F,
+                    sx < 0.0F,
+                    ParasitoSculkClientState.isSteerJump(),
+                    false,
+                    false
+            );
+            this.moveVector = new Vec2(sx, sz);
             return;
         }
         if (ConejismoClientState.isInverted()) {

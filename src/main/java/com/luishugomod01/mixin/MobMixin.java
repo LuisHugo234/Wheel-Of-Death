@@ -119,6 +119,12 @@ public abstract class MobMixin implements WallClimberAccessor, NigromanteAccesso
                 && !(self instanceof com.luishugomod01.entity.ZoglinDemoledorEntity)) {
             Ruleta_Hardcore.intentarSpawnearZoglinDemoledor(sLvl, self);
         }
+        if ((reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION)
+                && CursosActivos.isParasitoSculk()
+                && self.level() instanceof ServerLevel sLvl
+                && !(self instanceof com.luishugomod01.entity.ParasitoSculkEntity)) {
+            Ruleta_Hardcore.intentarSpawnearParasitoSculk(sLvl, self);
+        }
         if (!CursosActivos.isCampeonesDelCaos()) {
             return;
         }
