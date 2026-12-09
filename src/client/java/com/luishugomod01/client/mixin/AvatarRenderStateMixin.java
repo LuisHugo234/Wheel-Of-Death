@@ -14,6 +14,9 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Unique
     private boolean ruleta$hiddenByRitual;
 
+    @Unique
+    private boolean ruleta$hasMountedParasito;
+
     @Override
     public Component ruleta$getVidasComponent() {
         return this.ruleta$vidasComponent;
@@ -32,5 +35,15 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Override
     public void ruleta$setHiddenByRitual(boolean hidden) {
         this.ruleta$hiddenByRitual = hidden;
+    }
+
+    @Override
+    public boolean ruleta$hasMountedParasito() {
+        return this.ruleta$hasMountedParasito;
+    }
+
+    @Override
+    public void ruleta$setHasMountedParasito(boolean mounted) {
+        this.ruleta$hasMountedParasito = mounted;
     }
 }

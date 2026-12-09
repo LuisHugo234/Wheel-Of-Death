@@ -7,4 +7,6 @@ public interface VidasRenderStateAccessor {
     void ruleta$setVidasComponent(Component component);
     boolean ruleta$isHiddenByRitual();
     void ruleta$setHiddenByRitual(boolean hidden);
+    boolean ruleta$hasMountedParasito();
+    void ruleta$setHasMountedParasito(boolean mounted);
 }

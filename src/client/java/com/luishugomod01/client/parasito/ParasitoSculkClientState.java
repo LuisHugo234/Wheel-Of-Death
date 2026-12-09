@@ -2,7 +2,11 @@ package com.luishugomod01.client.parasito;
 
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 
 public class ParasitoSculkClientState {
 
@@ -17,12 +21,28 @@ public class ParasitoSculkClientState {
     private static boolean steerJump = false;
     private static float steerYawDelta = 0.0F;
     private static int pulseTicks = 0;
+    private static int clearInputTicks = 0;
 
     public static void updateFromPayload(ParasitoSculkSyncPayload payload) {
         int oldIndex = currentIndex;
         boolean wasActive = active;
         active = payload.active();
         parasitoEntityId = payload.parasitoEntityId();
+        if (!wasActive && active) {
+            clearInputTicks = 0;
+            steerX = 0.0F;
+            steerZ = 0.0F;
+            steerJump = false;
+            steerYawDelta = 0.0F;
+            KeyMapping.releaseAll();
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.gui != null) {
+                Screen current = mc.gui.screen();
+                if (current != null && !(current instanceof PauseScreen) && !(current instanceof DeathScreen)) {
+                    mc.gui.setScreen(null);
+                }
+            }
+        }
         String codes = payload.sequenceCodes();
         if (codes != null && codes.length() >= 6) {
             for (int i = 0; i < 6; i++) {
@@ -35,7 +55,7 @@ public class ParasitoSculkClientState {
             errorFlashTicks = 10;
             successFlashTicks = 0;
         } else if (active && wasActive && currentIndex > oldIndex) {
-            successFlashTicks = 4;
+            successFlashTicks = 8;
         }
         steerX = payload.steerX();
         steerZ = payload.steerZ();
@@ -49,11 +69,18 @@ public class ParasitoSculkClientState {
             steerZ = 0.0F;
             steerJump = false;
             steerYawDelta = 0.0F;
+            if (wasActive) {
+                clearInputTicks = 2;
+                KeyMapping.releaseAll();
+            }
         }
     }
 
     public static void tick(Minecraft client) {
         if (!active) {
+            if (clearInputTicks > 0) {
+                clearInputTicks--;
+            }
             return;
         }
         pulseTicks++;
@@ -107,6 +134,7 @@ public class ParasitoSculkClientState {
     public static boolean isSteerJump() { return steerJump; }
     public static float getSteerYawDelta() { return steerYawDelta; }
     public static int getPulseTicks() { return pulseTicks; }
+    public static boolean shouldClearInput() { return !active && clearInputTicks > 0; }
 
     public static void reset() {
         active = false;
@@ -119,5 +147,7 @@ public class ParasitoSculkClientState {
         steerJump = false;
         steerYawDelta = 0.0F;
         pulseTicks = 0;
+        clearInputTicks = 0;
+        KeyMapping.releaseAll();
     }
 }

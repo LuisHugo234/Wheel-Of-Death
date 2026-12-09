@@ -43,6 +43,11 @@ public abstract class KeyboardInputMixin extends ClientInput {
             this.moveVector = new Vec2(sx, sz);
             return;
         }
+        if (ParasitoSculkClientState.shouldClearInput()) {
+            this.keyPresses = Input.EMPTY;
+            this.moveVector = Vec2.ZERO;
+            return;
+        }
         if (ConejismoClientState.isInverted()) {
             Input orig = this.keyPresses;
             this.keyPresses = new Input(

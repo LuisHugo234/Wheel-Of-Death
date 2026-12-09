@@ -8,6 +8,7 @@ import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
+import com.luishugomod01.client.gui.ParasitoSculkMaskOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.gui.SpectatorHudOverlay;
@@ -38,6 +39,7 @@ import com.luishugomod01.client.gui.FrogzillaDevourHudOverlay;
 import com.luishugomod01.client.gui.ParasitoSculkHudOverlay;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.client.parasito.ParasitoSculkModel;
+import com.luishugomod01.client.parasito.ParasitoSculkMountTracker;
 import com.luishugomod01.client.parasito.ParasitoSculkRenderer;
 import com.luishugomod01.client.hombre.HombreRocaModel;
 import com.luishugomod01.client.hombre.HombreRocaRenderer;
@@ -119,6 +121,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         EntityRendererRegistry.register(Ruleta_Hardcore.ZOGLIN_DEMOLEDOR, ZoglinDemoledorRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.PHANTOM_PESADILLA, PhantomPesadillaRenderer::new);
         EntityRendererRegistry.register(Ruleta_Hardcore.PARASITO_SCULK, ParasitoSculkRenderer::new);
+
+        HudElementRegistry.addFirst(
+                Ruleta_Hardcore.id("parasito_sculk_mask"),
+                new ParasitoSculkMaskOverlay()
+        );
 
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("frogzilla_devour_hud"),
@@ -307,6 +314,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhExtraClientManager.tick(client);
             ConejismoClientState.tick(client);
             ParasitoSculkClientState.tick(client);
+            ParasitoSculkMountTracker.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -323,6 +331,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();
             ParasitoSculkClientState.reset();
+            ParasitoSculkMountTracker.reset();
         });
     }
 }

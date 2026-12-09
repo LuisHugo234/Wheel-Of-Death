@@ -152,12 +152,20 @@ public class ParasitoSculkEntity extends Monster {
         ParasitoSculkEntity parasito = POSEIDOS.remove(player.getUUID());
         if (parasito != null && parasito.isAlive() && parasito.getEstado() == ESTADO_MONTADO) {
             parasito.desmontarLimpiamente();
+            detenerMovimientoResidual(player);
         }
         enviarDesactivacion(player);
     }
 
     public static void limpiarEstadoEnMemoria() {
         POSEIDOS.clear();
+    }
+
+    private static void detenerMovimientoResidual(ServerPlayer host) {
+        if (host != null && !host.hasDisconnected()) {
+            host.setDeltaMovement(0.0D, host.getDeltaMovement().y, 0.0D);
+            host.needsSync = true;
+        }
     }
 
     private static void enviarDesactivacion(ServerPlayer player) {
@@ -269,10 +277,11 @@ public class ParasitoSculkEntity extends Monster {
         }
 
         this.drainTimer++;
-        if (this.drainTimer >= 25) {
+        if (this.drainTimer >= 20) {
             this.drainTimer = 0;
-            host.hurtServer(serverLevel, serverLevel.damageSources().mobAttack(this), 1.5F);
-            this.heal(1.5F);
+            host.setInvulnerableTime(0);
+            host.hurtServer(serverLevel, serverLevel.damageSources().sonicBoom(this), 2.5F);
+            this.heal(2.0F);
             serverLevel.playSound(null, host.getX(), host.getY() + host.getBbHeight(), host.getZ(),
                     SoundEvents.SCULK_BLOCK_CHARGE, SoundSource.HOSTILE, 0.7F, 0.85F);
             serverLevel.sendParticles(ParticleTypes.SCULK_SOUL, host.getX(), host.getY() + host.getBbHeight() + 0.1, host.getZ(), 5, 0.22, 0.2, 0.22, 0.03);
@@ -331,6 +340,9 @@ public class ParasitoSculkEntity extends Monster {
     }
 
     private void iniciarMontura(ServerLevel serverLevel, ServerPlayer target) {
+        if (target.containerMenu != target.inventoryMenu) {
+            target.closeContainer();
+        }
         this.hostUuid = target.getUUID();
         this.setHostEntityId(target.getId());
         this.setEstado(ESTADO_MONTADO);
@@ -366,20 +378,20 @@ public class ParasitoSculkEntity extends Monster {
         double rad = Math.toRadians(headYaw);
         double fx = -Math.sin(rad);
         double fz = Math.cos(rad);
-        double tx = host.getX() + fx * 0.36;
-        double ty = host.getEyeY() - 0.34;
-        double tz = host.getZ() + fz * 0.36;
-        float facingYaw = headYaw + 180.0F;
+        double faceCenterY = host.getEyeY() - 0.12D;
+        double tx = host.getX() + fx * 0.28D;
+        double ty = faceCenterY - 0.25D;
+        double tz = host.getZ() + fz * 0.28D;
         this.setPos(tx, ty, tz);
         this.xo = tx;
         this.yo = ty;
         this.zo = tz;
-        this.setYRot(facingYaw);
-        this.setYBodyRot(facingYaw);
-        this.setYHeadRot(facingYaw);
-        this.yRotO = facingYaw;
-        this.yBodyRotO = facingYaw;
-        this.yHeadRotO = facingYaw;
+        this.setYRot(headYaw);
+        this.setYBodyRot(headYaw);
+        this.setYHeadRot(headYaw);
+        this.yRotO = headYaw;
+        this.yBodyRotO = headYaw;
+        this.yHeadRotO = headYaw;
     }
 
     @Override
@@ -445,13 +457,15 @@ public class ParasitoSculkEntity extends Monster {
             this.currentIndex = Math.max(0, this.currentIndex - 1);
             serverLevel.playSound(null, host.getX(), host.getY() + host.getBbHeight(), host.getZ(),
                     SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.9F, 0.6F);
-            host.hurtServer(serverLevel, serverLevel.damageSources().mobAttack(this), 1.0F);
+            host.setInvulnerableTime(0);
+            host.hurtServer(serverLevel, serverLevel.damageSources().sonicBoom(this), 2.0F);
             sincronizarCliente(host, true);
         }
     }
 
     private void liberarConHuida(ServerLevel serverLevel, ServerPlayer host) {
         desmontarLimpiamente();
+        detenerMovimientoResidual(host);
         enviarDesactivacion(host);
         this.latchCooldown = 300;
         this.stunTimer = 10;
@@ -473,6 +487,7 @@ public class ParasitoSculkEntity extends Monster {
 
     private void soltarPorInvalidez(ServerPlayer host) {
         desmontarLimpiamente();
+        detenerMovimientoResidual(host);
         enviarDesactivacion(host);
         this.latchCooldown = 100;
         this.setEstado(ESTADO_ACECHANDO);
@@ -496,6 +511,7 @@ public class ParasitoSculkEntity extends Monster {
                 ServerPlayer host = resolverHost(level);
                 if (!this.isAlive()) {
                     desmontarLimpiamente();
+                    detenerMovimientoResidual(host);
                     enviarDesactivacion(host);
                 } else {
                     this.currentIndex++;
@@ -516,6 +532,7 @@ public class ParasitoSculkEntity extends Monster {
         if (this.level() instanceof ServerLevel sLvl && this.hostUuid != null) {
             ServerPlayer host = resolverHost(sLvl);
             desmontarLimpiamente();
+            detenerMovimientoResidual(host);
             enviarDesactivacion(host);
         } else {
             desmontarLimpiamente();
@@ -528,6 +545,7 @@ public class ParasitoSculkEntity extends Monster {
         if (this.level() instanceof ServerLevel sLvl && this.hostUuid != null) {
             ServerPlayer host = resolverHost(sLvl);
             desmontarLimpiamente();
+            detenerMovimientoResidual(host);
             enviarDesactivacion(host);
         } else {
             desmontarLimpiamente();

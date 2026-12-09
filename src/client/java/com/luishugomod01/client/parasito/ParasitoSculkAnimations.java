@@ -50,26 +50,26 @@ public final class ParasitoSculkAnimations {
             leftTendril.xRot = 0.55F + Mth.sin(t * 0.65F) * 0.22F;
             rightTendril.xRot = 0.55F - Mth.sin(t * 0.65F) * 0.22F;
 
-            leftLeg1.yRot = 0.24F;
-            leftLeg1.zRot = -0.76F;
-            leftLeg1Lower.zRot = -0.92F;
-            rightLeg1.yRot = -0.24F;
-            rightLeg1.zRot = 0.76F;
-            rightLeg1Lower.zRot = 0.92F;
+            leftLeg1.yRot = 0.26F;
+            leftLeg1.zRot = -0.88F;
+            leftLeg1Lower.zRot = -0.78F;
+            rightLeg1.yRot = -0.26F;
+            rightLeg1.zRot = 0.88F;
+            rightLeg1Lower.zRot = 0.78F;
 
-            leftLeg2.yRot = 0.12F;
-            leftLeg2.zRot = -0.82F;
-            leftLeg2Lower.zRot = -0.98F;
-            rightLeg2.yRot = -0.12F;
-            rightLeg2.zRot = 0.82F;
-            rightLeg2Lower.zRot = 0.98F;
+            leftLeg2.yRot = 0.16F;
+            leftLeg2.zRot = -0.92F;
+            leftLeg2Lower.zRot = -0.82F;
+            rightLeg2.yRot = -0.16F;
+            rightLeg2.zRot = 0.92F;
+            rightLeg2Lower.zRot = 0.82F;
 
-            leftLeg3.yRot = -0.14F;
-            leftLeg3.zRot = -0.74F;
-            leftLeg3Lower.zRot = -0.90F;
-            rightLeg3.yRot = 0.14F;
-            rightLeg3.zRot = 0.74F;
-            rightLeg3Lower.zRot = 0.90F;
+            leftLeg3.yRot = -0.12F;
+            leftLeg3.zRot = -0.86F;
+            leftLeg3Lower.zRot = -0.76F;
+            rightLeg3.yRot = 0.12F;
+            rightLeg3.zRot = 0.86F;
+            rightLeg3Lower.zRot = 0.76F;
 
             float bite = 0.5F + 0.5F * Mth.sin(t * 0.55F);
             leftJawUpper.yRot = -0.18F - bite * 0.18F;

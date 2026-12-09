@@ -8,8 +8,14 @@ import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.ThrowablePotionItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -44,9 +50,20 @@ public abstract class MouseHandlerMixin {
         if (ParasitoSculkClientState.isActive()) {
             Minecraft mc = Minecraft.getInstance();
             int btn = buttonInfo.button();
-            if (mc != null && mc.mouseHandler.isMouseGrabbed() && (btn == 0 || btn == 1 || btn == 2)) {
-                ci.cancel();
-                return;
+            if (mc != null && mc.mouseHandler.isMouseGrabbed()) {
+                if (btn == 0 || btn == 2) {
+                    ci.cancel();
+                    return;
+                }
+                if (btn == 1) {
+                    boolean permitido = mc.player != null
+                            && (ruleta$esConsumiblePermitido(mc.player.getMainHandItem())
+                            || ruleta$esConsumiblePermitido(mc.player.getOffhandItem()));
+                    if (!permitido) {
+                        ci.cancel();
+                    }
+                    return;
+                }
             }
         }
         if (!ControlledSpectatorClientManager.isControlledCameraActive()) {
@@ -66,5 +83,17 @@ public abstract class MouseHandlerMixin {
         } else if (btn == 0 || btn == 1 || btn == 2) {
             ci.cancel();
         }
+    }
+
+    @Unique
+    private static boolean ruleta$esConsumiblePermitido(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        return stack.has(DataComponents.CONSUMABLE)
+                || stack.has(DataComponents.FOOD)
+                || stack.getItem() instanceof PotionItem
+                || stack.getItem() instanceof ThrowablePotionItem
+                || stack.is(Items.MILK_BUCKET);
     }
 }

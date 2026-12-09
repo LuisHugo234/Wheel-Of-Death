@@ -1,12 +1,15 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
+import com.luishugomod01.client.parasito.ParasitoSculkHeadLayer;
+import com.luishugomod01.client.parasito.ParasitoSculkMountTracker;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.client.vidas.VidasRenderStateAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -20,6 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
 
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void ruleta$addParasitoHeadLayer(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
+        ((LivingEntityRendererAccessor) this).ruleta$addLayer(
+                new ParasitoSculkHeadLayer((AvatarRenderer<?>) (Object) this, context.getModelSet())
+        );
+    }
+
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void ruleta$extractVidas(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         if (state instanceof VidasRenderStateAccessor accessor) {
@@ -30,6 +40,7 @@ public abstract class AvatarRendererMixin {
                             || OguhExtraClientManager.shouldHideBanishedPlayer(avatar.getUUID())
                             || ControlledSpectatorClientManager.shouldHideSpectatorAvatar(avatar)
             );
+            accessor.ruleta$setHasMountedParasito(ParasitoSculkMountTracker.hasMountedParasito(avatar.getId()));
         }
     }
 

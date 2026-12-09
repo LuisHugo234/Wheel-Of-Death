@@ -20,8 +20,11 @@ public abstract class KeyboardHandlerMixin {
         if (!ParasitoSculkClientState.isActive()) {
             return;
         }
+        if (action == 0) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || !mc.mouseHandler.isMouseGrabbed()) {
+        if (mc == null || mc.gui == null || mc.gui.screen() != null) {
             return;
         }
         int key = keyEvent.key();
@@ -36,11 +39,12 @@ public abstract class KeyboardHandlerMixin {
             ci.cancel();
             return;
         }
-        if ((key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9)
-                || key == InputConstants.KEY_LSHIFT
+        if (key == InputConstants.KEY_LSHIFT
                 || key == InputConstants.KEY_RSHIFT
                 || key == InputConstants.KEY_LCONTROL
-                || key == InputConstants.KEY_RCONTROL) {
+                || key == InputConstants.KEY_RCONTROL
+                || mc.options.keyChat.matches(keyEvent)
+                || mc.options.keyCommand.matches(keyEvent)) {
             ci.cancel();
         }
     }
