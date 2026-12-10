@@ -89,6 +89,7 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
                 ? this.ruleta$mensajeMuerteOverride
                 : self.getCombatTracker().getDeathMessage();
         this.ruleta$ultimoMensajeMuerte = msg;
+        Ruleta_Hardcore.removerCadenasVacio(self);
         GameType mode = self.gameMode.getGameModeForPlayer();
         if (mode == GameType.SURVIVAL || mode == GameType.ADVENTURE) {
             this.ruleta$mensajeMuerteOverride = null;
