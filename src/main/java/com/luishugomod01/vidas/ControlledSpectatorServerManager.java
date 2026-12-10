@@ -3,6 +3,7 @@ package com.luishugomod01.vidas;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.RocaProyectilEntity;
+import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
@@ -10,6 +11,7 @@ import com.luishugomod01.ruleta.CursosActivos;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -51,6 +53,7 @@ public final class ControlledSpectatorServerManager {
     public static final int MODE_TIMER = 1;
     public static final int MODE_WAIT_OGUH = 2;
     public static final int MODE_PERMANENT = 3;
+    public static final int MODE_LUGO = 4;
 
     private static final class SpectatorEntry {
         int mode;
@@ -59,6 +62,9 @@ public final class ControlledSpectatorServerManager {
         double anchorX;
         double anchorY;
         double anchorZ;
+        float returnYRot;
+        float returnXRot;
+        int returnGameModeId;
         long respawnAtTick;
         boolean pendingRespawnOnJoin;
         UUID lastSentTargetUuid;
@@ -198,7 +204,9 @@ public final class ControlledSpectatorServerManager {
                 enviarSyncTimer(sp, entry);
             } else {
                 sp.setCamera(sp);
-                List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
+                List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                    ? obtenerObjetivosLugo(srv, uuid)
+                    : obtenerObjetivosVivos(srv, uuid);
                 ServerPlayer inicial = vivos.isEmpty() ? null : vivos.getFirst();
                 entry.targetUuid = inicial != null ? inicial.getUUID() : null;
                 sincronizarPosicionYSync(sp, entry, inicial, vivos.size(), srv, true);
@@ -284,7 +292,9 @@ public final class ControlledSpectatorServerManager {
                 continue;
             }
 
-            List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
+            List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                    ? obtenerObjetivosLugo(srv, uuid)
+                    : obtenerObjetivosVivos(srv, uuid);
             ServerPlayer target = buscarObjetivoValido(vivos, entry.targetUuid);
             if (target == null && !vivos.isEmpty()) {
                 target = vivos.getFirst();
@@ -310,7 +320,9 @@ public final class ControlledSpectatorServerManager {
         if (entry == null || entry.mode == MODE_TIMER) {
             return;
         }
-        List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, sp.getUUID());
+        List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                ? obtenerObjetivosLugo(srv, sp.getUUID())
+                : obtenerObjetivosVivos(srv, sp.getUUID());
         if (vivos.isEmpty()) {
             entry.targetUuid = null;
             sincronizarPosicionYSync(sp, entry, null, 0, srv, true);
@@ -352,7 +364,9 @@ public final class ControlledSpectatorServerManager {
             if (sp != null && !sp.hasDisconnected()) {
                 if (sp instanceof VidasJugadorAccessor acc && acc.ruleta$getVidas() <= 0) {
                     entry.mode = MODE_PERMANENT;
-                    List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
+                    List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                    ? obtenerObjetivosLugo(srv, uuid)
+                    : obtenerObjetivosVivos(srv, uuid);
                     ServerPlayer target = buscarObjetivoValido(vivos, entry.targetUuid);
                     if (target == null && !vivos.isEmpty()) {
                         target = vivos.getFirst();
@@ -442,7 +456,9 @@ public final class ControlledSpectatorServerManager {
                 return;
             }
             sp.setCamera(sp);
-            List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
+            List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                    ? obtenerObjetivosLugo(srv, uuid)
+                    : obtenerObjetivosVivos(srv, uuid);
             ServerPlayer target = buscarObjetivoValido(vivos, entry.targetUuid);
             if (target == null && !vivos.isEmpty()) {
                 target = vivos.getFirst();
@@ -462,7 +478,9 @@ public final class ControlledSpectatorServerManager {
             ESTADOS.put(uuid, perm);
             sp.setGameMode(GameType.SPECTATOR);
             sp.setCamera(sp);
-            List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
+            List<ServerPlayer> vivos = entry.mode == MODE_LUGO
+                    ? obtenerObjetivosLugo(srv, uuid)
+                    : obtenerObjetivosVivos(srv, uuid);
             ServerPlayer target = vivos.isEmpty() ? null : vivos.getFirst();
             perm.targetUuid = target != null ? target.getUUID() : null;
             sincronizarPosicionYSync(sp, perm, target, vivos.size(), srv, true);
@@ -477,7 +495,139 @@ public final class ControlledSpectatorServerManager {
         if (sp == null || srv == null) {
             return;
         }
+        if (estaEspecteandoMomentoLugo(sp.getUUID())) {
+            salirEspecteoMomentoLugo(sp, srv);
+            return;
+        }
         reasignarObservadoresDe(srv, sp.getUUID());
+    }
+
+    public static boolean estaEspecteandoMomentoLugo(UUID uuid) {
+        if (uuid == null) {
+            return false;
+        }
+        SpectatorEntry entry = ESTADOS.get(uuid);
+        return entry != null && entry.mode == MODE_LUGO;
+    }
+
+    public static void iniciarEspecteoMomentoLugo(ServerPlayer sp, MinecraftServer srv) {
+        if (sp == null || srv == null) {
+            return;
+        }
+        UUID uuid = sp.getUUID();
+        SpectatorEntry entry = new SpectatorEntry();
+        entry.mode = MODE_LUGO;
+        entry.anchorDim = sp.level().dimension();
+        entry.anchorX = sp.getX();
+        entry.anchorY = sp.getY();
+        entry.anchorZ = sp.getZ();
+        entry.returnYRot = sp.getYRot();
+        entry.returnXRot = sp.getXRot();
+        entry.returnGameModeId = sp.gameMode.getGameModeForPlayer().getId();
+        ESTADOS.put(uuid, entry);
+
+        sp.setGameMode(GameType.SPECTATOR);
+        sp.setCamera(sp);
+        List<ServerPlayer> vivos = obtenerObjetivosLugo(srv, uuid);
+        ServerPlayer target = vivos.isEmpty() ? null : vivos.getFirst();
+        entry.targetUuid = target != null ? target.getUUID() : null;
+        sincronizarPosicionYSync(sp, entry, target, vivos.size(), srv, true);
+    }
+
+    public static void salirEspecteoMomentoLugoSinTeleporte(ServerPlayer sp) {
+        if (sp == null) {
+            return;
+        }
+        SpectatorEntry entry = ESTADOS.get(sp.getUUID());
+        if (entry == null || entry.mode != MODE_LUGO) {
+            return;
+        }
+        ESTADOS.remove(sp.getUUID());
+        if (!sp.hasDisconnected() && sp.connection != null) {
+            ServerPlayNetworking.send(sp, SpectatorSyncPayload.inactivo());
+            sp.setCamera(sp);
+        }
+    }
+
+    public static void salirEspecteoMomentoLugo(ServerPlayer sp, MinecraftServer srv) {
+        if (sp == null || srv == null) {
+            return;
+        }
+        SpectatorEntry entry = ESTADOS.get(sp.getUUID());
+        if (entry == null || entry.mode != MODE_LUGO) {
+            return;
+        }
+        ESTADOS.remove(sp.getUUID());
+        if (!sp.hasDisconnected() && sp.connection != null) {
+            ServerPlayNetworking.send(sp, SpectatorSyncPayload.inactivo());
+            ServerLevel dest = entry.anchorDim != null ? srv.getLevel(entry.anchorDim) : null;
+            if (dest == null) {
+                dest = srv.overworld();
+            }
+            sp.setCamera(sp);
+            sp.teleportTo(dest, entry.anchorX, entry.anchorY, entry.anchorZ, Set.of(), entry.returnYRot, entry.returnXRot, true);
+            sp.setGameMode(GameType.byId(entry.returnGameModeId));
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.fallDistance = 0.0F;
+            sp.sendOverlayMessage(Component.empty());
+            sp.connection.send(new ClientboundClearTitlesPacket(true));
+        }
+    }
+
+    public static void reasignarObservadoresMomentoLugo(MinecraftServer srv, UUID objetivoCaido) {
+        if (srv == null || ESTADOS.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<UUID, SpectatorEntry> e : new ArrayList<>(ESTADOS.entrySet())) {
+            SpectatorEntry entry = e.getValue();
+            if (entry == null || entry.mode != MODE_LUGO) {
+                continue;
+            }
+            UUID specUuid = e.getKey();
+            if (specUuid.equals(objetivoCaido)) {
+                continue;
+            }
+            if (objetivoCaido.equals(entry.targetUuid)) {
+                ServerPlayer spec = srv.getPlayerList().getPlayer(specUuid);
+                if (spec != null && !spec.hasDisconnected()) {
+                    List<ServerPlayer> vivos = obtenerObjetivosLugo(srv, specUuid);
+                    ServerPlayer nuevo = vivos.isEmpty() ? null : vivos.getFirst();
+                    entry.targetUuid = nuevo != null ? nuevo.getUUID() : null;
+                    sincronizarPosicionYSync(spec, entry, nuevo, vivos.size(), srv, true);
+                } else {
+                    entry.targetUuid = null;
+                }
+            }
+        }
+    }
+
+    public static void finalizarTodosEspectadoresMomentoLugo(MinecraftServer srv) {
+        if (srv == null || ESTADOS.isEmpty()) {
+            return;
+        }
+        for (UUID uuid : new ArrayList<>(ESTADOS.keySet())) {
+            SpectatorEntry entry = ESTADOS.get(uuid);
+            if (entry != null && entry.mode == MODE_LUGO) {
+                ServerPlayer sp = srv.getPlayerList().getPlayer(uuid);
+                if (sp != null) {
+                    salirEspecteoMomentoLugo(sp, srv);
+                } else {
+                    ESTADOS.remove(uuid);
+                }
+            }
+        }
+    }
+
+    private static List<ServerPlayer> obtenerObjetivosLugo(MinecraftServer srv, UUID excluirUuid) {
+        List<ServerPlayer> list = new ArrayList<>();
+        for (ServerPlayer p : MomentoLugoServerManager.getParticipantesVivos(srv)) {
+            if (!p.getUUID().equals(excluirUuid)) {
+                list.add(p);
+            }
+        }
+        list.sort(Comparator.comparing(ServerPlayer::getScoreboardName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(ServerPlayer::getUUID));
+        return list;
     }
 
     private static void reasignarObservadoresDe(MinecraftServer srv, UUID objetivoCaido) {

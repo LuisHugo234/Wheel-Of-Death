@@ -6,6 +6,7 @@ import com.luishugomod01.client.gui.AdminConfigScreen;
 import com.luishugomod01.client.gui.ConejismoHudOverlay;
 import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
+import com.luishugomod01.client.gui.MomentoLugoHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.ParasitoSculkMaskOverlay;
@@ -47,6 +48,7 @@ import com.luishugomod01.client.hombre.RocaProyectilRenderer;
 import com.luishugomod01.client.mimic.MimicModel;
 import com.luishugomod01.client.mimic.MimicRenderer;
 import com.luishugomod01.client.nigromante.NigromanteModel;
+import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
@@ -66,6 +68,7 @@ import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
@@ -170,6 +173,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("parasito_sculk_hud"),
                 new ParasitoSculkHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("momento_lugo_hud"),
+                new MomentoLugoHudOverlay()
         );
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
@@ -286,6 +294,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> OguhChallengeHudOverlay.actualizarDesdePayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(MomentoLugoHudPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> MomentoLugoClientState.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -315,6 +327,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ConejismoClientState.tick(client);
             ParasitoSculkClientState.tick(client);
             ParasitoSculkMountTracker.tick(client);
+            MomentoLugoClientState.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -327,6 +340,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ReflectShieldWorldRenderer.reset();
             OguhMomentClientManager.reset();
             OguhChallengeHudOverlay.reset();
+            MomentoLugoClientState.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

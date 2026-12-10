@@ -2,6 +2,7 @@ package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.ParasitoSculkEntity;
+import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -85,6 +86,14 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void ruleta$capturarMensajeMuerte(DamageSource damageSource, CallbackInfo ci) {
         ServerPlayer self = (ServerPlayer) (Object) this;
+        if (MomentoLugoServerManager.estaEnMomentoLugo(self.getUUID())) {
+            self.setHealth(self.getMaxHealth());
+            if (self.level() instanceof ServerLevel sLvl && MomentoLugoServerManager.esParticipanteVivo(self.getUUID())) {
+                MomentoLugoServerManager.eliminarParticipante(sLvl.getServer(), self, "eliminado");
+            }
+            ci.cancel();
+            return;
+        }
         Component msg = this.ruleta$mensajeMuerteOverride != null
                 ? this.ruleta$mensajeMuerteOverride
                 : self.getCombatTracker().getDeathMessage();
@@ -154,7 +163,9 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
     @Inject(method = "drop(Z)V", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearDropTeclaCadenaVacio(boolean dropAll, CallbackInfo ci) {
         ServerPlayer self = (ServerPlayer) (Object) this;
-        if (ParasitoSculkEntity.estaPoseido(self.getUUID()) || self.getInventory().getSelectedItem().is(Ruleta_Hardcore.CADENA_VACIO)) {
+        if (MomentoLugoServerManager.estaEnMomentoLugo(self.getUUID())
+                || ParasitoSculkEntity.estaPoseido(self.getUUID())
+                || self.getInventory().getSelectedItem().is(Ruleta_Hardcore.CADENA_VACIO)) {
             self.inventoryMenu.broadcastChanges();
             ci.cancel();
         }
@@ -163,7 +174,9 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
     @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)Lnet/minecraft/world/entity/item/ItemEntity;", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearDropStackCadenaVacio(ItemStack stack, boolean randomly, Prediction prediction, CallbackInfoReturnable<ItemEntity> cir) {
         ServerPlayer self = (ServerPlayer) (Object) this;
-        if (ParasitoSculkEntity.estaPoseido(self.getUUID()) || (stack != null && stack.is(Ruleta_Hardcore.CADENA_VACIO))) {
+        if (MomentoLugoServerManager.estaEnMomentoLugo(self.getUUID())
+                || ParasitoSculkEntity.estaPoseido(self.getUUID())
+                || (stack != null && stack.is(Ruleta_Hardcore.CADENA_VACIO))) {
             self.inventoryMenu.broadcastChanges();
             cir.setReturnValue(null);
         }

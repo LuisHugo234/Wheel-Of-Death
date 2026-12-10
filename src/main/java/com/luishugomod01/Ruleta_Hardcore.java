@@ -26,12 +26,17 @@ import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.lugo.MomentoLugoSavedData;
+import com.luishugomod01.lugo.MomentoLugoServerManager;
+import com.luishugomod01.lugo.PremiosLugoManager;
+import com.luishugomod01.lugo.TipoMomentoLugo;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.network.OndaSueloPayload;
@@ -1292,6 +1297,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MomentoLugoHudPayload.TYPE, MomentoLugoHudPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1407,11 +1413,16 @@ public class Ruleta_Hardcore implements ModInitializer {
             });
         });
 
-        ServerLifecycleEvents.SERVER_STARTED.register(RuletaPersistencia::cargar);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            RuletaPersistencia.cargar(server);
+            MomentoLugoSavedData.cargar(server);
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             restaurarTodoHieloTemporal();
             limpiarBossBars();
             proximoTickGiroAutomaticoPermitido = 0L;
+            MomentoLugoServerManager.detenerYRestaurarSeguro(server);
+            MomentoLugoSavedData.guardar(server);
             RuletaPersistencia.guardar(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> limpiarEstadoEnMemoria());
@@ -1428,7 +1439,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("5").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_5)))
                     .then(Commands.literal("6").executes(ctx -> ejecutarGiroNivel(ctx.getSource(), NivelRuleta.NIVEL_6)))
                     .then(Commands.literal("momento_oguh").executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource())))
-                    .then(Commands.literal("Momento_Oguh").executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource()))))
+                    .then(Commands.literal("Momento_Oguh").executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource())))
+                    .then(Commands.literal("momento_lugo").executes(ctx -> ejecutarMomentoLugoSorpresa(ctx.getSource())))
+                    .then(Commands.literal("Momento_Lugo").executes(ctx -> ejecutarMomentoLugoSorpresa(ctx.getSource()))))
                 .then(Commands.literal("activar")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("creepersperla").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "creepersperla")))
@@ -1551,7 +1564,24 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .then(Commands.literal("eldragondelabismo").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "eldragondelabismo")))
                     .then(Commands.literal("parasitosculk").executes(ctx -> ejecutarActivacionDirecta(ctx.getSource(), "parasitosculk")))
                     .then(construirSubcomandoActivarMomentoOguh("momento_oguh"))
-                    .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh")))
+                    .then(construirSubcomandoActivarMomentoOguh("Momento_Oguh"))
+                    .then(construirSubcomandoActivarMomentoLugo("momento_lugo"))
+                    .then(construirSubcomandoActivarMomentoLugo("Momento_Lugo")))
+                .then(Commands.literal("participo")
+                    .executes(ctx -> {
+                        ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                        return MomentoLugoServerManager.inscribirJugador(sp, ctx.getSource().getServer());
+                    }))
+                .then(Commands.literal("espectear")
+                    .executes(ctx -> {
+                        ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                        return MomentoLugoServerManager.alternarEspecteo(sp, ctx.getSource().getServer());
+                    }))
+                .then(Commands.literal("reclamar")
+                    .executes(ctx -> {
+                        ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                        return PremiosLugoManager.reclamarPremio(sp, ctx.getSource().getServer());
+                    }))
                 .then(Commands.literal("bloodmoon")
                     .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("iniciar").executes(ctx -> {
@@ -1738,6 +1768,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
                         sincronizarLunaSangreClientes(srv);
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
+                        MomentoLugoServerManager.detenerYRestaurarSeguro(srv);
                         for (ServerLevel lvl : srv.getAllLevels()) {
                             lvl.getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, srv);
                         }
@@ -2018,6 +2049,13 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
         });
 
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer sp && MomentoLugoServerManager.estaEnMomentoLugo(sp.getUUID())) {
+                return false;
+            }
+            return true;
+        });
+
         // KA-BOOM (Nivel 5): los Shulkers explotan 3 segundos (60 ticks) después de morir
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
             if (!blocked
@@ -2216,6 +2254,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
             MomentoOguhServerManager.onPlayerDisconnect(player, server);
+            MomentoLugoServerManager.onPlayerDisconnect(player, server);
             ControlledSpectatorServerManager.onPlayerDisconnect(player, server);
             UUID uuid = player.getUUID();
             FrogzillaEntity.liberarSiEstaDevorado(player);
@@ -2256,6 +2295,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     0
             ));
             MomentoOguhServerManager.onPlayerJoin(player);
+            MomentoLugoServerManager.onPlayerJoin(player, server);
 
             if (player instanceof VidasJugadorAccessor accessor) {
                 if (!accessor.ruleta$isVidasInicializadas()) {
@@ -2504,6 +2544,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long currentTick = server.getTickCount();
             MomentoOguhServerManager.tick(server);
+            MomentoLugoServerManager.tick(server);
             ControlledSpectatorServerManager.tick(server);
             if (CursosActivos.isMochilaMaldita() && currentTick % 20 == 0) {
                 aplicarMochilaMalditaATodos(server);
@@ -9259,6 +9300,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         CursosActivos.limpiar();
         CatalogoCastigos.reiniciar();
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
+        MomentoLugoServerManager.limpiarEstadoEnMemoria();
+        MomentoLugoSavedData.limpiarMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
         CarceleroCadenasEntity.limpiarEncadenados();
         limpiarBossBars();
@@ -10227,6 +10270,88 @@ public class Ruleta_Hardcore implements ModInitializer {
         }
         source.sendSuccess(() -> Component.literal(mensajeConfirmacion), false);
         return 1;
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> construirSubcomandoActivarMomentoLugo(String literalName) {
+        var nodo = Commands.literal(literalName)
+                .executes(ctx -> ejecutarMomentoLugoSorpresa(ctx.getSource()));
+
+        for (TipoMomentoLugo tipo : TipoMomentoLugo.values()) {
+            nodo.then(Commands.literal(tipo.getId())
+                    .executes(ctx -> ejecutarMomentoLugoEspecifico(ctx.getSource(), tipo.getId())));
+        }
+
+        nodo.then(Commands.literal("iniciar")
+                .executes(ctx -> {
+                    int res = MomentoLugoServerManager.forzarInicioConvocatoria(ctx.getSource().getServer());
+                    if (res == 1) {
+                        ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Adelantando el inicio del Momento Lugo..."), true);
+                        return 1;
+                    }
+                    if (res == -1) {
+                        ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ningún jugador inscrito aún para iniciar."));
+                        return 0;
+                    }
+                    ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ninguna convocatoria de Momento Lugo abierta."));
+                    return 0;
+                }));
+
+        nodo.then(Commands.literal("detener")
+                .executes(ctx -> {
+                    MomentoLugoServerManager.detenerYRestaurarSeguro(ctx.getSource().getServer());
+                    ctx.getSource().sendSuccess(() -> Component.literal("§e[PermaRuleta] Deteniendo y restaurando el Momento Lugo activo."), true);
+                    return 1;
+                }));
+
+        nodo.then(Commands.argument("nombre_minijuego", StringArgumentType.greedyString())
+                .executes(ctx -> ejecutarMomentoLugoEspecifico(
+                        ctx.getSource(),
+                        StringArgumentType.getString(ctx, "nombre_minijuego")
+                )));
+
+        return nodo;
+    }
+
+    private static int ejecutarMomentoLugoSorpresa(CommandSourceStack source) {
+        MinecraftServer srv = source.getServer();
+        if (srv.getPlayerList().getPlayers().isEmpty()) {
+            source.sendFailure(Component.literal("§c[PermaRuleta] No hay jugadores conectados para iniciar el Momento Lugo."));
+            return 0;
+        }
+        if (!MomentoLugoServerManager.iniciarConvocatoriaSorpresa(srv)) {
+            source.sendFailure(Component.literal("§c[PermaRuleta] Ya hay un Momento Lugo en curso."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int ejecutarMomentoLugoEspecifico(CommandSourceStack source, String rawId) {
+        MinecraftServer srv = source.getServer();
+        if (srv.getPlayerList().getPlayers().isEmpty()) {
+            source.sendFailure(Component.literal("§c[PermaRuleta] No hay jugadores conectados para iniciar el Momento Lugo."));
+            return 0;
+        }
+        return TipoMomentoLugo.porId(rawId).map(tipo -> {
+            if (!tipo.isImplementado()) {
+                source.sendFailure(Component.literal("§c[PermaRuleta] El minijuego §e" + tipo.getNombreVisible() + " §caún no está implementado."));
+                return 0;
+            }
+            if (!MomentoLugoServerManager.iniciarConvocatoriaEspecifica(srv, tipo)) {
+                source.sendFailure(Component.literal("§c[PermaRuleta] Ya hay un Momento Lugo en curso."));
+                return 0;
+            }
+            return 1;
+        }).orElseGet(() -> {
+            StringBuilder disp = new StringBuilder();
+            for (TipoMomentoLugo t : TipoMomentoLugo.values()) {
+                if (t.isImplementado()) {
+                    if (!disp.isEmpty()) disp.append(", ");
+                    disp.append(t.getId());
+                }
+            }
+            source.sendFailure(Component.literal("§c[PermaRuleta] Minijuego Momento Lugo desconocido: '" + rawId + "'. Disponibles: §e" + disp));
+            return 0;
+        });
     }
 
     public static Identifier id(String path) {
