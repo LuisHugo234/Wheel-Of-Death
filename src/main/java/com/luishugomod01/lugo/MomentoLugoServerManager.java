@@ -306,7 +306,7 @@ public final class MomentoLugoServerManager {
                 .withStyle(style -> style
                         .withClickEvent(new ClickEvent.RunCommand("/ruleta participo"))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("§aHaz clic para entrar al minijuego sin riesgo"))));
-        MutableComponent btnEspectear = Component.literal("§b§l[👁 ESPECTEAR]")
+        MutableComponent btnEspectear = Component.literal("§b§l[► ESPECTEAR]")
                 .withStyle(style -> style
                         .withClickEvent(new ClickEvent.RunCommand("/ruleta espectear"))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("§bHaz clic para observar a los participantes en vivo"))));
@@ -756,7 +756,7 @@ public final class MomentoLugoServerManager {
             broadcast(server, "  " + prefijo + " §8— §e" + nombre);
         }
 
-        MutableComponent btnReclamar = Component.literal("§6§l[🎁 RECLAMAR PREMIO]")
+        MutableComponent btnReclamar = Component.literal("§6§l[★ RECLAMAR PREMIO]")
                 .withStyle(style -> style
                         .withClickEvent(new ClickEvent.RunCommand("/ruleta reclamar"))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("§eHaz clic para abrir tu Caja de Shulker de premio"))));

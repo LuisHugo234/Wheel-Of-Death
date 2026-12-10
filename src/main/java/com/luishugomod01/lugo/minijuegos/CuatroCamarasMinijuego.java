@@ -368,6 +368,8 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
 
         this.faseTicks--;
         if (this.fase == Fase.VISIBLE) {
+            int seg = Math.max(1, (this.faseTicks + 19) / 20);
+            enviarActionBar(vivos, "§eRonda " + textoRonda() + " §8| §aVisible: §f" + seg + "s");
             if (this.faseTicks % 20 == 0) {
                 actualizarHud(server, "RONDA " + textoRonda() + " • VISIBLE", TICKS_VISIBLE, COLOR_VISIBLE);
             }
@@ -382,12 +384,15 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
                 }
             }
         } else if (this.fase == Fase.SECRETA) {
+            int seg = Math.max(1, (this.faseTicks + 19) / 20);
+            enviarActionBar(vivos, "§eRonda " + textoRonda() + " §8| §5Ocultos: §f" + seg + "s");
             if (this.faseTicks % 20 == 0) {
                 actualizarHud(server, "RONDA " + textoRonda() + " • ¡OCULTOS!", TICKS_SECRETA, COLOR_OCULTOS);
             }
             if (this.faseTicks <= 0) {
                 this.fase = Fase.SELLADO;
                 this.faseTicks = TICKS_SELLADO;
+                limpiarActionBar(vivos);
                 actualizarHud(server, "RONDA " + textoRonda() + " • PUERTAS SELLADAS", TICKS_SELLADO, COLOR_SELLADO);
                 setPuertas(level, origen, false, true);
                 MomentoLugoServerManager.enviarTituloGlobal(server, "", "§e§l¡PUERTAS SELLADAS!", 2, 22, 6);
@@ -551,6 +556,19 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
             return 3;
         }
         return -1;
+    }
+
+    private void enviarActionBar(List<ServerPlayer> jugadores, String msg) {
+        Component comp = Component.literal(msg);
+        for (ServerPlayer sp : jugadores) {
+            sp.sendOverlayMessage(comp);
+        }
+    }
+
+    private void limpiarActionBar(List<ServerPlayer> jugadores) {
+        for (ServerPlayer sp : jugadores) {
+            sp.sendOverlayMessage(Component.empty());
+        }
     }
 
     @Override

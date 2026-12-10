@@ -67,18 +67,21 @@ public final class PremiosLugoManager {
         String nombreShulker;
         if (puesto == 1) {
             shulkerItem = Items.DYED_SHULKER_BOX.yellow();
-            nombreShulker = "§6§l1.er Lugar — " + player.getScoreboardName() + " (Momento Lugo)";
+            nombreShulker = "§61.er Lugar - " + player.getScoreboardName();
         } else if (puesto == 2) {
             shulkerItem = Items.DYED_SHULKER_BOX.lightGray();
-            nombreShulker = "§f§l2.º Lugar — " + player.getScoreboardName() + " (Momento Lugo)";
+            nombreShulker = "§82.º Lugar - " + player.getScoreboardName();
         } else {
             shulkerItem = Items.DYED_SHULKER_BOX.orange();
-            nombreShulker = "§c§l3.er Lugar — " + player.getScoreboardName() + " (Momento Lugo)";
+            nombreShulker = "§c3.er Lugar - " + player.getScoreboardName();
         }
 
         ItemStack shulker = new ItemStack(shulkerItem, 1);
         shulker.set(DataComponents.CUSTOM_NAME, Component.literal(nombreShulker));
-        shulker.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("§eLote: §f" + lote.nombre()))));
+        shulker.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("§7Momento Lugo"),
+                Component.literal("§eLote: §f" + lote.nombre())
+        )));
         shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(lote.items()));
 
         player.getInventory().setItem(freeSlot, shulker);
