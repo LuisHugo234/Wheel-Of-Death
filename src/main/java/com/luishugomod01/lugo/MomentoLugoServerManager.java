@@ -1,9 +1,12 @@
 package com.luishugomod01.lugo;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.lugo.minijuegos.AscensoLavaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
+import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
 import com.luishugomod01.lugo.minijuegos.PisoColoresMinijuego;
+import com.luishugomod01.lugo.minijuegos.PuenteCristalMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
@@ -28,7 +31,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
@@ -39,6 +47,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -79,6 +88,9 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.PISO_COLORES, PisoColoresMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.TNT_RUN, TntRunMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.LUZ_ROJA, LuzRojaMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.LLUVIA_CIELO, LluviaCieloMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.ASCENSO_LAVA, AscensoLavaMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.PUENTE_CRISTAL, PuenteCristalMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -856,8 +868,8 @@ public final class MomentoLugoServerManager {
         if (arenaLevel == null || origen == null || !arenaLevel.dimension().equals(DIM_MOMENTO_LUGO)) {
             return;
         }
-        int minY = origen.getY() - 16;
-        int maxY = origen.getY() + 44;
+        int minY = origen.getY() - 40;
+        int maxY = origen.getY() + 68;
         int levelMinY = arenaLevel.getMinY();
         BlockPos.MutableBlockPos mPos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -893,6 +905,19 @@ public final class MomentoLugoServerManager {
                     }
                 }
             }
+        }
+
+        AABB box = new AABB(
+                origen.getX() - 64.0D, origen.getY() - 64.0D, origen.getZ() - 64.0D,
+                origen.getX() + 64.0D, origen.getY() + 96.0D, origen.getZ() + 180.0D
+        );
+        for (Entity e : arenaLevel.getEntitiesOfClass(Entity.class, box,
+                ent -> ent instanceof AbstractArrow
+                        || ent instanceof FallingBlockEntity
+                        || ent instanceof ItemEntity
+                        || ent instanceof Display
+                        || ent instanceof FireworkRocketEntity)) {
+            e.discard();
         }
     }
 
