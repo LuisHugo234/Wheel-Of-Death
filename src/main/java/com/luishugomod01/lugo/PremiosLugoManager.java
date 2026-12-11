@@ -59,6 +59,22 @@ public final class PremiosLugoManager {
             return 0;
         }
 
+        return entregarShulkerPorPuesto(player, server, puesto, freeSlot, false);
+    }
+
+    public static int probarPremio(ServerPlayer player, MinecraftServer server, int puesto) {
+        if (player == null || server == null || puesto < 1 || puesto > 3) {
+            return 0;
+        }
+        int freeSlot = buscarSlotLibreSinCadena(player.getInventory());
+        if (freeSlot < 0) {
+            player.sendSystemMessage(Component.literal("§c[Momento Lugo] Necesitas al menos 1 espacio libre en tu inventario para recibir la Shulker de prueba."));
+            return 0;
+        }
+        return entregarShulkerPorPuesto(player, server, puesto, freeSlot, true);
+    }
+
+    private static int entregarShulkerPorPuesto(ServerPlayer player, MinecraftServer server, int puesto, int freeSlot, boolean esPrueba) {
         HolderLookup.RegistryLookup<Enchantment> enchReg = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         RandomSource rng = player.getRandom();
         LotePremio lote = sortearLote(puesto, enchReg, rng);
@@ -95,9 +111,13 @@ public final class PremiosLugoManager {
         }
 
         String etiquetaPuesto = puesto == 1 ? "§6§l1.er Lugar" : (puesto == 2 ? "§f§l2.º Lugar" : "§c§l3.er Lugar");
-        int restantes = MomentoLugoSavedData.cantidadPremios(player.getUUID());
-        String extra = restantes > 0 ? " §7(Te quedan §e" + restantes + " §7en buzón — §a/ruleta reclamar§7)" : "";
-        player.sendSystemMessage(Component.literal("§6§l[Momento Lugo] §a¡Recibiste tu Shulker de " + etiquetaPuesto + " §a— §e" + lote.nombre() + "§a!" + extra));
+        if (esPrueba) {
+            player.sendSystemMessage(Component.literal("§6§l[Momento Lugo — Prueba] §aShulker de " + etiquetaPuesto + " §a— §e" + lote.nombre()));
+        } else {
+            int restantes = MomentoLugoSavedData.cantidadPremios(player.getUUID());
+            String extra = restantes > 0 ? " §7(Te quedan §e" + restantes + " §7en buzón — §a/ruleta reclamar§7)" : "";
+            player.sendSystemMessage(Component.literal("§6§l[Momento Lugo] §a¡Recibiste tu Shulker de " + etiquetaPuesto + " §a— §e" + lote.nombre() + "§a!" + extra));
+        }
         return 1;
     }
 

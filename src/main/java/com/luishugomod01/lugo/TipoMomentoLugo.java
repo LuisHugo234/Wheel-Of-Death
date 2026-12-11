@@ -9,9 +9,9 @@ import java.util.Optional;
 
 public enum TipoMomentoLugo {
     CUATRO_CAMARAS("cuatro_camaras", "Las 4 Cámaras", 1, 20, true),
-    PISO_COLORES("piso_colores", "Piso de Colores", 1, 20, false),
-    TNT_RUN("tnt_run", "TNT Run", 1, 20, false),
-    LUZ_ROJA("luz_roja", "Luz Roja, Luz Verde", 1, 20, false),
+    PISO_COLORES("piso_colores", "Piso de Colores", 1, 24, true),
+    TNT_RUN("tnt_run", "Suelo Quebradizo", 1, 20, true),
+    LUZ_ROJA("luz_roja", "Luz Roja, Luz Verde", 1, 24, true),
     LLUVIA_CIELO("lluvia_cielo", "Lluvia del Cielo", 1, 20, false),
     ASCENSO_LAVA("ascenso_lava", "Ascenso de Lava", 1, 20, false),
     PAPA_CALIENTE("papa_caliente", "Papa Caliente", 2, 20, false),

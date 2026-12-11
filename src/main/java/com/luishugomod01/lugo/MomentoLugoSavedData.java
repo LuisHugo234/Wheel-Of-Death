@@ -1,6 +1,7 @@
 package com.luishugomod01.lugo;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.mixin.ServerPlayerGameModeAccessor;
 import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -47,6 +48,7 @@ public final class MomentoLugoSavedData {
         public float yRot;
         public float xRot;
         public int gameModeId;
+        public int previousGameModeId = -1;
         public float health;
         public int foodLevel;
         public float saturation;
@@ -65,6 +67,8 @@ public final class MomentoLugoSavedData {
             snap.yRot = sp.getYRot();
             snap.xRot = sp.getXRot();
             snap.gameModeId = sp.gameMode.getGameModeForPlayer().getId();
+            GameType prevGm = sp.gameMode.getPreviousGameModeForPlayer();
+            snap.previousGameModeId = prevGm != null ? prevGm.getId() : -1;
             snap.health = Math.max(1.0F, sp.getHealth());
             snap.foodLevel = sp.getFoodData().getFoodLevel();
             snap.saturation = sp.getFoodData().getSaturationLevel();
@@ -117,6 +121,9 @@ public final class MomentoLugoSavedData {
 
             GameType gm = GameType.byId(this.gameModeId);
             sp.setGameMode(gm);
+            ((ServerPlayerGameModeAccessor) sp.gameMode).ruleta$setPreviousGameMode(
+                    this.previousGameModeId >= 0 ? GameType.byId(this.previousGameModeId) : null
+            );
 
             sp.removeAllEffects();
             DynamicOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, server.registryAccess());
@@ -158,6 +165,7 @@ public final class MomentoLugoSavedData {
             tag.putFloat("YRot", this.yRot);
             tag.putFloat("XRot", this.xRot);
             tag.putInt("GameMode", this.gameModeId);
+            tag.putInt("PrevGameMode", this.previousGameModeId);
             tag.putFloat("Health", this.health);
             tag.putInt("Food", this.foodLevel);
             tag.putFloat("Saturation", this.saturation);
@@ -189,6 +197,7 @@ public final class MomentoLugoSavedData {
             snap.yRot = tag.getFloatOr("YRot", 0.0F);
             snap.xRot = tag.getFloatOr("XRot", 0.0F);
             snap.gameModeId = tag.getIntOr("GameMode", GameType.SURVIVAL.getId());
+            snap.previousGameModeId = tag.getIntOr("PrevGameMode", -1);
             snap.health = tag.getFloatOr("Health", 20.0F);
             snap.foodLevel = tag.getIntOr("Food", 20);
             snap.saturation = tag.getFloatOr("Saturation", 5.0F);

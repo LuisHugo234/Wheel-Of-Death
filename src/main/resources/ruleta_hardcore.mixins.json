@@ -8,6 +8,7 @@
 		"LivingEntityMixin",
 		"LivingEntityDeathInvoker",
 		"ServerPlayerMixin",
+		"ServerPlayerGameModeAccessor",
 		"NaturalSpawnerMixin",
 		"NaturalSpawnerSpawnStateMixin",
 		"AbstractArrowMixin",

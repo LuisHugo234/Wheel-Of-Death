@@ -2,6 +2,9 @@ package com.luishugomod01.lugo;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
+import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
+import com.luishugomod01.lugo.minijuegos.PisoColoresMinijuego;
+import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -32,6 +35,10 @@ import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -69,6 +76,9 @@ public final class MomentoLugoServerManager {
 
     static {
         REGISTRO.put(TipoMomentoLugo.CUATRO_CAMARAS, CuatroCamarasMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.PISO_COLORES, PisoColoresMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.TNT_RUN, TntRunMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.LUZ_ROJA, LuzRojaMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -107,6 +117,10 @@ public final class MomentoLugoServerManager {
 
     public static boolean esParticipanteVivo(UUID uuid) {
         return uuid != null && PARTICIPANTES_VIVOS.contains(uuid);
+    }
+
+    public static int getTotalParticipantesIniciales() {
+        return PARTICIPANTES_TOTALES.size();
     }
 
     public static List<ServerPlayer> getParticipantesVivos(MinecraftServer server) {
@@ -318,20 +332,24 @@ public final class MomentoLugoServerManager {
         broadcast(server, SEPARADOR);
     }
 
-    public static int forzarInicioConvocatoria(MinecraftServer server) {
+    public static int validarForzarInicio(MinecraftServer server) {
         if (server == null || estado != Estado.CONVOCATORIA) {
             return 0;
         }
-        int validos = 0;
         for (UUID uuid : INSCRITOS) {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
             if (sp != null && !sp.hasDisconnected() && sp.isAlive()
                     && !ControlledSpectatorServerManager.estaEnEspectadorControlado(uuid)) {
-                validos++;
+                return 1;
             }
         }
-        if (validos == 0) {
-            return -1;
+        return -1;
+    }
+
+    public static int forzarInicioConvocatoria(MinecraftServer server) {
+        int res = validarForzarInicio(server);
+        if (res != 1) {
+            return res;
         }
         iniciarPreparacion(server);
         return 1;
@@ -489,17 +507,22 @@ public final class MomentoLugoServerManager {
 
         tipoSeleccionado = elegido;
         minijuegoActivo = factory.get();
+        minijuegoActivo.configurarParticipantes(validos.size());
         cupoGanadores = validos.size() <= 3 ? 1 : (validos.size() <= 6 ? 2 : 3);
 
         ServerLevel arenaLevel = obtenerArenaLevel(server);
         BlockPos origen = obtenerArenaOrigen(server);
+        limpiarVolumenGlobalDimension(arenaLevel, origen);
         minijuegoActivo.construirArena(arenaLevel, origen);
 
         PARTICIPANTES_TOTALES.clear();
         PARTICIPANTES_VIVOS.clear();
         ORDEN_ELIMINACION.clear();
 
-        for (ServerPlayer sp : validos) {
+        float spawnYaw = minijuegoActivo.getSpawnYawInicial();
+        int totalValidos = validos.size();
+        for (int i = 0; i < totalValidos; i++) {
+            ServerPlayer sp = validos.get(i);
             MomentoLugoSavedData.guardarSnapshot(server, sp);
             Ruleta_Hardcore.removerCadenasVacio(sp);
             sp.getInventory().clearContent();
@@ -513,8 +536,9 @@ public final class MomentoLugoServerManager {
             sp.getFoodData().setFoodLevel(20);
             sp.getFoodData().setSaturation(5.0F);
             sp.setGameMode(GameType.ADVENTURE);
-            sp.teleportTo(arenaLevel, origen.getX() + 0.5D, origen.getY() + 1.0D, origen.getZ() + 0.5D,
-                    Set.of(), 0.0F, 0.0F, true);
+            Vec3 spawnPos = minijuegoActivo.getSpawnInicial(origen, i, totalValidos);
+            sp.teleportTo(arenaLevel, spawnPos.x, spawnPos.y, spawnPos.z,
+                    Set.of(), spawnYaw, 0.0F, true);
             PARTICIPANTES_TOTALES.add(sp.getUUID());
             PARTICIPANTES_VIVOS.add(sp.getUUID());
         }
@@ -551,6 +575,9 @@ public final class MomentoLugoServerManager {
     }
 
     private static void tickPreparacion(MinecraftServer server) {
+        if (minijuegoActivo != null) {
+            minijuegoActivo.tickPreparacion(server, obtenerArenaLevel(server), obtenerArenaOrigen(server));
+        }
         faseTicks--;
         if (faseTicks % 20 == 0 && faseTicks > 0) {
             int seg = faseTicks / 20;
@@ -819,9 +846,54 @@ public final class MomentoLugoServerManager {
             BlockPos origen = obtenerArenaOrigen(server);
             minijuegoActivo.finalizar(server, arenaLevel, origen);
             minijuegoActivo.limpiarArena(arenaLevel, origen);
+            limpiarVolumenGlobalDimension(arenaLevel, origen);
         }
 
         limpiarVariablesRonda();
+    }
+
+    private static void limpiarVolumenGlobalDimension(ServerLevel arenaLevel, BlockPos origen) {
+        if (arenaLevel == null || origen == null || !arenaLevel.dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        int minY = origen.getY() - 16;
+        int maxY = origen.getY() + 44;
+        int levelMinY = arenaLevel.getMinY();
+        BlockPos.MutableBlockPos mPos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        for (int cx = -3; cx <= 3; cx++) {
+            for (int cz = -3; cz <= 10; cz++) {
+                LevelChunk chunk = arenaLevel.getChunk(cx, cz);
+                LevelChunkSection[] sections = chunk.getSections();
+                int baseX = cx << 4;
+                int baseZ = cz << 4;
+                for (int s = 0; s < sections.length; s++) {
+                    LevelChunkSection sec = sections[s];
+                    if (sec == null || sec.hasOnlyAir()) {
+                        continue;
+                    }
+                    int secMinY = levelMinY + (s << 4);
+                    int secMaxY = secMinY + 15;
+                    if (secMaxY < minY || secMinY > maxY) {
+                        continue;
+                    }
+                    int yStart = Math.max(minY, secMinY) - secMinY;
+                    int yEnd = Math.min(maxY, secMaxY) - secMinY;
+                    for (int ly = yStart; ly <= yEnd; ly++) {
+                        int wy = secMinY + ly;
+                        for (int lx = 0; lx < 16; lx++) {
+                            for (int lz = 0; lz < 16; lz++) {
+                                if (!sec.getBlockState(lx, ly, lz).isAir()) {
+                                    mPos.set(baseX + lx, wy, baseZ + lz);
+                                    arenaLevel.setBlock(mPos, air, 2);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public static void onPlayerJoin(ServerPlayer sp, MinecraftServer server) {
@@ -884,11 +956,30 @@ public final class MomentoLugoServerManager {
         ORDEN_ELIMINACION.clear();
     }
 
-    private static void broadcast(MinecraftServer server, String msg) {
+    public static void broadcast(MinecraftServer server, String msg) {
         server.getPlayerList().broadcastSystemMessage(Component.literal(msg), false);
     }
 
-    private static void reproducirSonidoGlobal(MinecraftServer server, net.minecraft.sounds.SoundEvent sound, float vol, float pitch) {
+    public static void enviarActionBarGlobal(MinecraftServer server, String msg) {
+        if (server == null) {
+            return;
+        }
+        Component comp = Component.literal(msg);
+        for (UUID uuid : PARTICIPANTES_TOTALES) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
+            if (sp != null && !sp.hasDisconnected()) {
+                sp.sendOverlayMessage(comp);
+            }
+        }
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (!PARTICIPANTES_TOTALES.contains(sp.getUUID())
+                    && ControlledSpectatorServerManager.estaEspecteandoMomentoLugo(sp.getUUID())) {
+                sp.sendOverlayMessage(comp);
+            }
+        }
+    }
+
+    public static void reproducirSonidoGlobal(MinecraftServer server, net.minecraft.sounds.SoundEvent sound, float vol, float pitch) {
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(), sound, SoundSource.MASTER, vol, pitch);
         }

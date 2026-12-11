@@ -1,8 +1,10 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.lugo.MomentoLugoServerManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,6 +24,15 @@ public abstract class EntityMixin {
             if (!Ruleta_Hardcore.estaEnCorduraMinima(player.getUUID())) {
                 cir.setReturnValue(false);
             }
+        }
+    }
+
+    @Inject(method = "canSpawnSprintParticle", at = @At("HEAD"), cancellable = true)
+    private void ruleta$ocultarParticulasSprintMomentoLugo(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player p
+                && p.isInvisible()
+                && p.level().dimension().equals(MomentoLugoServerManager.DIM_MOMENTO_LUGO)) {
+            cir.setReturnValue(false);
         }
     }
 }

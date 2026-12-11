@@ -10277,15 +10277,20 @@ public class Ruleta_Hardcore implements ModInitializer {
                 .executes(ctx -> ejecutarMomentoLugoSorpresa(ctx.getSource()));
 
         for (TipoMomentoLugo tipo : TipoMomentoLugo.values()) {
+            if (!tipo.isImplementado()) {
+                continue;
+            }
             nodo.then(Commands.literal(tipo.getId())
                     .executes(ctx -> ejecutarMomentoLugoEspecifico(ctx.getSource(), tipo.getId())));
         }
 
         nodo.then(Commands.literal("iniciar")
                 .executes(ctx -> {
-                    int res = MomentoLugoServerManager.forzarInicioConvocatoria(ctx.getSource().getServer());
+                    MinecraftServer srv = ctx.getSource().getServer();
+                    int res = MomentoLugoServerManager.validarForzarInicio(srv);
                     if (res == 1) {
                         ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Adelantando el inicio del Momento Lugo..."), true);
+                        MomentoLugoServerManager.forzarInicioConvocatoria(srv);
                         return 1;
                     }
                     if (res == -1) {
@@ -10295,6 +10300,14 @@ public class Ruleta_Hardcore implements ModInitializer {
                     ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ninguna convocatoria de Momento Lugo abierta."));
                     return 0;
                 }));
+
+        nodo.then(Commands.literal("probar_premio")
+                .then(Commands.argument("puesto", IntegerArgumentType.integer(1, 3))
+                        .executes(ctx -> PremiosLugoManager.probarPremio(
+                                ctx.getSource().getPlayerOrException(),
+                                ctx.getSource().getServer(),
+                                IntegerArgumentType.getInteger(ctx, "puesto")
+                        ))));
 
         nodo.then(Commands.literal("detener")
                 .executes(ctx -> {

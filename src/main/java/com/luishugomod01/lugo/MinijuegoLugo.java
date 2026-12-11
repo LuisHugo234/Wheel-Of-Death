@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -22,4 +23,18 @@ public interface MinijuegoLugo {
     void alEliminarJugador(ServerPlayer player);
 
     void finalizar(MinecraftServer server, ServerLevel level, BlockPos origen);
+
+    default Vec3 getSpawnInicial(BlockPos origen, int indiceJugador, int totalJugadores) {
+        return new Vec3(origen.getX() + 0.5D, origen.getY() + 1.0D, origen.getZ() + 0.5D);
+    }
+
+    default float getSpawnYawInicial() {
+        return 0.0F;
+    }
+
+    default void tickPreparacion(MinecraftServer server, ServerLevel level, BlockPos origen) {
+    }
+
+    default void configurarParticipantes(int totalParticipantes) {
+    }
 }
