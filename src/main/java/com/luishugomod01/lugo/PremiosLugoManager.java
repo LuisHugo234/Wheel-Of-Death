@@ -43,6 +43,12 @@ public final class PremiosLugoManager {
         if (player == null || server == null) {
             return 0;
         }
+        if (MomentoLugoServerManager.estaEnMomentoLugo(player.getUUID())
+                || player.level().dimension().equals(MomentoLugoServerManager.DIM_MOMENTO_LUGO)
+                || MomentoLugoSavedData.tieneSnapshot(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("§e[Momento Lugo] Espera a regresar a tu mundo normal para reclamar tu premio."));
+            return 0;
+        }
         if (!MomentoLugoSavedData.tienePremios(player.getUUID())) {
             player.sendSystemMessage(Component.literal("§7No tienes recompensas del Momento Lugo pendientes."));
             return 0;

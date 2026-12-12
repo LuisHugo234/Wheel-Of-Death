@@ -68,6 +68,7 @@ import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
@@ -296,6 +297,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(MomentoLugoHudPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> MomentoLugoClientState.updateFromPayload(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(MomentoLugoBriefingPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> MomentoLugoClientState.updateFromBriefingPayload(payload));
         });
 
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {

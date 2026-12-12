@@ -29,11 +29,14 @@ public class TntRunMinijuego implements MinijuegoLugo {
 
     private static final int[] ALTURAS_PISO = new int[] { 0, 7, 14 };
     private static final int TICKS_OBJETIVO_SOLO = 1500;
-    private static final int TICKS_MUERTE_SUBITA = 2400;
+    private static final int TICKS_MUERTE_SUBITA = 1800;
+    private static final int TICKS_ENCOGER_BORDE = 2400;
 
     private final Map<BlockPos, Integer> bloquesProgramados = new HashMap<>();
     private final Set<BlockPos> bloquesConstruidos = new HashSet<>();
+    private final List<UUID> sobrevivientesTickAnterior = new ArrayList<>();
     private int radioPiso = 11;
+    private int radioEncogimiento = 11;
     private int cupoGanadores = 1;
     private int inicialJugadores = 1;
     private int ticksTranscurridos = 0;
@@ -173,27 +176,41 @@ public class TntRunMinijuego implements MinijuegoLugo {
     public void iniciar(MinecraftServer server, ServerLevel level, BlockPos origen, List<ServerPlayer> participantes, int cupoGanadores) {
         this.cupoGanadores = Math.max(1, cupoGanadores);
         this.inicialJugadores = Math.max(1, participantes.size());
+        this.radioEncogimiento = this.radioPiso;
         this.ticksTranscurridos = 0;
         this.muerteSubitaAnunciada = false;
         this.bloquesProgramados.clear();
+        this.sobrevivientesTickAnterior.clear();
     }
 
     @Override
     public void tick(MinecraftServer server, ServerLevel level, BlockPos origen) {
         List<ServerPlayer> vivos = MomentoLugoServerManager.getParticipantesVivos(server);
         if (vivos.isEmpty()) {
-            MomentoLugoServerManager.finalizarSinGanadores(server);
+            manejarCeroVivos(server, level, origen);
             return;
+        }
+
+        this.sobrevivientesTickAnterior.clear();
+        for (ServerPlayer sp : vivos) {
+            this.sobrevivientesTickAnterior.add(sp.getUUID());
         }
 
         this.ticksTranscurridos++;
         int oy = origen.getY();
-        int decayTicks = (this.inicialJugadores >= 3 && this.ticksTranscurridos >= TICKS_MUERTE_SUBITA) ? 4 : 8;
+        int decayTicks = (this.inicialJugadores >= 2 && this.ticksTranscurridos >= TICKS_MUERTE_SUBITA) ? 4 : 8;
 
-        if (this.inicialJugadores >= 3 && !this.muerteSubitaAnunciada && this.ticksTranscurridos >= TICKS_MUERTE_SUBITA) {
+        if (this.inicialJugadores >= 2 && !this.muerteSubitaAnunciada && this.ticksTranscurridos >= TICKS_MUERTE_SUBITA) {
             this.muerteSubitaAnunciada = true;
             MomentoLugoServerManager.enviarTituloGlobal(server, "", "§c§l¡SUELO INESTABLE!", 2, 26, 6);
             MomentoLugoServerManager.reproducirSonidoGlobal(server, SoundEvents.BELL_RESONATE, 0.9F, 0.75F);
+        }
+
+        if (this.inicialJugadores >= 2 && this.ticksTranscurridos >= TICKS_ENCOGER_BORDE
+                && this.radioEncogimiento > 0
+                && (this.ticksTranscurridos - TICKS_ENCOGER_BORDE) % 15 == 0) {
+            this.radioEncogimiento--;
+            encogerAnilloExterior(level, origen, this.radioEncogimiento);
         }
 
         for (ServerPlayer sp : vivos) {
@@ -241,11 +258,11 @@ public class TntRunMinijuego implements MinijuegoLugo {
 
         List<ServerPlayer> restantes = MomentoLugoServerManager.getParticipantesVivos(server);
         if (restantes.isEmpty()) {
-            MomentoLugoServerManager.finalizarSinGanadores(server);
+            manejarCeroVivos(server, level, origen);
             return;
         }
 
-        if (this.inicialJugadores <= 2) {
+        if (this.inicialJugadores == 1) {
             int remSeg = Math.max(0, (TICKS_OBJETIVO_SOLO - this.ticksTranscurridos + 19) / 20);
             String clock = String.format("%02d:%02d", remSeg / 60, remSeg % 60);
             for (ServerPlayer sp : restantes) {
@@ -253,25 +270,72 @@ public class TntRunMinijuego implements MinijuegoLugo {
                 sp.sendOverlayMessage(Component.literal("§eSuelo Quebradizo §8| §aAguanta: §e" + clock + " §8| §7Nivel " + nivel + "/3"));
             }
             if (this.ticksTranscurridos >= TICKS_OBJETIVO_SOLO) {
-                List<UUID> ganadores = new ArrayList<>();
-                for (ServerPlayer sp : restantes) {
-                    ganadores.add(sp.getUUID());
-                }
-                MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+                MomentoLugoServerManager.finalizarConGanadores(server, List.of(restantes.getFirst().getUUID()), true);
             }
         } else {
             for (ServerPlayer sp : restantes) {
                 int nivel = calcularNivelJugador(sp, oy);
-                sp.sendOverlayMessage(Component.literal("§eSuelo Quebradizo §8| §aVivos: §f" + restantes.size() + " §8| §7Nivel " + nivel + "/3"));
+                String extra = this.muerteSubitaAnunciada ? " §8| §c§lMUERTE SÚBITA" : "";
+                sp.sendOverlayMessage(Component.literal("§eSuelo Quebradizo §8| §aVivos: §f" + restantes.size() + " §8| §7Nivel " + nivel + "/3" + extra));
             }
-            if (restantes.size() <= this.cupoGanadores) {
-                List<UUID> ganadores = new ArrayList<>();
-                for (ServerPlayer sp : restantes) {
-                    ganadores.add(sp.getUUID());
-                }
-                MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+            if (restantes.size() == 1) {
+                MomentoLugoServerManager.finalizarConGanadores(server, List.of(restantes.getFirst().getUUID()), true);
             }
         }
+    }
+
+    private void encogerAnilloExterior(ServerLevel level, BlockPos origen, int nuevoRadio) {
+        int ox = origen.getX();
+        int oy = origen.getY();
+        int oz = origen.getZ();
+        int rSq = nuevoRadio * nuevoRadio;
+        for (int dx = -this.radioPiso; dx <= this.radioPiso; dx++) {
+            for (int dz = -this.radioPiso; dz <= this.radioPiso; dz++) {
+                if (esDentroDisco(dx, dz) && (dx * dx + dz * dz) > rSq) {
+                    for (int lvl = 0; lvl < 3; lvl++) {
+                        int py = oy + ALTURAS_PISO[lvl];
+                        BlockPos topPos = new BlockPos(ox + dx, py, oz + dz);
+                        BlockPos tntPos = new BlockPos(ox + dx, py - 1, oz + dz);
+                        this.bloquesProgramados.remove(topPos);
+                        if (!level.getBlockState(topPos).isAir()) {
+                            level.setBlock(topPos, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                        if (!level.getBlockState(tntPos).isAir()) {
+                            level.setBlock(tntPos, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        }
+        MomentoLugoServerManager.reproducirSonidoGlobal(level.getServer(), SoundEvents.STONE_BREAK, 0.55F, 1.0F);
+    }
+
+    private void manejarCeroVivos(MinecraftServer server, ServerLevel level, BlockPos origen) {
+        if (this.inicialJugadores <= 1) {
+            MomentoLugoServerManager.finalizarSinGanadores(server);
+            return;
+        }
+        if (!this.sobrevivientesTickAnterior.isEmpty()) {
+            this.bloquesProgramados.clear();
+            int ox = origen.getX();
+            int oy = origen.getY();
+            int oz = origen.getZ();
+            int rEmpate = Math.max(4, this.radioEncogimiento);
+            this.radioEncogimiento = rEmpate;
+            int py = oy + ALTURAS_PISO[2];
+            for (int dx = -rEmpate; dx <= rEmpate; dx++) {
+                for (int dz = -rEmpate; dz <= rEmpate; dz++) {
+                    if (dx * dx + dz * dz <= rEmpate * rEmpate) {
+                        colocarBloque(level, new BlockPos(ox + dx, py, oz + dz), Blocks.SMOOTH_SANDSTONE.defaultBlockState());
+                        colocarBloque(level, new BlockPos(ox + dx, py - 1, oz + dz), Blocks.TNT.defaultBlockState());
+                    }
+                }
+            }
+            MomentoLugoServerManager.broadcast(server, "§e§l¡EMPATE TOTAL! §7Repitiendo desempate en Piso 3...");
+            MomentoLugoServerManager.revivirEmpateRonda(server, this.sobrevivientesTickAnterior, level, new BlockPos(ox, py, oz));
+            return;
+        }
+        MomentoLugoServerManager.finalizarSinGanadores(server);
     }
 
     private boolean esLosetaRompible(BlockState state) {

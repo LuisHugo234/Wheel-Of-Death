@@ -2,8 +2,10 @@ package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.CarceleroCadenasEntity;
+import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.ruleta.CursosActivos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -18,7 +20,9 @@ import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +47,26 @@ public abstract class ProjectileMixin {
             selfProj.discard();
             ci.cancel();
             return;
+        }
+        if (selfProj instanceof Snowball
+                && selfProj.level() instanceof ServerLevel snowLvl
+                && snowLvl.dimension().equals(MomentoLugoServerManager.DIM_MOMENTO_LUGO)) {
+            ServerPlayer lanzador = selfProj.getOwner() instanceof ServerPlayer ownerSp ? ownerSp : null;
+            if (hitResult instanceof BlockHitResult bhr) {
+                BlockPos hitPos = bhr.getBlockPos();
+                MomentoLugoServerManager.manejarImpactoBolaNieveBloque(
+                        snowLvl.getServer(), snowLvl, lanzador, hitPos, snowLvl.getBlockState(hitPos));
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
+            if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof ServerPlayer vicSp) {
+                MomentoLugoServerManager.manejarImpactoBolaNieveJugador(
+                        snowLvl.getServer(), snowLvl, lanzador, vicSp, selfProj.getDeltaMovement());
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
         }
         if (!(selfProj instanceof ThrownEnderpearl)
                 && selfProj.level() instanceof ServerLevel sLvl

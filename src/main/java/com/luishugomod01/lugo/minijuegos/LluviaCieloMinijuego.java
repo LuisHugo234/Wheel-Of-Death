@@ -242,7 +242,7 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
             }
         }
 
-        if (this.inicialJugadores >= 3 && !this.muerteSubita && this.ticksTranscurridos >= DURACION_BASE_TICKS) {
+        if (this.inicialJugadores >= 2 && !this.muerteSubita && this.ticksTranscurridos >= DURACION_BASE_TICKS) {
             this.muerteSubita = true;
             MomentoLugoServerManager.enviarTituloGlobal(server, "", "§c§l¡TORMENTA EXTREMA!", 2, 26, 6);
             MomentoLugoServerManager.reproducirSonidoGlobal(server, SoundEvents.BELL_RESONATE, 0.9F, 0.75F);
@@ -253,7 +253,7 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
             int intervalo = this.muerteSubita ? 8 : Math.max(12, 24 - (this.oleadaActual - 1) * 2);
             this.cooldownSpawn = intervalo;
             int cantidad = this.muerteSubita ? 6 : Math.min(6, 1 + this.oleadaActual);
-            int avisoTicks = this.muerteSubita ? 20 : Math.max(22, 30 - (this.oleadaActual - 1));
+            int avisoTicks = this.muerteSubita ? 18 : Math.max(22, 30 - (this.oleadaActual - 1));
             generarRafaga(level, origen, vivos, cantidad, avisoTicks);
         }
 
@@ -265,7 +265,7 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
             return;
         }
 
-        if (this.inicialJugadores <= 2) {
+        if (this.inicialJugadores == 1) {
             int remSeg = Math.max(0, (DURACION_BASE_TICKS - this.ticksTranscurridos + 19) / 20);
             String clock = String.format("%02d:%02d", remSeg / 60, remSeg % 60);
             for (ServerPlayer sp : restantes) {
@@ -273,20 +273,12 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
             }
             if (this.ticksTranscurridos >= DURACION_BASE_TICKS) {
                 limpiarPeligrosYRestaurarSuelo(level);
-                List<UUID> ganadores = new ArrayList<>();
-                for (ServerPlayer sp : restantes) {
-                    ganadores.add(sp.getUUID());
-                }
-                MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+                MomentoLugoServerManager.finalizarConGanadores(server, List.of(restantes.getFirst().getUUID()), true);
             }
         } else {
-            if (restantes.size() <= this.cupoGanadores) {
+            if (restantes.size() == 1) {
                 limpiarPeligrosYRestaurarSuelo(level);
-                List<UUID> ganadores = new ArrayList<>();
-                for (ServerPlayer sp : restantes) {
-                    ganadores.add(sp.getUUID());
-                }
-                MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+                MomentoLugoServerManager.finalizarConGanadores(server, List.of(restantes.getFirst().getUUID()), true);
                 return;
             }
             if (this.muerteSubita) {
@@ -307,7 +299,7 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
 
         for (int i = 0; i < cantidad; i++) {
             BlockPos centro;
-            if (i == 0 && !vivos.isEmpty()) {
+            if ((i == 0 || (this.muerteSubita && i == 1)) && !vivos.isEmpty()) {
                 ServerPlayer target = vivos.get(this.random.nextInt(vivos.size()));
                 int tx = (int) Math.floor(target.getX()) + (this.random.nextInt(3) - 1);
                 int tz = (int) Math.floor(target.getZ()) + (this.random.nextInt(3) - 1);
@@ -517,7 +509,7 @@ public class LluviaCieloMinijuego implements MinijuegoLugo {
     }
 
     private void manejarCeroVivos(MinecraftServer server, ServerLevel level, BlockPos origen) {
-        if (this.inicialJugadores <= 2 || !this.muerteSubita) {
+        if (this.inicialJugadores <= 1) {
             limpiarPeligrosYRestaurarSuelo(level);
             MomentoLugoServerManager.finalizarSinGanadores(server);
             return;

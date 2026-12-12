@@ -5,9 +5,13 @@ import com.luishugomod01.lugo.minijuegos.AscensoLavaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
 import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
+import com.luishugomod01.lugo.minijuegos.PapaCalienteMinijuego;
 import com.luishugomod01.lugo.minijuegos.PisoColoresMinijuego;
 import com.luishugomod01.lugo.minijuegos.PuenteCristalMinijuego;
+import com.luishugomod01.lugo.minijuegos.ReyColinaMinijuego;
+import com.luishugomod01.lugo.minijuegos.SpleefMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
+import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -15,11 +19,13 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -33,6 +39,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
@@ -43,7 +50,9 @@ import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -66,6 +75,7 @@ public final class MomentoLugoServerManager {
     public enum Estado {
         INACTIVO,
         CONVOCATORIA,
+        BRIEFING,
         PREPARACION,
         EJECUCION,
         CIERRE
@@ -77,6 +87,7 @@ public final class MomentoLugoServerManager {
     );
 
     private static final int TICKS_CONVOCATORIA = 6000;
+    private static final int TICKS_BRIEFING = 800;
     private static final int TICKS_PREPARACION = 100;
     private static final int TICKS_CIERRE = 60;
     private static final String SEPARADOR = "§8§m----------------------------------------";
@@ -91,6 +102,9 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.LLUVIA_CIELO, LluviaCieloMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.ASCENSO_LAVA, AscensoLavaMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.PUENTE_CRISTAL, PuenteCristalMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.PAPA_CALIENTE, PapaCalienteMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.SPLEEF, SpleefMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.REY_COLINA, ReyColinaMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -106,6 +120,7 @@ public final class MomentoLugoServerManager {
     private static final Set<UUID> PARTICIPANTES_TOTALES = new LinkedHashSet<>();
     private static final List<UUID> PARTICIPANTES_VIVOS = new ArrayList<>();
     private static final List<UUID> ORDEN_ELIMINACION = new ArrayList<>();
+    private static final Set<UUID> PARKOUR_BRIEFING_COMPLETADO = new HashSet<>();
     private static final RandomSource RANDOM = RandomSource.create();
 
     private MomentoLugoServerManager() {
@@ -116,7 +131,11 @@ public final class MomentoLugoServerManager {
     }
 
     public static boolean isEnJuego() {
-        return estado == Estado.PREPARACION || estado == Estado.EJECUCION || estado == Estado.CIERRE;
+        return estado == Estado.BRIEFING || estado == Estado.PREPARACION || estado == Estado.EJECUCION || estado == Estado.CIERRE;
+    }
+
+    public static boolean estaEnBriefing(UUID uuid) {
+        return estado == Estado.BRIEFING && estaEnMomentoLugo(uuid);
     }
 
     public static boolean estaEnMomentoLugo(UUID uuid) {
@@ -158,6 +177,12 @@ public final class MomentoLugoServerManager {
         return server.getLevel(DIM_MOMENTO_LUGO) != null
                 ? new BlockPos(0, 100, 0)
                 : new BlockPos(0, 240, 0);
+    }
+
+    public static BlockPos obtenerBriefingOrigen(MinecraftServer server) {
+        return server.getLevel(DIM_MOMENTO_LUGO) != null
+                ? new BlockPos(500, 100, 0)
+                : new BlockPos(500, 240, 0);
     }
 
     public static void enviarTitulo(ServerPlayer sp, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
@@ -269,6 +294,38 @@ public final class MomentoLugoServerManager {
         }
     }
 
+    private static void enviarBriefingParticipantesYEspectadores(MinecraftServer server) {
+        if (server == null || estado != Estado.BRIEFING || tipoSeleccionado == null) {
+            return;
+        }
+        int seg = Math.max(0, (faseTicks + 19) / 20);
+        String infoPodio = "Podio: Top " + cupoGanadores + " • Participantes: " + PARTICIPANTES_VIVOS.size();
+        MomentoLugoBriefingPayload payload = new MomentoLugoBriefingPayload(
+                true,
+                tipoSeleccionado.getNombreVisible(),
+                tipoSeleccionado.getObjetivo(),
+                tipoSeleccionado.getReglas(),
+                infoPodio,
+                seg,
+                40
+        );
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (estaEnMomentoLugo(sp.getUUID())) {
+                ServerPlayNetworking.send(sp, payload);
+            }
+        }
+    }
+
+    private static void enviarBriefingInactivoATodos(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        MomentoLugoBriefingPayload off = MomentoLugoBriefingPayload.inactivo();
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, off);
+        }
+    }
+
     public static void enviarHudPersonalizado(MinecraftServer server, String subtitulo, int segRestantes, int segTotales, int acentoRgb) {
         if (server == null || estado != Estado.EJECUCION) {
             return;
@@ -297,7 +354,7 @@ public final class MomentoLugoServerManager {
         tipoSeleccionado = null;
         faseTicks = TICKS_CONVOCATORIA;
 
-        enviarBannerConvocatoria(server, "Momento Lugo Sorpresa", 20);
+        enviarAnuncioNarrativoConvocatoria(server);
         enviarHudConvocatoriaATodos(server);
         reproducirSonidoGlobal(server, SoundEvents.BELL_BLOCK, 1.0F, 1.0F);
         return true;
@@ -316,17 +373,31 @@ public final class MomentoLugoServerManager {
         tipoSeleccionado = tipo;
         faseTicks = TICKS_CONVOCATORIA;
 
-        enviarBannerConvocatoria(server, tipo.getNombreVisible(), tipo.getMaxJugadores());
+        enviarAnuncioNarrativoConvocatoria(server);
         enviarHudConvocatoriaATodos(server);
         reproducirSonidoGlobal(server, SoundEvents.BELL_BLOCK, 1.0F, 1.0F);
         return true;
     }
 
-    private static void enviarBannerConvocatoria(MinecraftServer server, String nombreMinijuego, int maxCupo) {
-        broadcast(server, SEPARADOR);
-        broadcast(server, "§6§l✦ MOMENTO LUGO ✦ §e" + nombreMinijuego);
-        broadcast(server, "§75 minutos para inscribirse §8• §7Cupo máx: §e" + maxCupo);
-        broadcast(server, "§7Sin riesgo de vidas ni pérdida de objetos");
+    public static void enviarAnuncioNarrativoConvocatoria(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        MutableComponent header = Component.literal("✦ MOMENTO LUGO")
+                .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFFBE2E)));
+
+        MutableComponent body;
+        if (modoSorpresa || tipoSeleccionado == null) {
+            body = Component.literal("¡El Momento Lugo ha llegado! Se ha preparado un minijuego especial sorpresa sin riesgo de vidas para competir por jugosas recompensas en Cajas de Shulker. Al terminar el contador de 5 minutos, los participantes serán teletransportados a la Sala de Espera.")
+                    .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)));
+        } else {
+            body = Component.literal("¡El Momento Lugo ha llegado! Se ha preparado el desafío ")
+                    .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)))
+                    .append(Component.literal(tipoSeleccionado.getNombreVisible())
+                            .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFFE066))))
+                    .append(Component.literal(" sin riesgo de vidas para competir por jugosas recompensas en Cajas de Shulker. Al terminar el contador de 5 minutos, los participantes serán teletransportados a la Sala de Espera.")
+                            .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))));
+        }
 
         MutableComponent btnParticipar = Component.literal("§a§l[✔ PARTICIPAR]")
                 .withStyle(style -> style
@@ -340,12 +411,24 @@ public final class MomentoLugoServerManager {
                 .append(btnParticipar)
                 .append(Component.literal("  "))
                 .append(btnEspectear);
+
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(header, false);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(body, false);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
         server.getPlayerList().broadcastSystemMessage(filaBotones, false);
-        broadcast(server, SEPARADOR);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
     }
 
     public static int validarForzarInicio(MinecraftServer server) {
-        if (server == null || estado != Estado.CONVOCATORIA) {
+        if (server == null) {
+            return 0;
+        }
+        if (estado == Estado.BRIEFING) {
+            return 2;
+        }
+        if (estado != Estado.CONVOCATORIA) {
             return 0;
         }
         for (UUID uuid : INSCRITOS) {
@@ -363,7 +446,15 @@ public final class MomentoLugoServerManager {
         if (res != 1) {
             return res;
         }
-        iniciarPreparacion(server);
+        iniciarBriefing(server);
+        return 1;
+    }
+
+    public static int forzarSaltarBriefing(MinecraftServer server) {
+        if (server == null || estado != Estado.BRIEFING) {
+            return 0;
+        }
+        iniciarPreparacionDesdeBriefing(server);
         return 1;
     }
 
@@ -426,10 +517,11 @@ public final class MomentoLugoServerManager {
         if (ControlledSpectatorServerManager.estaEspecteandoMomentoLugo(uuid)) {
             ControlledSpectatorServerManager.salirEspecteoMomentoLugo(sp, server);
             ServerPlayNetworking.send(sp, MomentoLugoHudPayload.inactivo());
+            ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
             sp.sendSystemMessage(Component.literal("§7[Momento Lugo] Has salido del modo espectador."));
             return 1;
         }
-        if (estado != Estado.PREPARACION && estado != Estado.EJECUCION && estado != Estado.CIERRE) {
+        if (estado != Estado.BRIEFING && estado != Estado.PREPARACION && estado != Estado.EJECUCION && estado != Estado.CIERRE) {
             sp.sendSystemMessage(Component.literal("§c[Momento Lugo] Solo puedes usar /ruleta espectear durante una convocatoria o minijuego en curso."));
             return 0;
         }
@@ -442,6 +534,19 @@ public final class MomentoLugoServerManager {
             return 0;
         }
         ControlledSpectatorServerManager.iniciarEspecteoMomentoLugo(sp, server);
+        if (estado == Estado.BRIEFING && tipoSeleccionado != null) {
+            int seg = Math.max(0, (faseTicks + 19) / 20);
+            String infoPodio = "Podio: Top " + cupoGanadores + " • Participantes: " + PARTICIPANTES_VIVOS.size();
+            ServerPlayNetworking.send(sp, new MomentoLugoBriefingPayload(
+                    true,
+                    tipoSeleccionado.getNombreVisible(),
+                    tipoSeleccionado.getObjetivo(),
+                    tipoSeleccionado.getReglas(),
+                    infoPodio,
+                    seg,
+                    40
+            ));
+        }
         sp.sendSystemMessage(Component.literal("§b[Momento Lugo] Ahora estás especteando a los participantes. Usa §e/ruleta espectear §bde nuevo para salir."));
         return 1;
     }
@@ -452,6 +557,8 @@ public final class MomentoLugoServerManager {
         }
         if (estado == Estado.CONVOCATORIA) {
             tickConvocatoria(server);
+        } else if (estado == Estado.BRIEFING) {
+            tickBriefing(server);
         } else if (estado == Estado.PREPARACION) {
             tickPreparacion(server);
         } else if (estado == Estado.EJECUCION) {
@@ -471,11 +578,168 @@ public final class MomentoLugoServerManager {
         }
 
         if (faseTicks <= 0) {
-            iniciarPreparacion(server);
+            iniciarBriefing(server);
         }
     }
 
-    private static void iniciarPreparacion(MinecraftServer server) {
+    private static boolean esDentroOctogono(int dx, int dz) {
+        return Math.abs(dx) <= 11 && Math.abs(dz) <= 11 && (Math.abs(dx) + Math.abs(dz) <= 16);
+    }
+
+    private static boolean esParedOctogono(int dx, int dz) {
+        return esDentroOctogono(dx, dz)
+                && (Math.abs(dx) == 11 || Math.abs(dz) == 11 || (Math.abs(dx) + Math.abs(dz) == 16));
+    }
+
+    private static void construirSalaBriefing(ServerLevel level, BlockPos bOrigen) {
+        limpiarSalaBriefing(level, bOrigen);
+        int bx = bOrigen.getX();
+        int by = bOrigen.getY();
+        int bz = bOrigen.getZ();
+
+        for (int dx = -11; dx <= 11; dx++) {
+            for (int dz = -11; dz <= 11; dz++) {
+                if (!esDentroOctogono(dx, dz)) {
+                    continue;
+                }
+                int ax = Math.abs(dx);
+                int az = Math.abs(dz);
+                boolean esPared = esParedOctogono(dx, dz);
+
+                Block piso;
+                if (dx == 0 && dz == 0) {
+                    piso = Blocks.GOLD_BLOCK;
+                } else if (ax <= 2 && az <= 2) {
+                    if (ax == 2 && az == 2) {
+                        piso = Blocks.GOLD_BLOCK;
+                    } else {
+                        piso = Blocks.STAINED_GLASS.yellow();
+                        level.setBlock(new BlockPos(bx + dx, by - 1, bz + dz), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+                    }
+                } else if ((ax <= 1 || az <= 1) && ax <= 9 && az <= 9) {
+                    piso = Blocks.SMOOTH_QUARTZ;
+                } else if (ax == 10 || az == 10 || (ax + az) == 15) {
+                    piso = Blocks.POLISHED_DEEPSLATE;
+                } else {
+                    piso = Blocks.DEEPSLATE_TILES;
+                }
+                level.setBlock(new BlockPos(bx + dx, by, bz + dz), piso.defaultBlockState(), 2);
+
+                boolean esTragaluz = ax <= 5 && az <= 5 && (ax + az) <= 7;
+                boolean esMarcoTragaluz = !esTragaluz && ax <= 6 && az <= 6 && (ax + az) <= 9;
+                Block techo;
+                if (esTragaluz) {
+                    techo = ((dx + dz) & 1) == 0 ? Blocks.TINTED_GLASS : Blocks.STAINED_GLASS.lightBlue();
+                } else if (esMarcoTragaluz) {
+                    techo = Blocks.GOLD_BLOCK;
+                } else {
+                    techo = Blocks.POLISHED_DEEPSLATE;
+                }
+                level.setBlock(new BlockPos(bx + dx, by + 12, bz + dz), techo.defaultBlockState(), 2);
+
+                if (esPared) {
+                    boolean esVertice = (ax == 11 && az == 5) || (ax == 5 && az == 11);
+                    boolean esPilar = esVertice || dx == 0 || dz == 0;
+                    for (int dy = 1; dy <= 11; dy++) {
+                        Block muro;
+                        if (esPilar) {
+                            muro = (dy == 1 || dy == 11) ? Blocks.POLISHED_DEEPSLATE : Blocks.QUARTZ_PILLAR;
+                        } else if (dy == 1 || dy == 11) {
+                            muro = Blocks.POLISHED_DEEPSLATE;
+                        } else if (dy == 6 || dy == 10) {
+                            muro = (ax + az) % 2 == 0 ? Blocks.GILDED_BLACKSTONE : Blocks.GOLD_BLOCK;
+                        } else {
+                            muro = Blocks.DEEPSLATE_BRICKS;
+                        }
+                        level.setBlock(new BlockPos(bx + dx, by + dy, bz + dz), muro.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+
+        level.setBlock(new BlockPos(bx, by + 11, bz), Blocks.IRON_CHAIN.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 10, bz), Blocks.IRON_CHAIN.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 9, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 8, bz), Blocks.SHROOMLIGHT.defaultBlockState(), 2);
+        BlockState farolColgante = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        BlockState farolAlmaColgante = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        level.setBlock(new BlockPos(bx - 1, by + 8, bz), farolColgante, 2);
+        level.setBlock(new BlockPos(bx + 1, by + 8, bz), farolColgante, 2);
+        level.setBlock(new BlockPos(bx, by + 8, bz - 1), farolColgante, 2);
+        level.setBlock(new BlockPos(bx, by + 8, bz + 1), farolColgante, 2);
+
+        int[][] esquinasFaroles = new int[][] {
+                { -9, -5 }, { -5, -9 }, { 5, -9 }, { 9, -5 },
+                { 9, 5 }, { 5, 9 }, { -5, 9 }, { -9, 5 }
+        };
+        for (int i = 0; i < esquinasFaroles.length; i++) {
+            int fx = bx + esquinasFaroles[i][0];
+            int fz = bz + esquinasFaroles[i][1];
+            level.setBlock(new BlockPos(fx, by + 11, fz), Blocks.IRON_CHAIN.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(fx, by + 10, fz), Blocks.IRON_CHAIN.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(fx, by + 9, fz), (i % 2 == 0 ? farolColgante : farolAlmaColgante), 2);
+        }
+
+        for (int px = -3; px <= 3; px++) {
+            for (int pz = -9; pz <= -7; pz++) {
+                level.setBlock(new BlockPos(bx + px, by, bz + pz), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
+            }
+        }
+        level.setBlock(new BlockPos(bx, by + 1, bz - 8), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 2, bz - 8), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 3, bz - 8), Blocks.DYED_SHULKER_BOX.yellow().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx - 2, by + 1, bz - 8), Blocks.IRON_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx - 2, by + 2, bz - 8), Blocks.DYED_SHULKER_BOX.lightGray().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 2, by + 1, bz - 8), Blocks.COPPER_BLOCK.waxed().unaffected().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 2, by + 2, bz - 8), Blocks.DYED_SHULKER_BOX.orange().defaultBlockState(), 2);
+
+        int[][] pasosParkour = new int[][] {
+                { 8, -4, 1 },
+                { 9, -2, 2 },
+                { 8, 0, 3 },
+                { 9, 2, 4 },
+                { 8, 4, 5 },
+                { 7, 6, 5 },
+                { 9, 5, 6 }
+        };
+        for (int s = 0; s < pasosParkour.length; s++) {
+            int ox = pasosParkour[s][0];
+            int oz = pasosParkour[s][1];
+            int oy = pasosParkour[s][2];
+            boolean esMeta = (s == pasosParkour.length - 1);
+            Block b = esMeta ? Blocks.EMERALD_BLOCK : (s % 2 == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.GOLD_BLOCK);
+            level.setBlock(new BlockPos(bx + ox, by + oy, bz + oz), b.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - ox, by + oy, bz + oz), b.defaultBlockState(), 2);
+        }
+        level.setBlock(new BlockPos(bx + 8, by + 6, bz + 5), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 8, by + 6, bz + 6), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 9, by + 6, bz + 6), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx - 8, by + 6, bz + 5), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx - 8, by + 6, bz + 6), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx - 9, by + 6, bz + 6), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+    }
+
+    private static void limpiarSalaBriefing(ServerLevel level, BlockPos bOrigen) {
+        if (level == null || bOrigen == null) {
+            return;
+        }
+        int bx = bOrigen.getX();
+        int by = bOrigen.getY();
+        int bz = bOrigen.getZ();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int dx = -14; dx <= 14; dx++) {
+            for (int dz = -14; dz <= 14; dz++) {
+                for (int dy = -3; dy <= 15; dy++) {
+                    BlockPos pos = new BlockPos(bx + dx, by + dy, bz + dz);
+                    if (!level.getBlockState(pos).isAir()) {
+                        level.setBlock(pos, air, 2);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void iniciarBriefing(MinecraftServer server) {
         List<ServerPlayer> validos = new ArrayList<>();
         for (UUID uuid : INSCRITOS) {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
@@ -523,22 +787,28 @@ public final class MomentoLugoServerManager {
         cupoGanadores = validos.size() <= 3 ? 1 : (validos.size() <= 6 ? 2 : 3);
 
         ServerLevel arenaLevel = obtenerArenaLevel(server);
-        BlockPos origen = obtenerArenaOrigen(server);
-        limpiarVolumenGlobalDimension(arenaLevel, origen);
-        minijuegoActivo.construirArena(arenaLevel, origen);
+        BlockPos bOrigen = obtenerBriefingOrigen(server);
+        construirSalaBriefing(arenaLevel, bOrigen);
 
         PARTICIPANTES_TOTALES.clear();
         PARTICIPANTES_VIVOS.clear();
         ORDEN_ELIMINACION.clear();
+        PARKOUR_BRIEFING_COMPLETADO.clear();
 
-        float spawnYaw = minijuegoActivo.getSpawnYawInicial();
         int totalValidos = validos.size();
         for (int i = 0; i < totalValidos; i++) {
             ServerPlayer sp = validos.get(i);
             MomentoLugoSavedData.guardarSnapshot(server, sp);
             Ruleta_Hardcore.removerCadenasVacio(sp);
             sp.getInventory().clearContent();
+            sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            sp.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+            sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+            sp.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            sp.getInventory().setChanged();
             sp.inventoryMenu.broadcastChanges();
+            sp.inventoryMenu.sendAllDataToRemote();
             sp.removeAllEffects();
             sp.clearFire();
             sp.setTicksFrozen(0);
@@ -548,9 +818,17 @@ public final class MomentoLugoServerManager {
             sp.getFoodData().setFoodLevel(20);
             sp.getFoodData().setSaturation(5.0F);
             sp.setGameMode(GameType.ADVENTURE);
-            Vec3 spawnPos = minijuegoActivo.getSpawnInicial(origen, i, totalValidos);
-            sp.teleportTo(arenaLevel, spawnPos.x, spawnPos.y, spawnPos.z,
-                    Set.of(), spawnYaw, 0.0F, true);
+            double bx = bOrigen.getX() + 0.5D;
+            double bz = bOrigen.getZ() + 0.5D;
+            if (totalValidos > 1) {
+                double ang = (2.0D * Math.PI * i) / totalValidos;
+                bx += Math.cos(ang) * 3.0D;
+                bz += Math.sin(ang) * 3.0D;
+            }
+            float yaw = totalValidos > 1
+                    ? (float) Math.toDegrees(Math.atan2((bOrigen.getZ() + 0.5D) - bz, (bOrigen.getX() + 0.5D) - bx)) - 90.0F
+                    : 0.0F;
+            sp.teleportTo(arenaLevel, bx, bOrigen.getY() + 1.0D, bz, Set.of(), yaw, 0.0F, true);
             PARTICIPANTES_TOTALES.add(sp.getUUID());
             PARTICIPANTES_VIVOS.add(sp.getUUID());
         }
@@ -567,12 +845,113 @@ public final class MomentoLugoServerManager {
         }
         ESPECTADORES_PREINSCRITOS.clear();
 
-        MomentoLugoHudPayload off = MomentoLugoHudPayload.inactivo();
-        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-            if (!estaEnMomentoLugo(sp.getUUID())) {
-                ServerPlayNetworking.send(sp, off);
+        BlockPos origen = obtenerArenaOrigen(server);
+        limpiarVolumenGlobalDimension(arenaLevel, origen);
+        minijuegoActivo.construirArena(arenaLevel, origen);
+
+        estado = Estado.BRIEFING;
+        faseTicks = TICKS_BRIEFING;
+
+        enviarHudInactivoATodos(server);
+        enviarBriefingParticipantesYEspectadores(server);
+        MutableComponent briefHeader = Component.literal("✦ MOMENTO LUGO")
+                .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFFBE2E)));
+        MutableComponent briefBody = Component.literal("¡Briefing iniciado para ")
+                .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)))
+                .append(Component.literal(elegido.getNombreVisible())
+                        .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFFE066))))
+                .append(Component.literal("! ")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))))
+                .append(Component.literal(validos.size() + (validos.size() == 1 ? " participante" : " participantes") + " • Top " + cupoGanadores + " • 40s para leer las reglas.")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xC8D0DC))));
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(briefHeader, false);
+        server.getPlayerList().broadcastSystemMessage(briefBody, false);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        reproducirSonidoGlobal(server, SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
+    }
+
+    private static void tickBriefing(MinecraftServer server) {
+        ServerLevel arenaLevel = obtenerArenaLevel(server);
+        BlockPos bOrigen = obtenerBriefingOrigen(server);
+        double bx = bOrigen.getX() + 0.5D;
+        double by = bOrigen.getY();
+        double bz = bOrigen.getZ() + 0.5D;
+
+        for (ServerPlayer sp : getParticipantesVivos(server)) {
+            if (sp.gameMode.getGameModeForPlayer() != GameType.ADVENTURE) {
+                sp.setGameMode(GameType.ADVENTURE);
+            }
+            sp.getFoodData().setFoodLevel(20);
+            sp.getFoodData().setSaturation(5.0F);
+            sp.clearFire();
+            if (sp.getHealth() < sp.getMaxHealth()) {
+                sp.setHealth(sp.getMaxHealth());
+            }
+            double distSq = (sp.getX() - bx) * (sp.getX() - bx) + (sp.getZ() - bz) * (sp.getZ() - bz);
+            if (distSq > (11.5D * 11.5D) || sp.getY() < by || sp.getY() > by + 12.0D) {
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.fallDistance = 0.0F;
+                sp.teleportTo(arenaLevel, bx, by + 1.0D, bz, Set.of(), sp.getYRot(), sp.getXRot(), true);
+            }
+            if (!PARKOUR_BRIEFING_COMPLETADO.contains(sp.getUUID())) {
+                BlockPos under = BlockPos.containing(sp.getX(), sp.getY() - 0.2D, sp.getZ());
+                if (arenaLevel.getBlockState(under).is(Blocks.EMERALD_BLOCK)) {
+                    PARKOUR_BRIEFING_COMPLETADO.add(sp.getUUID());
+                    arenaLevel.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85F, 1.3F);
+                    arenaLevel.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                            SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.85F, 1.4F);
+                    arenaLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, sp.getX(), sp.getY() + 1.0D, sp.getZ(),
+                            14, 0.4D, 0.5D, 0.4D, 0.05D);
+                    sp.sendOverlayMessage(Component.literal("§a✦ ¡Parkour del Lobby completado!"));
+                }
             }
         }
+
+        if (faseTicks % 6 == 0) {
+            for (int p = 0; p < 2; p++) {
+                double px = bx + (RANDOM.nextDouble() - 0.5D) * 16.0D;
+                double py = by + 1.5D + RANDOM.nextDouble() * 7.5D;
+                double pz = bz + (RANDOM.nextDouble() - 0.5D) * 16.0D;
+                arenaLevel.sendParticles(p == 0 ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
+                        px, py, pz, 1, 0.1D, 0.1D, 0.1D, 0.005D);
+            }
+        }
+
+        faseTicks--;
+        if (faseTicks % 20 == 0) {
+            enviarBriefingParticipantesYEspectadores(server);
+        }
+        if (faseTicks == 100 || faseTicks == 80 || faseTicks == 60 || faseTicks == 40 || faseTicks == 20) {
+            reproducirSonidoGlobal(server, SoundEvents.NOTE_BLOCK_HAT.value(), 0.65F, 1.15F);
+        }
+        if (faseTicks <= 0) {
+            iniciarPreparacionDesdeBriefing(server);
+        }
+    }
+
+    private static void iniciarPreparacionDesdeBriefing(MinecraftServer server) {
+        enviarBriefingInactivoATodos(server);
+        List<ServerPlayer> vivos = getParticipantesVivos(server);
+        if (vivos.isEmpty() || minijuegoActivo == null || tipoSeleccionado == null) {
+            cerrarEventoYRestaurar(server);
+            return;
+        }
+
+        ServerLevel arenaLevel = obtenerArenaLevel(server);
+        BlockPos origen = obtenerArenaOrigen(server);
+        float spawnYaw = minijuegoActivo.getSpawnYawInicial();
+        int totalVivos = vivos.size();
+        for (int i = 0; i < totalVivos; i++) {
+            ServerPlayer sp = vivos.get(i);
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.fallDistance = 0.0F;
+            Vec3 spawnPos = minijuegoActivo.getSpawnInicial(origen, i, totalVivos);
+            sp.teleportTo(arenaLevel, spawnPos.x, spawnPos.y, spawnPos.z,
+                    Set.of(), spawnYaw, 0.0F, true);
+        }
+        ControlledSpectatorServerManager.reasignarObservadoresMomentoLugo(server, null);
 
         estado = Estado.PREPARACION;
         faseTicks = TICKS_PREPARACION;
@@ -580,10 +959,12 @@ public final class MomentoLugoServerManager {
         enviarHudParticipantesYEspectadores(server, new MomentoLugoHudPayload(
                 true, 2, obtenerTituloHud(), "Preparando partida...", 5, 5, PARTICIPANTES_VIVOS.size(), obtenerMaxCupoActual(), 0xF5B82E
         ));
-        broadcast(server, "§5§l✦ MOMENTO LUGO: " + elegido.getNombreVisible().toUpperCase() + " ✦ §eParticipantes: §f"
-                + validos.size() + " §8| §ePodio: §fTop " + cupoGanadores + " §8| §7Inicia en 5s");
-        enviarTituloGlobal(server, "§6§lMOMENTO LUGO", "§e" + elegido.getNombreVisible(), 4, 36, 6);
+        enviarTituloGlobal(server, "§6§lMOMENTO LUGO", "§e" + tipoSeleccionado.getNombreVisible(), 4, 36, 6);
         reproducirSonidoGlobal(server, SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
+    }
+
+    private static void iniciarPreparacion(MinecraftServer server) {
+        iniciarBriefing(server);
     }
 
     private static void tickPreparacion(MinecraftServer server) {
@@ -625,7 +1006,8 @@ public final class MomentoLugoServerManager {
             return;
         }
         for (ServerPlayer sp : getParticipantesVivos(server)) {
-            if (sp.gameMode.getGameModeForPlayer() != GameType.ADVENTURE) {
+            if (!minijuegoActivo.estaEnReaparicionTemporal(sp.getUUID())
+                    && sp.gameMode.getGameModeForPlayer() != GameType.ADVENTURE) {
                 sp.setGameMode(GameType.ADVENTURE);
             }
             sp.getFoodData().setFoodLevel(20);
@@ -669,6 +1051,47 @@ public final class MomentoLugoServerManager {
         stack.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(exp)));
         FireworkRocketEntity rocket = new FireworkRocketEntity(arenaLevel, fx, fy, fz, stack);
         arenaLevel.addFreshEntity(rocket);
+    }
+
+    public static void manejarGolpeEntreParticipantes(MinecraftServer server, ServerPlayer atacante, ServerPlayer victima) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null
+                || atacante == null || victima == null
+                || atacante.getUUID().equals(victima.getUUID())
+                || !esParticipanteVivo(atacante.getUUID())
+                || !esParticipanteVivo(victima.getUUID())) {
+            return;
+        }
+        minijuegoActivo.alGolpearParticipante(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), atacante, victima);
+    }
+
+    public static void manejarBloqueRoto(MinecraftServer server, ServerPlayer sp, BlockPos pos, BlockState state) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null || state == null) {
+            return;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alRomperBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
+    }
+
+    public static void manejarImpactoBolaNieveBloque(MinecraftServer server, ServerLevel level, ServerPlayer lanzador, BlockPos pos, BlockState state) {
+        if (server == null || level == null || estado != Estado.EJECUCION || minijuegoActivo == null || pos == null || state == null) {
+            return;
+        }
+        if (!level.dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alImpactarBolaNieveBloque(server, level, obtenerArenaOrigen(server), lanzador, pos, state);
+    }
+
+    public static void manejarImpactoBolaNieveJugador(MinecraftServer server, ServerLevel level, ServerPlayer lanzador, ServerPlayer victima, Vec3 vel) {
+        if (server == null || level == null || estado != Estado.EJECUCION || minijuegoActivo == null || victima == null) {
+            return;
+        }
+        if (!level.dimension().equals(DIM_MOMENTO_LUGO) || !esParticipanteVivo(victima.getUUID())) {
+            return;
+        }
+        minijuegoActivo.alImpactarBolaNieveJugador(server, level, obtenerArenaOrigen(server), lanzador, victima, vel);
     }
 
     public static void eliminarParticipante(MinecraftServer server, ServerPlayer sp, String motivo) {
@@ -731,10 +1154,16 @@ public final class MomentoLugoServerManager {
             return;
         }
         limpiarActionBarParticipantesYEspectadores(server);
-        broadcast(server, SEPARADOR);
-        broadcast(server, "§c§l✦ MOMENTO LUGO — SIN GANADORES ✦");
-        broadcast(server, "§7Nadie logró sobrevivir al minijuego. No se entregaron premios.");
-        broadcast(server, SEPARADOR);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.literal("✦ MOMENTO LUGO — SIN GANADORES").withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFF5555))),
+                false
+        );
+        server.getPlayerList().broadcastSystemMessage(
+                Component.literal("Nadie logró sobrevivir al minijuego. No se entregaron premios.").withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))),
+                false
+        );
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
 
         cierreConGanadores = false;
         CIERRE_GANADORES.clear();
@@ -749,6 +1178,10 @@ public final class MomentoLugoServerManager {
     }
 
     public static void finalizarConGanadores(MinecraftServer server, List<UUID> ganadoresOrdenados) {
+        finalizarConGanadores(server, ganadoresOrdenados, true);
+    }
+
+    public static void finalizarConGanadores(MinecraftServer server, List<UUID> ganadoresOrdenados, boolean rellenarConEliminados) {
         if (server == null || estado == Estado.INACTIVO || estado == Estado.CIERRE) {
             return;
         }
@@ -763,15 +1196,17 @@ public final class MomentoLugoServerManager {
                 }
             }
         }
-        for (UUID id : PARTICIPANTES_VIVOS) {
-            if (usados.add(id)) {
-                podioFinal.add(id);
+        if (rellenarConEliminados) {
+            for (UUID id : PARTICIPANTES_VIVOS) {
+                if (usados.add(id)) {
+                    podioFinal.add(id);
+                }
             }
-        }
-        for (int i = ORDEN_ELIMINACION.size() - 1; i >= 0 && podioFinal.size() < cupoGanadores; i--) {
-            UUID id = ORDEN_ELIMINACION.get(i);
-            if (usados.add(id)) {
-                podioFinal.add(id);
+            for (int i = ORDEN_ELIMINACION.size() - 1; i >= 0 && podioFinal.size() < cupoGanadores; i--) {
+                UUID id = ORDEN_ELIMINACION.get(i);
+                if (usados.add(id)) {
+                    podioFinal.add(id);
+                }
             }
         }
 
@@ -782,25 +1217,21 @@ public final class MomentoLugoServerManager {
         }
 
         CIERRE_GANADORES.clear();
-        broadcast(server, SEPARADOR);
-        broadcast(server, "§6§l✦ MOMENTO LUGO — PODIO FINAL ✦");
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.literal("✦ MOMENTO LUGO — PODIO FINAL").withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFFBE2E))),
+                false
+        );
         for (int i = 0; i < totalPodio; i++) {
             int puesto = i + 1;
             UUID ganadorId = podioFinal.get(i);
             CIERRE_GANADORES.add(ganadorId);
-            MomentoLugoSavedData.encolarPremio(server, ganadorId, puesto);
             ServerPlayer gp = server.getPlayerList().getPlayer(ganadorId);
             String nombre = gp != null ? gp.getScoreboardName() : ganadorId.toString();
             String prefijo = puesto == 1 ? "§6§l1.º" : (puesto == 2 ? "§f§l2.º" : "§c§l3.º");
             broadcast(server, "  " + prefijo + " §8— §e" + nombre);
         }
-
-        MutableComponent btnReclamar = Component.literal("§6§l[★ RECLAMAR PREMIO]")
-                .withStyle(style -> style
-                        .withClickEvent(new ClickEvent.RunCommand("/ruleta reclamar"))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("§eHaz clic para abrir tu Caja de Shulker de premio"))));
-        server.getPlayerList().broadcastSystemMessage(Component.literal("  ").append(btnReclamar), false);
-        broadcast(server, SEPARADOR);
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
 
         reproducirSonidoGlobal(server, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9F, 1.0F);
 
@@ -837,13 +1268,25 @@ public final class MomentoLugoServerManager {
         if (server == null || estado == Estado.INACTIVO) {
             return;
         }
+        cierreConGanadores = false;
+        CIERRE_GANADORES.clear();
         broadcast(server, "§e[Momento Lugo] Evento detenido. Restaurando participantes de forma segura...");
         cerrarEventoYRestaurar(server);
     }
 
     private static void cerrarEventoYRestaurar(MinecraftServer server) {
+        boolean entregarPremios = cierreConGanadores && !CIERRE_GANADORES.isEmpty();
+        List<UUID> ganadoresParaPremiar = entregarPremios ? new ArrayList<>(CIERRE_GANADORES) : List.of();
+
         enviarHudInactivoATodos(server);
+        enviarBriefingInactivoATodos(server);
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
+
+        ServerLevel arenaLevel = obtenerArenaLevel(server);
+        BlockPos origen = obtenerArenaOrigen(server);
+        if (minijuegoActivo != null) {
+            minijuegoActivo.finalizar(server, arenaLevel, origen);
+        }
 
         for (UUID uuid : new ArrayList<>(PARTICIPANTES_TOTALES)) {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
@@ -854,14 +1297,27 @@ public final class MomentoLugoServerManager {
         }
 
         if (minijuegoActivo != null) {
-            ServerLevel arenaLevel = obtenerArenaLevel(server);
-            BlockPos origen = obtenerArenaOrigen(server);
-            minijuegoActivo.finalizar(server, arenaLevel, origen);
             minijuegoActivo.limpiarArena(arenaLevel, origen);
             limpiarVolumenGlobalDimension(arenaLevel, origen);
         }
+        limpiarSalaBriefing(arenaLevel, obtenerBriefingOrigen(server));
 
         limpiarVariablesRonda();
+
+        if (entregarPremios) {
+            for (int i = 0; i < ganadoresParaPremiar.size(); i++) {
+                MomentoLugoSavedData.encolarPremio(server, ganadoresParaPremiar.get(i), i + 1);
+            }
+            MutableComponent btnReclamar = Component.literal("§6§l[★ RECLAMAR PREMIO]")
+                    .withStyle(style -> style
+                            .withClickEvent(new ClickEvent.RunCommand("/ruleta reclamar"))
+                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("§eHaz clic para abrir tu Caja de Shulker de premio"))));
+            server.getPlayerList().broadcastSystemMessage(
+                    Component.literal("§e¡Tus recompensas ya están listas en tu buzón! ")
+                            .append(btnReclamar),
+                    false
+            );
+        }
     }
 
     private static void limpiarVolumenGlobalDimension(ServerLevel arenaLevel, BlockPos origen) {
@@ -947,6 +1403,7 @@ public final class MomentoLugoServerManager {
         } else {
             ServerPlayNetworking.send(sp, MomentoLugoHudPayload.inactivo());
         }
+        ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
     }
 
     public static void onPlayerDisconnect(ServerPlayer sp, MinecraftServer server) {
@@ -956,7 +1413,9 @@ public final class MomentoLugoServerManager {
         UUID uuid = sp.getUUID();
         INSCRITOS.remove(uuid);
         ESPECTADORES_PREINSCRITOS.remove(uuid);
-        if (estado == Estado.EJECUCION && PARTICIPANTES_VIVOS.contains(uuid)) {
+        if (estado == Estado.BRIEFING) {
+            PARTICIPANTES_VIVOS.remove(uuid);
+        } else if (estado == Estado.EJECUCION && PARTICIPANTES_VIVOS.contains(uuid)) {
             eliminarParticipante(server, sp, "desconexión");
         }
     }
@@ -979,6 +1438,7 @@ public final class MomentoLugoServerManager {
         PARTICIPANTES_TOTALES.clear();
         PARTICIPANTES_VIVOS.clear();
         ORDEN_ELIMINACION.clear();
+        PARKOUR_BRIEFING_COMPLETADO.clear();
     }
 
     public static void broadcast(MinecraftServer server, String msg) {

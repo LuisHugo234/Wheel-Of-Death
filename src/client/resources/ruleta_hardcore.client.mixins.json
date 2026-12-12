@@ -39,7 +39,9 @@
 		"BiomeWaterColorMixin",
 		"BiomeColorsMixin",
 		"InventoryScreenMixin",
-		"KeyboardHandlerMixin"
+		"KeyboardHandlerMixin",
+		"LocalPlayerMixin",
+		"MultiPlayerGameModeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

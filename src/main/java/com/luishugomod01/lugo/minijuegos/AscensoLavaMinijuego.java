@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -340,7 +339,7 @@ public class AscensoLavaMinijuego implements MinijuegoLugo {
         }
 
         if (this.llegados.size() >= this.cupoGanadores) {
-            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados);
+            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados, false);
             return;
         }
 
@@ -396,29 +395,10 @@ public class AscensoLavaMinijuego implements MinijuegoLugo {
     }
 
     private void finalizarPorTiempoOEstado(MinecraftServer server, List<ServerPlayer> vivos) {
-        if (this.inicialJugadores <= 2) {
-            if (this.llegados.isEmpty()) {
-                MomentoLugoServerManager.finalizarSinGanadores(server);
-            } else {
-                MomentoLugoServerManager.finalizarConGanadores(server, this.llegados);
-            }
-            return;
-        }
-        List<UUID> ordenFinal = new ArrayList<>(this.llegados);
-        List<ServerPlayer> restantes = new ArrayList<>();
-        for (ServerPlayer sp : vivos) {
-            if (!this.llegados.contains(sp.getUUID())) {
-                restantes.add(sp);
-            }
-        }
-        restantes.sort(Comparator.comparingDouble((ServerPlayer sp) -> sp.getY()).reversed());
-        for (ServerPlayer sp : restantes) {
-            ordenFinal.add(sp.getUUID());
-        }
-        if (ordenFinal.isEmpty()) {
+        if (this.llegados.isEmpty()) {
             MomentoLugoServerManager.finalizarSinGanadores(server);
         } else {
-            MomentoLugoServerManager.finalizarConGanadores(server, ordenFinal);
+            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados, false);
         }
     }
 

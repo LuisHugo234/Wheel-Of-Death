@@ -26,6 +26,7 @@ import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
@@ -1298,6 +1299,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoHudPayload.TYPE, MomentoLugoHudPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MomentoLugoBriefingPayload.TYPE, MomentoLugoBriefingPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1969,6 +1971,9 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // Muerte Instantánea (Nivel 3) y desestabilización de Mega Hoglin (Nivel 5)
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!world.isClientSide() && MomentoLugoServerManager.estaEnBriefing(player.getUUID())) {
+                return InteractionResult.FAIL;
+            }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 MomentoOguhServerManager.registrarRuidoUsarBloque(sp, hand, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
             }
@@ -2001,6 +2006,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
                 if (player instanceof ServerPlayer sp) {
                     MomentoOguhServerManager.registrarRuidoRomperBloque(sp, state);
+                    MomentoLugoServerManager.manejarBloqueRoto(serverLevel.getServer(), sp, pos, state);
                 }
                 if (CursosActivos.isApocalipsisMinecraftTotal()) {
                     double radius = player.isShiftKeyDown() ? 10.0 : 24.0;
@@ -2050,7 +2056,13 @@ public class Ruleta_Hardcore implements ModInitializer {
         });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (entity instanceof ServerPlayer sp && MomentoLugoServerManager.estaEnMomentoLugo(sp.getUUID())) {
+            if (entity instanceof ServerPlayer victima && MomentoLugoServerManager.estaEnMomentoLugo(victima.getUUID())) {
+                if (source.getEntity() instanceof ServerPlayer atacante
+                        && victima.level() instanceof ServerLevel sLvl
+                        && MomentoLugoServerManager.esParticipanteVivo(victima.getUUID())
+                        && MomentoLugoServerManager.esParticipanteVivo(atacante.getUUID())) {
+                    MomentoLugoServerManager.manejarGolpeEntreParticipantes(sLvl.getServer(), atacante, victima);
+                }
                 return false;
             }
             return true;
@@ -10233,9 +10245,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             source.sendFailure(Component.literal("§c[PermaRuleta] No hay jugadores conectados para iniciar el Momento Oguh."));
             return 0;
         }
-        TipoMomentoOguh elegido = MomentoOguhServerManager.iniciarAleatorio(srv);
-        source.sendSuccess(() -> Component.literal(
-                "§4[PermaRuleta] ☠ Girando Momento Oguh aleatorio -> §c" + elegido.getNombreVisible() + "§4..."), true);
+        MomentoOguhServerManager.iniciarAleatorio(srv);
         return 1;
     }
 
@@ -10247,8 +10257,6 @@ public class Ruleta_Hardcore implements ModInitializer {
         }
         return TipoMomentoOguh.porId(rawId).map(tipo -> {
             MomentoOguhServerManager.iniciarEspecifico(srv, tipo);
-            source.sendSuccess(() -> Component.literal(
-                    "§4[PermaRuleta] ☠ Activando Momento Oguh específico -> §c" + tipo.getNombreVisible() + "§4..."), true);
             return 1;
         }).orElseGet(() -> {
             StringBuilder disp = new StringBuilder();
@@ -10289,15 +10297,20 @@ public class Ruleta_Hardcore implements ModInitializer {
                     MinecraftServer srv = ctx.getSource().getServer();
                     int res = MomentoLugoServerManager.validarForzarInicio(srv);
                     if (res == 1) {
-                        ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Adelantando el inicio del Momento Lugo..."), true);
+                        ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Adelantando convocatoria -> pasando a la Sala de Briefing..."), true);
                         MomentoLugoServerManager.forzarInicioConvocatoria(srv);
+                        return 1;
+                    }
+                    if (res == 2) {
+                        ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Saltando Briefing -> iniciando el minijuego..."), true);
+                        MomentoLugoServerManager.forzarSaltarBriefing(srv);
                         return 1;
                     }
                     if (res == -1) {
                         ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ningún jugador inscrito aún para iniciar."));
                         return 0;
                     }
-                    ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ninguna convocatoria de Momento Lugo abierta."));
+                    ctx.getSource().sendFailure(Component.literal("§c[PermaRuleta] No hay ninguna convocatoria ni briefing de Momento Lugo activo."));
                     return 0;
                 }));
 

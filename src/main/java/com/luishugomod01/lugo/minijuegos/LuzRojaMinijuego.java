@@ -409,7 +409,7 @@ public class LuzRojaMinijuego implements MinijuegoLugo {
         }
 
         if (this.llegados.size() >= this.cupoGanadores) {
-            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados);
+            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados, false);
             return;
         }
 
@@ -499,7 +499,7 @@ public class LuzRojaMinijuego implements MinijuegoLugo {
         if (this.llegados.isEmpty()) {
             MomentoLugoServerManager.finalizarSinGanadores(server);
         } else {
-            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados);
+            MomentoLugoServerManager.finalizarConGanadores(server, this.llegados, false);
         }
     }
 

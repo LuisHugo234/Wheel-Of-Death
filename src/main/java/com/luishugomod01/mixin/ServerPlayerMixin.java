@@ -167,6 +167,10 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
                 || ParasitoSculkEntity.estaPoseido(self.getUUID())
                 || self.getInventory().getSelectedItem().is(Ruleta_Hardcore.CADENA_VACIO)) {
             self.inventoryMenu.broadcastChanges();
+            self.inventoryMenu.sendAllDataToRemote();
+            if (self.containerMenu != self.inventoryMenu) {
+                self.containerMenu.sendAllDataToRemote();
+            }
             ci.cancel();
         }
     }
@@ -178,6 +182,10 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
                 || ParasitoSculkEntity.estaPoseido(self.getUUID())
                 || (stack != null && stack.is(Ruleta_Hardcore.CADENA_VACIO))) {
             self.inventoryMenu.broadcastChanges();
+            self.inventoryMenu.sendAllDataToRemote();
+            if (self.containerMenu != self.inventoryMenu) {
+                self.containerMenu.sendAllDataToRemote();
+            }
             cir.setReturnValue(null);
         }
     }

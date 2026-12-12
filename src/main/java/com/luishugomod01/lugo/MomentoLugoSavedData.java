@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -32,6 +33,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,14 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class MomentoLugoSavedData {
+
+    private static final EquipmentSlot[] SLOTS_EQUIPO = new EquipmentSlot[] {
+            EquipmentSlot.HEAD,
+            EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS,
+            EquipmentSlot.FEET,
+            EquipmentSlot.OFFHAND
+    };
 
     public static final class PlayerLugoSnapshot {
         public String dimensionId;
@@ -57,6 +67,10 @@ public final class MomentoLugoSavedData {
         public int totalXp;
         public final List<CompoundTag> efectosNbt = new ArrayList<>();
         public final Map<Integer, CompoundTag> inventarioNbt = new HashMap<>();
+        public final Map<String, CompoundTag> equipoNbt = new HashMap<>();
+        public final Map<Integer, ItemStack> inventarioMemoria = new HashMap<>();
+        public final Map<EquipmentSlot, ItemStack> equipoMemoria = new EnumMap<>(EquipmentSlot.class);
+        public boolean tieneMemoria = false;
 
         public static PlayerLugoSnapshot capturar(ServerPlayer sp, MinecraftServer server) {
             PlayerLugoSnapshot snap = new PlayerLugoSnapshot();
@@ -75,26 +89,50 @@ public final class MomentoLugoSavedData {
             snap.xpLevel = sp.experienceLevel;
             snap.xpProgress = sp.experienceProgress;
             snap.totalXp = sp.totalExperience;
+            snap.tieneMemoria = true;
 
-            DynamicOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, server.registryAccess());
+            DynamicOps<Tag> ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
             for (MobEffectInstance eff : sp.getActiveEffects()) {
-                MobEffectInstance.CODEC.encodeStart(ops, eff).result().ifPresent(tag -> {
-                    if (tag instanceof CompoundTag ct) {
-                        snap.efectosNbt.add(ct);
-                    }
-                });
+                try {
+                    MobEffectInstance.CODEC.encodeStart(ops, eff).result().ifPresent(tag -> {
+                        if (tag instanceof CompoundTag ct) {
+                            snap.efectosNbt.add(ct);
+                        }
+                    });
+                } catch (Exception ignored) {
+                }
             }
 
             Inventory inv = sp.getInventory();
-            for (int i = 0; i < inv.getContainerSize(); i++) {
+            int limit = Math.min(36, inv.getContainerSize());
+            for (int i = 0; i < limit; i++) {
                 ItemStack stack = inv.getItem(i);
                 if (!stack.isEmpty()) {
+                    snap.inventarioMemoria.put(i, stack.copy());
                     final int slot = i;
-                    ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(tag -> {
-                        if (tag instanceof CompoundTag ct) {
-                            snap.inventarioNbt.put(slot, ct);
-                        }
-                    });
+                    try {
+                        ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(tag -> {
+                            if (tag instanceof CompoundTag ct) {
+                                snap.inventarioNbt.put(slot, ct);
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+
+            for (EquipmentSlot eqSlot : SLOTS_EQUIPO) {
+                ItemStack eq = sp.getItemBySlot(eqSlot);
+                if (!eq.isEmpty()) {
+                    snap.equipoMemoria.put(eqSlot, eq.copy());
+                    try {
+                        ItemStack.CODEC.encodeStart(ops, eq).result().ifPresent(tag -> {
+                            if (tag instanceof CompoundTag ct) {
+                                snap.equipoNbt.put(eqSlot.getName(), ct);
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
                 }
             }
             return snap;
@@ -126,17 +164,57 @@ public final class MomentoLugoSavedData {
             );
 
             sp.removeAllEffects();
-            DynamicOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, server.registryAccess());
+            DynamicOps<Tag> ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
             for (CompoundTag effTag : this.efectosNbt) {
-                MobEffectInstance.CODEC.parse(ops, effTag).result().ifPresent(sp::addEffect);
+                try {
+                    MobEffectInstance.CODEC.parse(ops, effTag).result().ifPresent(sp::addEffect);
+                } catch (Exception ignored) {
+                }
             }
 
             Inventory inv = sp.getInventory();
             inv.clearContent();
-            for (Map.Entry<Integer, CompoundTag> entry : this.inventarioNbt.entrySet()) {
-                int slot = entry.getKey();
-                if (slot >= 0 && slot < inv.getContainerSize()) {
-                    ItemStack.CODEC.parse(ops, entry.getValue()).result().ifPresent(stack -> inv.setItem(slot, stack));
+            for (EquipmentSlot eqSlot : SLOTS_EQUIPO) {
+                sp.setItemSlot(eqSlot, ItemStack.EMPTY);
+            }
+
+            if (this.tieneMemoria) {
+                for (Map.Entry<Integer, ItemStack> entry : this.inventarioMemoria.entrySet()) {
+                    int slot = entry.getKey();
+                    if (slot >= 0 && slot < 36 && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                        inv.setItem(slot, entry.getValue().copy());
+                    }
+                }
+                for (Map.Entry<EquipmentSlot, ItemStack> entry : this.equipoMemoria.entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                        sp.setItemSlot(entry.getKey(), entry.getValue().copy());
+                    }
+                }
+            } else {
+                for (Map.Entry<Integer, CompoundTag> entry : this.inventarioNbt.entrySet()) {
+                    int slot = entry.getKey();
+                    if (slot >= 0 && slot < 36) {
+                        try {
+                            ItemStack.CODEC.parse(ops, entry.getValue()).result().ifPresent(stack -> inv.setItem(slot, stack));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                for (Map.Entry<String, CompoundTag> entry : this.equipoNbt.entrySet()) {
+                    EquipmentSlot targetSlot = null;
+                    for (EquipmentSlot eqSlot : SLOTS_EQUIPO) {
+                        if (eqSlot.getName().equals(entry.getKey())) {
+                            targetSlot = eqSlot;
+                            break;
+                        }
+                    }
+                    if (targetSlot != null) {
+                        final EquipmentSlot resolved = targetSlot;
+                        try {
+                            ItemStack.CODEC.parse(ops, entry.getValue()).result().ifPresent(stack -> sp.setItemSlot(resolved, stack));
+                        } catch (Exception ignored) {
+                        }
+                    }
                 }
             }
 
@@ -151,7 +229,9 @@ public final class MomentoLugoSavedData {
             sp.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0, false, false, false));
 
             Ruleta_Hardcore.aplicarMochilaMaldita(sp);
+            inv.setChanged();
             sp.inventoryMenu.broadcastChanges();
+            sp.inventoryMenu.sendAllDataToRemote();
             sp.sendOverlayMessage(Component.empty());
             sp.connection.send(new ClientboundClearTitlesPacket(true));
         }
@@ -185,6 +265,15 @@ public final class MomentoLugoSavedData {
                 invList.add(itemEntry);
             }
             tag.put("Inventario", invList);
+
+            ListTag eqList = new ListTag();
+            for (Map.Entry<String, CompoundTag> entry : this.equipoNbt.entrySet()) {
+                CompoundTag itemEntry = new CompoundTag();
+                itemEntry.putString("Slot", entry.getKey());
+                itemEntry.put("Item", entry.getValue());
+                eqList.add(itemEntry);
+            }
+            tag.put("Equipo", eqList);
             return tag;
         }
 
@@ -204,6 +293,7 @@ public final class MomentoLugoSavedData {
             snap.xpLevel = tag.getIntOr("XpLevel", 0);
             snap.xpProgress = tag.getFloatOr("XpProgress", 0.0F);
             snap.totalXp = tag.getIntOr("TotalXp", 0);
+            snap.tieneMemoria = false;
 
             ListTag effList = tag.getListOrEmpty("Efectos");
             for (int i = 0; i < effList.size(); i++) {
@@ -216,6 +306,16 @@ public final class MomentoLugoSavedData {
                     int slot = itemEntry.getIntOr("Slot", -1);
                     if (slot >= 0) {
                         itemEntry.getCompound("Item").ifPresent(ct -> snap.inventarioNbt.put(slot, ct));
+                    }
+                });
+            }
+
+            ListTag eqList = tag.getListOrEmpty("Equipo");
+            for (int i = 0; i < eqList.size(); i++) {
+                eqList.getCompound(i).ifPresent(itemEntry -> {
+                    String slot = itemEntry.getStringOr("Slot", "");
+                    if (!slot.isEmpty()) {
+                        itemEntry.getCompound("Item").ifPresent(ct -> snap.equipoNbt.put(slot, ct));
                     }
                 });
             }
@@ -323,7 +423,7 @@ public final class MomentoLugoSavedData {
     }
 
     public static void guardarSnapshot(MinecraftServer server, ServerPlayer sp) {
-        if (sp == null || server == null) {
+        if (sp == null || server == null || SNAPSHOTS.containsKey(sp.getUUID())) {
             return;
         }
         SNAPSHOTS.put(sp.getUUID(), PlayerLugoSnapshot.capturar(sp, server));

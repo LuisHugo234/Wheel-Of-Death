@@ -429,7 +429,7 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
                 this.fase = Fase.AVISO_ROTURA;
                 this.faseTicks = TICKS_AVISO_ROTURA;
                 this.camarasCondenadas.clear();
-                int cantidad = (this.ronda > RONDAS_BASE && vivos.size() > this.cupoGanadores + 1) ? 2 : 1;
+                int cantidad = (this.ronda > RONDAS_BASE) ? 2 : 1;
                 List<Integer> pool = new ArrayList<>(List.of(0, 1, 2, 3));
                 for (int i = 0; i < cantidad && !pool.isEmpty(); i++) {
                     int picked = pool.remove(this.random.nextInt(pool.size()));
@@ -499,14 +499,11 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
                     manejarCeroVivos(server, level, origen);
                     return;
                 }
-                boolean finPorCupo = this.inicialJugadores >= 3 && restantes.size() <= this.cupoGanadores;
-                boolean finPorRondas = this.inicialJugadores <= 2 && this.ronda >= RONDAS_BASE;
-                if (finPorCupo || finPorRondas) {
-                    List<UUID> ganadores = new ArrayList<>();
-                    for (ServerPlayer sp : restantes) {
-                        ganadores.add(sp.getUUID());
-                    }
-                    MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+                boolean finPorSuperviviente = this.inicialJugadores >= 2 && restantes.size() == 1;
+                boolean finPorRondas = this.inicialJugadores == 1 && this.ronda >= RONDAS_BASE;
+                if (finPorSuperviviente || finPorRondas) {
+                    List<UUID> ganadores = List.of(restantes.getFirst().getUUID());
+                    MomentoLugoServerManager.finalizarConGanadores(server, ganadores, true);
                     return;
                 }
                 this.ronda++;
@@ -516,7 +513,7 @@ public class CuatroCamarasMinijuego implements MinijuegoLugo {
     }
 
     private void manejarCeroVivos(MinecraftServer server, ServerLevel level, BlockPos origen) {
-        if (this.inicialJugadores <= 2) {
+        if (this.inicialJugadores <= 1) {
             MomentoLugoServerManager.finalizarSinGanadores(server);
             return;
         }

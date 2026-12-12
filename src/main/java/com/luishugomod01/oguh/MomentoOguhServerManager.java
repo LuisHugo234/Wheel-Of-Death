@@ -17,6 +17,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -456,12 +458,7 @@ public final class MomentoOguhServerManager {
         }
 
         if (currentTick >= tickFinReto) {
-            srv.getPlayerList().broadcastSystemMessage(
-                    anuncioOguh("La grieta se cierra en el firmamento",
-                            retoActual.getNombreVisible(),
-                            "El reto ha terminado."),
-                    false
-            );
+            enviarCierreNarrativoOguh(srv, retoActual);
             detenerYLimpiar(srv, true);
         }
     }
@@ -554,11 +551,46 @@ public final class MomentoOguhServerManager {
             }
         }
 
-        srv.getPlayerList().broadcastSystemMessage(
-                anuncioOguh("MOMENTO OGUH", retoActual.getNombreVisible().toUpperCase(), retoActual.getDescripcionHud()),
-                false
-        );
+        enviarAnuncioNarrativoOguh(srv, retoActual);
         sincronizarHudJugadores(srv, currentTick);
+    }
+
+    private static void enviarAnuncioNarrativoOguh(MinecraftServer srv, TipoMomentoOguh reto) {
+        if (srv == null || reto == null) {
+            return;
+        }
+        MutableComponent header = Component.literal("☠ MOMENTO OGUH")
+                .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xD938FF)));
+        MutableComponent body = Component.literal("¡El Momento Oguh ha descendido sobre el mundo! Las fuerzas del abismo han desatado el reto ")
+                .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)))
+                .append(Component.literal(reto.getNombreVisible())
+                        .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFF6B8B))))
+                .append(Component.literal(". " + reto.getDescripcionHud() + " ¡Resistan la prueba hasta el final!")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))));
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        srv.getPlayerList().broadcastSystemMessage(header, false);
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        srv.getPlayerList().broadcastSystemMessage(body, false);
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+    }
+
+    private static void enviarCierreNarrativoOguh(MinecraftServer srv, TipoMomentoOguh reto) {
+        if (srv == null || reto == null) {
+            return;
+        }
+        MutableComponent header = Component.literal("✦ MOMENTO OGUH FINALIZADO")
+                .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xD938FF)));
+        MutableComponent body = Component.literal("La grieta se cierra en el firmamento. El reto ")
+                .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)))
+                .append(Component.literal(reto.getNombreVisible())
+                        .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFF6B8B))))
+                .append(Component.literal(" ha terminado.")
+                        .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))));
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        srv.getPlayerList().broadcastSystemMessage(header, false);
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        srv.getPlayerList().broadcastSystemMessage(body, false);
+        srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
     }
 
     // =========================================================================
@@ -645,10 +677,10 @@ public final class MomentoOguhServerManager {
                 int fuera = TICKS_FUERA_AGUA_GRACIA.getOrDefault(sp.getUUID(), 0) + 1;
                 TICKS_FUERA_AGUA_GRACIA.put(sp.getUUID(), fuera);
                 if (fuera == 4) {
-                    sp.sendOverlayMessage(Component.literal("§c§l🌊 ¡SUMERGE LA CABEZA BAJO EL AGUA INMEDIATAMENTE!"));
+                    sp.sendOverlayMessage(Component.literal("§c§l⚠ ¡SUMERGE LA CABEZA BAJO EL AGUA INMEDIATAMENTE!"));
                 }
                 if (fuera >= 10 && currentTick % 8 == 0) {
-                    aplicarGolpeAbisalOguh(sp, 7.5f, "§c§l🌊 ¡FALLASTE EL AHOGO RITUAL! Debías mantener todo el cuerpo sumergido.");
+                    aplicarGolpeAbisalOguh(sp, 7.5f, "§c§l⚠ ¡FALLASTE EL AHOGO RITUAL! Debías mantener todo el cuerpo sumergido.");
                 }
             }
         }
@@ -873,7 +905,7 @@ public final class MomentoOguhServerManager {
                 if (sp.getXRot() < -15.0f) {
                     ServerLevel sLvl = (ServerLevel) sp.level();
                     sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE, 0.65f, 1.35f);
-                    aplicarGolpeAbisalOguh(sp, 3.5f, "§c§l👁 ¡NO MIRES AL CIELO! ¡BAJA LA CÁMARA YA!");
+                    aplicarGolpeAbisalOguh(sp, 3.5f, "§c§l⚠ ¡NO MIRES AL CIELO! ¡BAJA LA CÁMARA YA!");
                 }
             }
         }
@@ -957,7 +989,7 @@ public final class MomentoOguhServerManager {
             sp.teleportTo(overworld, dest.x, dest.y, dest.z, Set.of(), randomYaw, 0.0f, true);
             overworld.sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 1.0, dest.z, 35, 0.4, 0.8, 0.4, 0.25);
             overworld.playSound(null, dest.x, dest.y, dest.z, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 1.1f, 0.75f + 0.1f * indicePulso);
-            sp.sendOverlayMessage(Component.literal("🌀 ¡Desorientación espacial de Oguh (" + (indicePulso + 1) + "/4)!").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xF0ABFC).withBold(true)));
+            sp.sendOverlayMessage(Component.literal("✦ ¡Desorientación espacial de Oguh (" + (indicePulso + 1) + "/4)!").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xF0ABFC).withBold(true)));
         }
     }
 
@@ -1074,7 +1106,7 @@ public final class MomentoOguhServerManager {
                     ServerLevel sLvl = (ServerLevel) sp.level();
                     sLvl.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 0.1, sp.getZ(), 14, 0.3, 0.1, 0.3, 0.03);
                     sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.65f, 0.85f);
-                    aplicarGolpeAbisalOguh(sp, 3.0f, "§c§l🔥 ¡EL SUELO NATURAL TE QUEMA! ¡Sube a bloques procesados o barco!");
+                    aplicarGolpeAbisalOguh(sp, 3.0f, "§c§l⚠ ¡EL SUELO NATURAL TE QUEMA! ¡Sube a bloques procesados o barco!");
                 }
             }
         }
@@ -1348,7 +1380,7 @@ public final class MomentoOguhServerManager {
                     ServerLevel sLvl = (ServerLevel) sp.level();
                     sLvl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.35, 0.6, 0.35, 0.08);
                     sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.75f, 1.25f);
-                    aplicarGolpeAbisalOguh(sp, 8.0f, "§c§l💥 ¡CARNE EXPUESTA! ¡Llevar armadura equipada es letal!");
+                    aplicarGolpeAbisalOguh(sp, 8.0f, "§c§l☠ ¡CARNE EXPUESTA! ¡Llevar armadura equipada es letal!");
                 }
             }
         }
@@ -1482,7 +1514,7 @@ public final class MomentoOguhServerManager {
                     aplicarGolpeAbisalConCausa(
                             sp,
                             2.0f,
-                            "§5§l🔥 ¡FUEGO MORADO DE OGUH! ¡Sal del área quemada!",
+                            "§5§l⚠ ¡FUEGO MORADO DE OGUH! ¡Sal del área quemada!",
                             Component.literal(sp.getScoreboardName() + " se consumió en el fuego morado de Oguh")
                     );
                 }
@@ -2012,9 +2044,9 @@ public final class MomentoOguhServerManager {
                     int hp = (int) Math.ceil(portador.getHealth());
                     estado = portador.getUUID().equals(sp.getUUID())
                             ? "⚔ ¡Resiste la emboscada! (Vida: " + hp + " HP)"
-                            : "🛡 Protege a " + objNombre + " (" + hp + " HP)";
+                            : "✦ Protege a " + objNombre + " (" + hp + " HP)";
                 } else {
-                    estado = portadorFalloDisparado ? "☠ ¡El Portador ha caído!" : "🛡 Sobrevive a la marca";
+                    estado = portadorFalloDisparado ? "☠ ¡El Portador ha caído!" : "✦ Sobrevive a la marca";
                 }
             }
             case CARNE_EXPUESTA -> {
@@ -2035,7 +2067,7 @@ public final class MomentoOguhServerManager {
                 estado = enCirculo
                         ? "☠ ¡IMPACTO INMINENTE BAJO TUS PIES!"
                         : (enFuego
-                                ? "🔥 ¡Sal del fuego morado temporal!"
+                                ? "⚠ ¡Sal del fuego morado temporal!"
                                 : "✔ Fuera de trayectoria — sigue moviéndote");
             }
             case RITUAL_DE_SILENCIO -> {

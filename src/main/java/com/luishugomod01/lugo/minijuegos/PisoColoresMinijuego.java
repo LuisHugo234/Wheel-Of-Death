@@ -137,7 +137,7 @@ public class PisoColoresMinijuego implements MinijuegoLugo {
         colocarBloqueMuro(level, maxX + 1, oy, maxZ + 1, true);
 
         this.colorAnterior = -1;
-        generarNuevoPatron(level, origen, 1);
+        generarNuevoPatron(level, origen, 1, false);
     }
 
     private void colocarBloqueMuro(ServerLevel level, int x, int oy, int z, boolean esColumna) {
@@ -150,15 +150,17 @@ public class PisoColoresMinijuego implements MinijuegoLugo {
         colocarBloque(level, new BlockPos(x, oy + 6, z), Blocks.BARRIER.defaultBlockState());
     }
 
-    private void generarNuevoPatron(ServerLevel level, BlockPos origen, int rondaActual) {
+    private void generarNuevoPatron(ServerLevel level, BlockPos origen, int rondaActual, boolean registrarComoColorRonda) {
         int siguiente = this.random.nextInt(COLOR_BLOCKS.length);
         if (siguiente == this.colorAnterior) {
             siguiente = (siguiente + 1 + this.random.nextInt(COLOR_BLOCKS.length - 1)) % COLOR_BLOCKS.length;
         }
         this.colorObjetivo = siguiente;
-        this.colorAnterior = siguiente;
+        if (registrarComoColorRonda) {
+            this.colorAnterior = siguiente;
+        }
 
-        int minimoGarantizado = rondaActual <= 3 ? 5 : (rondaActual <= 6 ? 4 : (rondaActual <= 8 ? 3 : 2));
+        int minimoGarantizado = rondaActual <= 3 ? 5 : (rondaActual <= 6 ? 4 : (rondaActual <= 8 ? 3 : (rondaActual <= 11 ? 2 : 1)));
 
         List<Integer> indices = new ArrayList<>(36);
         for (int i = 0; i < 36; i++) {
@@ -273,7 +275,7 @@ public class PisoColoresMinijuego implements MinijuegoLugo {
         for (ServerPlayer sp : vivos) {
             this.sobrevivientesInicioRonda.add(sp.getUUID());
         }
-        generarNuevoPatron(level, origen, this.ronda);
+        generarNuevoPatron(level, origen, this.ronda, true);
         asignarHotbarColor(vivos, this.colorObjetivo);
         this.fase = Fase.CARRERA;
         this.faseTicks = this.ronda <= RONDAS_BASE
@@ -333,34 +335,31 @@ public class PisoColoresMinijuego implements MinijuegoLugo {
                     manejarCeroVivos(server, level, origen);
                     return;
                 }
-                boolean finPorCupo = this.inicialJugadores >= 3 && restantes.size() <= this.cupoGanadores;
-                boolean finPorRondas = this.inicialJugadores <= 2 && this.ronda >= RONDAS_BASE;
-                if (finPorCupo || finPorRondas) {
+                boolean finPorSuperviviente = this.inicialJugadores >= 2 && restantes.size() == 1;
+                boolean finPorRondas = this.inicialJugadores == 1 && this.ronda >= RONDAS_BASE;
+                if (finPorSuperviviente || finPorRondas) {
                     limpiarHotbar(restantes);
-                    List<UUID> ganadores = new ArrayList<>();
-                    for (ServerPlayer sp : restantes) {
-                        ganadores.add(sp.getUUID());
-                    }
-                    MomentoLugoServerManager.finalizarConGanadores(server, ganadores);
+                    List<UUID> ganadores = List.of(restantes.getFirst().getUUID());
+                    MomentoLugoServerManager.finalizarConGanadores(server, ganadores, true);
                     return;
                 }
                 this.ronda++;
                 this.fase = Fase.PAUSA;
                 this.faseTicks = TICKS_PAUSA;
                 limpiarHotbar(restantes);
-                generarNuevoPatron(level, origen, this.ronda);
+                generarNuevoPatron(level, origen, this.ronda, false);
                 MomentoLugoServerManager.reproducirSonidoGlobal(server, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.85F, 1.15F);
             }
         }
     }
 
     private void manejarCeroVivos(MinecraftServer server, ServerLevel level, BlockPos origen) {
-        if (this.inicialJugadores <= 2) {
+        if (this.inicialJugadores <= 1) {
             MomentoLugoServerManager.finalizarSinGanadores(server);
             return;
         }
         if (!this.sobrevivientesInicioRonda.isEmpty()) {
-            generarNuevoPatron(level, origen, this.ronda);
+            generarNuevoPatron(level, origen, this.ronda, false);
             MomentoLugoServerManager.broadcast(server, "§e§l¡EMPATE TOTAL! §7Repitiendo ronda...");
             MomentoLugoServerManager.revivirEmpateRonda(server, this.sobrevivientesInicioRonda, level, origen);
             List<ServerPlayer> revividos = MomentoLugoServerManager.getParticipantesVivos(server);
