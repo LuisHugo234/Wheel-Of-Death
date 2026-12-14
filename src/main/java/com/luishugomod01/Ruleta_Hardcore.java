@@ -26,6 +26,7 @@ import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
 import com.luishugomod01.network.GuardarConfigAdminPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
@@ -338,6 +339,12 @@ public class Ruleta_Hardcore implements ModInitializer {
             BuiltInRegistries.SOUND_EVENT,
             Identifier.fromNamespaceAndPath(MOD_ID, "entity.hombre_roca.ambient"),
             SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD_ID, "entity.hombre_roca.ambient"))
+    );
+
+    public static final SoundEvent SONIDO_MOMENTO_LUGO_ANUNCIO = Registry.register(
+            BuiltInRegistries.SOUND_EVENT,
+            Identifier.fromNamespaceAndPath(MOD_ID, "momento_lugo_anuncio"),
+            SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD_ID, "momento_lugo_anuncio"))
     );
 
     public static final ResourceKey<EntityType<?>> HOMBRE_ROCA_KEY = ResourceKey.create(
@@ -1300,6 +1307,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoHudPayload.TYPE, MomentoLugoHudPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoBriefingPayload.TYPE, MomentoLugoBriefingPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MomentoLugoAnuncioPayload.TYPE, MomentoLugoAnuncioPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -10304,6 +10312,11 @@ public class Ruleta_Hardcore implements ModInitializer {
                     if (res == 2) {
                         ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Saltando Briefing -> iniciando el minijuego..."), true);
                         MomentoLugoServerManager.forzarSaltarBriefing(srv);
+                        return 1;
+                    }
+                    if (res == 3) {
+                        ctx.getSource().sendSuccess(() -> Component.literal("§a[PermaRuleta] Saltando animación de anuncio -> abriendo convocatoria..."), true);
+                        MomentoLugoServerManager.forzarSaltarAnuncio(srv);
                         return 1;
                     }
                     if (res == -1) {

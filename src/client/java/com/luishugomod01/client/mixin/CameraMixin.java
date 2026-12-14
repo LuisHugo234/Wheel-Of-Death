@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
+import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
@@ -94,9 +95,10 @@ public abstract class CameraMixin {
             );
         }
 
-        if (RanaCamaraClientState.hasActiveRoll() || ConejismoClientState.hasActiveRoll()) {
+        if (RanaCamaraClientState.hasActiveRoll() || ConejismoClientState.hasActiveRoll() || MomentoLugoAnuncioClientManager.isWorldFilterActive()) {
             float rollDeg = RanaCamaraClientState.getInterpolatedRollDegrees(partialTick)
-                    + ConejismoClientState.getInterpolatedRollDegrees(partialTick);
+                    + ConejismoClientState.getInterpolatedRollDegrees(partialTick)
+                    + MomentoLugoAnuncioClientManager.getCameraRollDegrees();
             if (Math.abs(rollDeg) > 0.01f) {
                 this.rotation.rotateZ((float) Math.toRadians(rollDeg));
                 UP.rotate(this.rotation, this.up);
@@ -119,6 +121,13 @@ public abstract class CameraMixin {
         if (cine != null && Math.abs(cine.fovDelta()) > 0.01f) {
             float base = cir.getReturnValue();
             cir.setReturnValue(Mth.clamp(base + cine.fovDelta(), 38.0f, 110.0f));
+        }
+        if (MomentoLugoAnuncioClientManager.isActive()) {
+            float lugoDelta = MomentoLugoAnuncioClientManager.getFovDelta();
+            if (Math.abs(lugoDelta) > 0.01f) {
+                float cur = cir.getReturnValue();
+                cir.setReturnValue(Mth.clamp(cur + lugoDelta, 38.0f, 110.0f));
+            }
         }
     }
 }

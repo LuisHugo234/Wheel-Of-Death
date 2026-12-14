@@ -48,6 +48,9 @@ import com.luishugomod01.client.hombre.RocaProyectilRenderer;
 import com.luishugomod01.client.mimic.MimicModel;
 import com.luishugomod01.client.mimic.MimicRenderer;
 import com.luishugomod01.client.nigromante.NigromanteModel;
+import com.luishugomod01.client.lugo.LugoChibiScenePiPRenderer;
+import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
@@ -68,6 +71,7 @@ import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
+import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
@@ -180,6 +184,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
                 Ruleta_Hardcore.id("momento_lugo_hud"),
                 new MomentoLugoHudOverlay()
         );
+        PictureInPictureRendererRegistry.register(ctx -> new LugoChibiScenePiPRenderer());
 
         ClientPlayNetworking.registerGlobalReceiver(RitualRevivirPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
@@ -303,6 +308,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> MomentoLugoClientState.updateFromBriefingPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(MomentoLugoAnuncioPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> MomentoLugoAnuncioClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -333,6 +342,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ParasitoSculkClientState.tick(client);
             ParasitoSculkMountTracker.tick(client);
             MomentoLugoClientState.tick(client);
+            MomentoLugoAnuncioClientManager.tick(client);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -346,6 +356,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhMomentClientManager.reset();
             OguhChallengeHudOverlay.reset();
             MomentoLugoClientState.reset();
+            MomentoLugoAnuncioClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

@@ -48,5 +48,14 @@
         "attenuation_distance": 28
       }
     ]
+  },
+  "momento_lugo_anuncio": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "ruleta_hardcore:event/momento_lugo_anuncio",
+        "stream": true
+      }
+    ]
   }
 }

@@ -41,7 +41,10 @@
 		"InventoryScreenMixin",
 		"KeyboardHandlerMixin",
 		"LocalPlayerMixin",
-		"MultiPlayerGameModeMixin"
+		"MultiPlayerGameModeMixin",
+		"GuiGraphicsExtractorAccessor",
+		"PostPassMixin",
+		"HudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

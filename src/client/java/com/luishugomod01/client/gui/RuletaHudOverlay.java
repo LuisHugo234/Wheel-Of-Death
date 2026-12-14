@@ -62,9 +62,11 @@ public class RuletaHudOverlay implements HudElement {
     private static long landedTime = 0L;
     private static boolean activa = false;
     private static boolean modoDesvanecerOguh = false;
+    private static boolean modoDesvanecerLugo = false;
 
     public static void iniciarAnimacion(RuletaAnimacionPayload payload) {
         modoDesvanecerOguh = false;
+        modoDesvanecerLugo = false;
         payloadActual = payload;
         startTime = System.currentTimeMillis();
         totalDurationMs = Math.max(1000L, payload.duracionTicks() * 50L);
@@ -76,6 +78,7 @@ public class RuletaHudOverlay implements HudElement {
 
     public static void iniciarGiroDesvanecidoOguh(long duracionMs) {
         modoDesvanecerOguh = true;
+        modoDesvanecerLugo = false;
         payloadActual = new RuletaAnimacionPayload("Nivel 6", "", "", 2340.0f, (int) (duracionMs / 50L));
         startTime = System.currentTimeMillis();
         totalDurationMs = Math.max(2500L, duracionMs);
@@ -85,9 +88,51 @@ public class RuletaHudOverlay implements HudElement {
         activa = true;
     }
 
+    public static void iniciarGiroDesvanecidoLugo(long duracionMs) {
+        modoDesvanecerLugo = true;
+        modoDesvanecerOguh = false;
+        payloadActual = new RuletaAnimacionPayload("Nivel 6", "", "", 2340.0f, (int) (duracionMs / 50L));
+        startTime = System.currentTimeMillis();
+        totalDurationMs = Math.max(2500L, duracionMs);
+        lastPegIndex = -1;
+        landed = false;
+        landedTime = 0L;
+        activa = true;
+    }
+
+    public static boolean isGiroDesvanecidoLugoActivo() {
+        return activa && modoDesvanecerLugo && payloadActual != null;
+    }
+
+    public static void detenerGiroDesvanecidoLugo() {
+        if (!modoDesvanecerLugo) {
+            return;
+        }
+        activa = false;
+        modoDesvanecerLugo = false;
+        payloadActual = null;
+        landed = false;
+    }
+
+    private static final RuletaHudOverlay LUGO_FALLBACK_INSTANCE = new RuletaHudOverlay();
+
+    public static void renderizarGiroLugoSiOculto(GuiGraphicsExtractor extractor) {
+        if (!activa || !modoDesvanecerLugo || payloadActual == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long elapsed = now - startTime;
+        LUGO_FALLBACK_INSTANCE.renderizarGiroDesvanecidoOguh(extractor, mc, now, elapsed);
+    }
+
     public static void reset() {
         activa = false;
         modoDesvanecerOguh = false;
+        modoDesvanecerLugo = false;
         payloadActual = null;
         landed = false;
     }
@@ -109,7 +154,7 @@ public class RuletaHudOverlay implements HudElement {
         long now = System.currentTimeMillis();
         long elapsed = now - startTime;
 
-        if (modoDesvanecerOguh) {
+        if (modoDesvanecerOguh || modoDesvanecerLugo) {
             renderizarGiroDesvanecidoOguh(extractor, mc, now, elapsed);
             return;
         }
@@ -684,6 +729,7 @@ public class RuletaHudOverlay implements HudElement {
         if (elapsed >= totalDurationMs) {
             activa = false;
             modoDesvanecerOguh = false;
+            modoDesvanecerLugo = false;
             payloadActual = null;
             return;
         }

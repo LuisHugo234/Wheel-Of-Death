@@ -11,6 +11,7 @@ import com.luishugomod01.lugo.minijuegos.PuenteCristalMinijuego;
 import com.luishugomod01.lugo.minijuegos.ReyColinaMinijuego;
 import com.luishugomod01.lugo.minijuegos.SpleefMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
+import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
@@ -74,6 +75,7 @@ public final class MomentoLugoServerManager {
 
     public enum Estado {
         INACTIVO,
+        ANUNCIO,
         CONVOCATORIA,
         BRIEFING,
         PREPARACION,
@@ -86,6 +88,8 @@ public final class MomentoLugoServerManager {
             Ruleta_Hardcore.id("momento_lugo")
     );
 
+    private static final int TICKS_RULETA_INTRO = 100;
+    private static final int TICKS_ANUNCIO = 320;
     private static final int TICKS_CONVOCATORIA = 6000;
     private static final int TICKS_BRIEFING = 800;
     private static final int TICKS_PREPARACION = 100;
@@ -326,6 +330,16 @@ public final class MomentoLugoServerManager {
         }
     }
 
+    private static void enviarAnuncioInactivoATodos(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        MomentoLugoAnuncioPayload off = MomentoLugoAnuncioPayload.inactivo();
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, off);
+        }
+    }
+
     public static void enviarHudPersonalizado(MinecraftServer server, String subtitulo, int segRestantes, int segTotales, int acentoRgb) {
         if (server == null || estado != Estado.EJECUCION) {
             return;
@@ -349,14 +363,11 @@ public final class MomentoLugoServerManager {
             return false;
         }
         limpiarVariablesRonda();
-        estado = Estado.CONVOCATORIA;
+        estado = Estado.ANUNCIO;
         modoSorpresa = true;
         tipoSeleccionado = null;
-        faseTicks = TICKS_CONVOCATORIA;
-
-        enviarAnuncioNarrativoConvocatoria(server);
-        enviarHudConvocatoriaATodos(server);
-        reproducirSonidoGlobal(server, SoundEvents.BELL_BLOCK, 1.0F, 1.0F);
+        faseTicks = TICKS_RULETA_INTRO + TICKS_ANUNCIO;
+        enviarAnuncioInicioATodos(server);
         return true;
     }
 
@@ -368,15 +379,33 @@ public final class MomentoLugoServerManager {
             return false;
         }
         limpiarVariablesRonda();
-        estado = Estado.CONVOCATORIA;
+        estado = Estado.ANUNCIO;
         modoSorpresa = false;
         tipoSeleccionado = tipo;
-        faseTicks = TICKS_CONVOCATORIA;
+        faseTicks = TICKS_RULETA_INTRO + TICKS_ANUNCIO;
+        enviarAnuncioInicioATodos(server);
+        return true;
+    }
 
+    private static void enviarAnuncioInicioATodos(MinecraftServer server) {
+        List<UUID> pool = new ArrayList<>();
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            pool.add(sp.getUUID());
+        }
+        long seed = RANDOM.nextLong();
+        MomentoLugoAnuncioPayload payload = new MomentoLugoAnuncioPayload(true, TICKS_ANUNCIO, seed, pool);
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, payload);
+        }
+    }
+
+    private static void abrirConvocatoriaDesdeAnuncio(MinecraftServer server) {
+        enviarAnuncioInactivoATodos(server);
+        estado = Estado.CONVOCATORIA;
+        faseTicks = TICKS_CONVOCATORIA;
         enviarAnuncioNarrativoConvocatoria(server);
         enviarHudConvocatoriaATodos(server);
         reproducirSonidoGlobal(server, SoundEvents.BELL_BLOCK, 1.0F, 1.0F);
-        return true;
     }
 
     public static void enviarAnuncioNarrativoConvocatoria(MinecraftServer server) {
@@ -425,6 +454,9 @@ public final class MomentoLugoServerManager {
         if (server == null) {
             return 0;
         }
+        if (estado == Estado.ANUNCIO) {
+            return 3;
+        }
         if (estado == Estado.BRIEFING) {
             return 2;
         }
@@ -439,6 +471,14 @@ public final class MomentoLugoServerManager {
             }
         }
         return -1;
+    }
+
+    public static int forzarSaltarAnuncio(MinecraftServer server) {
+        if (server == null || estado != Estado.ANUNCIO) {
+            return 0;
+        }
+        abrirConvocatoriaDesdeAnuncio(server);
+        return 1;
     }
 
     public static int forzarInicioConvocatoria(MinecraftServer server) {
@@ -555,7 +595,9 @@ public final class MomentoLugoServerManager {
         if (server == null || estado == Estado.INACTIVO) {
             return;
         }
-        if (estado == Estado.CONVOCATORIA) {
+        if (estado == Estado.ANUNCIO) {
+            tickAnuncio(server);
+        } else if (estado == Estado.CONVOCATORIA) {
             tickConvocatoria(server);
         } else if (estado == Estado.BRIEFING) {
             tickBriefing(server);
@@ -565,6 +607,13 @@ public final class MomentoLugoServerManager {
             tickEjecucion(server);
         } else if (estado == Estado.CIERRE) {
             tickCierre(server);
+        }
+    }
+
+    private static void tickAnuncio(MinecraftServer server) {
+        faseTicks--;
+        if (faseTicks <= 0) {
+            abrirConvocatoriaDesdeAnuncio(server);
         }
     }
 
@@ -1280,6 +1329,7 @@ public final class MomentoLugoServerManager {
 
         enviarHudInactivoATodos(server);
         enviarBriefingInactivoATodos(server);
+        enviarAnuncioInactivoATodos(server);
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
 
         ServerLevel arenaLevel = obtenerArenaLevel(server);
@@ -1404,6 +1454,7 @@ public final class MomentoLugoServerManager {
             ServerPlayNetworking.send(sp, MomentoLugoHudPayload.inactivo());
         }
         ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
+        ServerPlayNetworking.send(sp, MomentoLugoAnuncioPayload.inactivo());
     }
 
     public static void onPlayerDisconnect(ServerPlayer sp, MinecraftServer server) {
