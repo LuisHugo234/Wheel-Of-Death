@@ -386,7 +386,7 @@ public final class LugoBbModel {
         float[] animRot = sampleTrack(track != null ? track.rotation : null, time, 0.0F);
         float[] animScale = sampleTrack(track != null ? track.scale : null, time, 1.0F);
 
-        float beat = animTimeSec * 2.15F;
+        float beat = MomentoLugoAnuncioClientManager.getBeatForSeconds(animTimeSec);
         float beatPhase = beat * (float) Math.PI * 2.0F;
         float swayPhase = beat * (float) Math.PI;
         float nodWave = Mth.sin(beatPhase);

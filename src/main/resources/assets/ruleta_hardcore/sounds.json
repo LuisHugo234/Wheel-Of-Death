@@ -54,6 +54,7 @@
     "sounds": [
       {
         "name": "ruleta_hardcore:event/momento_lugo_anuncio",
+        "volume": 1.0,
         "stream": true
       }
     ]

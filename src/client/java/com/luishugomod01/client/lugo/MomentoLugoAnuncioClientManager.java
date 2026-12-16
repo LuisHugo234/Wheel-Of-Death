@@ -14,7 +14,6 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -26,7 +25,12 @@ import java.util.UUID;
 
 public final class MomentoLugoAnuncioClientManager {
 
-    private static final Identifier OGG_ID = Identifier.fromNamespaceAndPath("ruleta_hardcore", "sounds/event/momento_lugo_anuncio.ogg");
+    public static final float DANCE_BPM = 128.0F;
+    public static final float VISUAL_START_SECONDS = 1.60F;
+    public static final float BEAT_OFFSET_SECONDS = 1.95F;
+    public static final float FILTER_OFF_SECONDS = 15.08F;
+    public static final float TOTAL_DURATION_SECONDS = 16.00F;
+
     private static final Identifier[] SPARKLE_TEX_IDS = new Identifier[] {
             Ruleta_Hardcore.id("momento_lugo_sparkle_1"),
             Ruleta_Hardcore.id("momento_lugo_sparkle_2"),
@@ -39,7 +43,6 @@ public final class MomentoLugoAnuncioClientManager {
     private static final Identifier WHITE_TEX_ID = Ruleta_Hardcore.id("momento_lugo_white");
     private static final Identifier POST_EFFECT_ID = Ruleta_Hardcore.id("lugo_disco");
 
-    private static final float[] MELODIA_NOTAS = new float[] { 1.0F, 1.189F, 1.335F, 1.498F, 1.782F, 1.498F, 1.335F, 1.189F };
     private static final int[] PALETA_DISCO = new int[] {
             0x00FFFF,
             0xFF00DD,
@@ -57,12 +60,6 @@ public final class MomentoLugoAnuncioClientManager {
     private static long seed = 0L;
     private static final List<PlayerSkin> SKINS_ASIGNADAS = new ArrayList<>(13);
     private static SoundInstance sonidoCustom = null;
-    private static boolean usaSonidoCustom = false;
-    private static int ultimoBeatIndex = -1;
-    private static boolean act2SoundPlayed = false;
-    private static boolean act3SoundPlayed = false;
-    private static boolean act4SoundPlayed = false;
-    private static boolean finaleSoundPlayed = false;
 
     private static boolean texturasRegistradas = false;
     private static LugoBbModel cachedBbModel = null;
@@ -142,12 +139,6 @@ public final class MomentoLugoAnuncioClientManager {
         preRuletaStartMs = System.currentTimeMillis();
         duracionMs = Math.max(1000L, payload.duracionTicks() * 50L);
         seed = payload.seed();
-        ultimoBeatIndex = -1;
-        act2SoundPlayed = false;
-        act3SoundPlayed = false;
-        act4SoundPlayed = false;
-        finaleSoundPlayed = false;
-        usaSonidoCustom = false;
         sonidoCustom = null;
 
         construirPoolSkins(mc, payload.jugadoresPool(), seed);
@@ -199,14 +190,9 @@ public final class MomentoLugoAnuncioClientManager {
                 preRuletaPending = false;
                 active = true;
                 startTimeMs = System.currentTimeMillis();
-                if (mc.getResourceManager().getResource(OGG_ID).isPresent()) {
-                    usaSonidoCustom = true;
-                    sonidoCustom = SimpleSoundInstance.forUI(Ruleta_Hardcore.SONIDO_MOMENTO_LUGO_ANUNCIO, 1.0F, 0.9F);
-                    mc.getSoundManager().play(sonidoCustom);
-                } else {
-                    usaSonidoCustom = false;
-                    sonidoCustom = null;
-                }
+                detenerSonidoActual(mc);
+                sonidoCustom = SimpleSoundInstance.forUI(Ruleta_Hardcore.SONIDO_MOMENTO_LUGO_ANUNCIO, 1.0F, 1.0F);
+                mc.getSoundManager().play(sonidoCustom);
             }
             return;
         }
@@ -216,40 +202,6 @@ public final class MomentoLugoAnuncioClientManager {
         float elapsedSec = (System.currentTimeMillis() - startTimeMs) / 1000.0F;
         if (elapsedSec >= (duracionMs / 1000.0F) + 0.25F) {
             detenerYLimpiar();
-            return;
-        }
-        if (usaSonidoCustom) {
-            return;
-        }
-
-        if (!act2SoundPlayed && elapsedSec >= 4.7F) {
-            act2SoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.15F, 0.75F));
-        }
-        if (!act3SoundPlayed && elapsedSec >= 8.0F) {
-            act3SoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.25F, 0.80F));
-        }
-        if (!act4SoundPlayed && elapsedSec >= 12.0F) {
-            act4SoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.4F, 0.85F));
-        }
-        if (!finaleSoundPlayed && elapsedSec >= 15.4F) {
-            finaleSoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.15F, 0.85F));
-        }
-
-        int beatIdx = (int) Math.floor(elapsedSec * 2.5D);
-        if (beatIdx > ultimoBeatIndex) {
-            ultimoBeatIndex = beatIdx;
-            float pitch = MELODIA_NOTAS[beatIdx % MELODIA_NOTAS.length];
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), pitch, 0.55F));
-            if (beatIdx % 2 == 0) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.75F + (beatIdx % 4 == 0 ? 0.0F : 0.25F), 0.65F));
-            }
-            if (beatIdx % 4 == 2) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), pitch * 1.25F, 0.45F));
-            }
         }
     }
 
@@ -265,8 +217,6 @@ public final class MomentoLugoAnuncioClientManager {
         RuletaHudOverlay.detenerGiroDesvanecidoLugo();
         detenerSonidoActual(Minecraft.getInstance());
         SKINS_ASIGNADAS.clear();
-        usaSonidoCustom = false;
-        ultimoBeatIndex = -1;
     }
 
     private static void detenerSonidoActual(Minecraft mc) {
@@ -292,8 +242,12 @@ public final class MomentoLugoAnuncioClientManager {
         return seed;
     }
 
+    public static float getBeatForSeconds(float elapsedSeconds) {
+        return Math.max(0.0F, elapsedSeconds - BEAT_OFFSET_SECONDS) * (DANCE_BPM / 60.0F);
+    }
+
     public static float getBeat() {
-        return getElapsedSeconds() * 2.5F;
+        return getBeatForSeconds(getElapsedSeconds());
     }
 
     public static float getBeatPulse(float beat) {
@@ -302,8 +256,11 @@ public final class MomentoLugoAnuncioClientManager {
     }
 
     public static float getGlobalEnvelope(float t, float dur) {
-        float envIn = Mth.clamp(t / 0.35F, 0.0F, 1.0F);
-        float envOut = t >= (dur - 0.9F) ? Mth.clamp((dur - t) / 0.9F, 0.0F, 1.0F) : 1.0F;
+        if (t < VISUAL_START_SECONDS) {
+            return 0.0F;
+        }
+        float envIn = Mth.clamp((t - VISUAL_START_SECONDS) / 0.18F, 0.0F, 1.0F);
+        float envOut = t >= FILTER_OFF_SECONDS ? Mth.clamp((TOTAL_DURATION_SECONDS - t) / (TOTAL_DURATION_SECONDS - FILTER_OFF_SECONDS), 0.0F, 1.0F) : 1.0F;
         return envIn * envOut;
     }
 
@@ -329,12 +286,14 @@ public final class MomentoLugoAnuncioClientManager {
             return 0.0F;
         }
         float t = getElapsedSeconds();
-        float dur = getDurationSeconds();
-        float env = getGlobalEnvelope(t, dur);
-        if (env <= 0.01F || t >= 15.4F) {
+        if (t < BEAT_OFFSET_SECONDS || t >= FILTER_OFF_SECONDS) {
             return 0.0F;
         }
-        float beat = t * 2.5F;
+        float env = getGlobalEnvelope(t, getDurationSeconds());
+        if (env <= 0.01F) {
+            return 0.0F;
+        }
+        float beat = getBeatForSeconds(t);
         float pulse = getBeatPulse(beat);
         return -4.2F * pulse * env;
     }
@@ -344,11 +303,11 @@ public final class MomentoLugoAnuncioClientManager {
             return 0.0F;
         }
         float t = getElapsedSeconds();
-        if (t < 0.0F || t >= 15.4F) {
+        if (t < VISUAL_START_SECONDS || t >= FILTER_OFF_SECONDS) {
             return 0.0F;
         }
-        float env = Mth.clamp(t / 0.35F, 0.0F, 1.0F) * Mth.clamp((15.4F - t) / 0.35F, 0.0F, 1.0F);
-        float beat = t * 2.5F;
+        float env = Mth.clamp((t - VISUAL_START_SECONDS) / 0.18F, 0.0F, 1.0F) * Mth.clamp((FILTER_OFF_SECONDS - t) / 0.35F, 0.0F, 1.0F);
+        float beat = getBeatForSeconds(t);
         return Mth.sin(beat * (float) Math.PI * 0.5F) * 1.6F * env;
     }
 
@@ -357,7 +316,7 @@ public final class MomentoLugoAnuncioClientManager {
             return false;
         }
         float t = getElapsedSeconds();
-        return t >= 0.0F && t < 15.4F;
+        return t >= VISUAL_START_SECONDS && t < FILTER_OFF_SECONDS;
     }
 
     public static Identifier getActivePostEffectId() {
@@ -369,7 +328,9 @@ public final class MomentoLugoAnuncioClientManager {
             return 0.0F;
         }
         float t = getElapsedSeconds();
-        return (float) (((t * 0.62D) + Math.sin(t * 2.5D * Math.PI) * 0.04D) % 1.0D);
+        float visT = Math.max(0.0F, t - VISUAL_START_SECONDS);
+        float beat = getBeatForSeconds(t);
+        return (float) (((visT * 0.62D) + Math.sin(beat * Math.PI) * 0.04D) % 1.0D);
     }
 
     public static float getWorldFilterIntensity() {
@@ -377,7 +338,7 @@ public final class MomentoLugoAnuncioClientManager {
             return 0.0F;
         }
         float t = getElapsedSeconds();
-        return Mth.clamp(t / 0.30F, 0.0F, 1.0F);
+        return Mth.clamp((t - VISUAL_START_SECONDS) / 0.14F, 0.0F, 1.0F);
     }
 
     public static float getWorldFilterBeatPulse() {
@@ -385,7 +346,11 @@ public final class MomentoLugoAnuncioClientManager {
         if (intensity <= 0.001F) {
             return 0.0F;
         }
-        return getBeatPulse(getElapsedSeconds() * 2.5F) * intensity;
+        float t = getElapsedSeconds();
+        if (t < BEAT_OFFSET_SECONDS) {
+            return 0.0F;
+        }
+        return getBeatPulse(getBeatForSeconds(t)) * intensity;
     }
 
     public static int getSyncedDiscoRgb(float hueOffset) {

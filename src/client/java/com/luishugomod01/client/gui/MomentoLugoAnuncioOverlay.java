@@ -38,7 +38,7 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
         int sh = mc.getWindow().getGuiScaledHeight();
         float t = MomentoLugoAnuncioClientManager.getElapsedSeconds();
         float dur = MomentoLugoAnuncioClientManager.getDurationSeconds();
-        if (t < 0.0F || t > dur + 0.1F) {
+        if (t < MomentoLugoAnuncioClientManager.VISUAL_START_SECONDS || t > dur + 0.1F) {
             return;
         }
 
@@ -47,20 +47,18 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
             dibujarDestellosAmbientales(extractor, sw, sh, t, MomentoLugoAnuncioClientManager.getSeed(), filterIntensity);
         }
 
-        if (t < 0.7F) {
-            return;
-        }
-
-        float beat = t * 2.15F;
-        float pulse = MomentoLugoAnuncioClientManager.getBeatPulse(beat);
+        float beat = MomentoLugoAnuncioClientManager.getBeatForSeconds(t);
+        float pulse = t >= MomentoLugoAnuncioClientManager.BEAT_OFFSET_SECONDS
+                ? MomentoLugoAnuncioClientManager.getBeatPulse(beat)
+                : 0.0F;
 
         List<LugoChibiScenePiPRenderState.ChibiDrawEntry> entries = new ArrayList<>(8);
 
-        if (t < 4.7F) {
+        if (t < 5.70F) {
             renderActo1(sw, sh, t, pulse, entries);
-        } else if (t < 8.0F) {
+        } else if (t < 9.45F) {
             renderActo2(sw, sh, t, pulse, entries);
-        } else if (t < 12.0F) {
+        } else if (t < 13.20F) {
             renderActo3(sw, sh, t, pulse, entries);
         } else {
             renderActo4(sw, sh, t, dur, pulse, entries);
@@ -87,8 +85,8 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
             float pulse,
             List<LugoChibiScenePiPRenderState.ChibiDrawEntry> entries
     ) {
-        float enter = easeOutBack(Mth.clamp((t - 0.7F) / 0.28F, 0.0F, 1.0F));
-        float exit = t >= 4.45F ? easeInCubic(Mth.clamp((t - 4.45F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
+        float enter = easeOutBack(Mth.clamp((t - 1.60F) / 0.26F, 0.0F, 1.0F));
+        float exit = t >= 5.45F ? easeInCubic(Mth.clamp((t - 5.45F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
         if (enter <= 0.01F || exit >= 0.99F) {
             return;
         }
@@ -109,8 +107,8 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
             float pulse,
             List<LugoChibiScenePiPRenderState.ChibiDrawEntry> entries
     ) {
-        float enter = easeOutBack(Mth.clamp((t - 4.7F) / 0.28F, 0.0F, 1.0F));
-        float exit = t >= 7.75F ? easeInCubic(Mth.clamp((t - 7.75F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
+        float enter = easeOutBack(Mth.clamp((t - 5.70F) / 0.26F, 0.0F, 1.0F));
+        float exit = t >= 9.20F ? easeInCubic(Mth.clamp((t - 9.20F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
         float prog = enter * (1.0F - exit);
         if (prog <= 0.01F) {
             return;
@@ -140,8 +138,8 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
             float pulse,
             List<LugoChibiScenePiPRenderState.ChibiDrawEntry> entries
     ) {
-        float enter = easeOutBack(Mth.clamp((t - 8.0F) / 0.28F, 0.0F, 1.0F));
-        float exit = t >= 11.75F ? easeInCubic(Mth.clamp((t - 11.75F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
+        float enter = easeOutBack(Mth.clamp((t - 9.45F) / 0.26F, 0.0F, 1.0F));
+        float exit = t >= 12.95F ? easeInCubic(Mth.clamp((t - 12.95F) / 0.25F, 0.0F, 1.0F)) : 0.0F;
         float prog = enter * (1.0F - exit);
         if (prog <= 0.01F) {
             return;
@@ -173,8 +171,8 @@ public class MomentoLugoAnuncioOverlay implements HudElement {
             float pulse,
             List<LugoChibiScenePiPRenderState.ChibiDrawEntry> entries
     ) {
-        float enter = easeOutBack(Mth.clamp((t - 12.0F) / 0.28F, 0.0F, 1.0F));
-        float exitStart = 15.4F;
+        float enter = easeOutBack(Mth.clamp((t - 13.20F) / 0.26F, 0.0F, 1.0F));
+        float exitStart = MomentoLugoAnuncioClientManager.FILTER_OFF_SECONDS;
         float exitSpan = Math.max(0.25F, dur - exitStart);
         float exit = t >= exitStart ? easeInCubic(Mth.clamp((t - exitStart) / exitSpan, 0.0F, 1.0F)) : 0.0F;
         float prog = enter * (1.0F - exit);
