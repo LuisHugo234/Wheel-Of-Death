@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -34,6 +36,21 @@ public interface MinijuegoLugo {
         return 0.0F;
     }
 
+    default float getSpawnYawInicial(int indiceJugador, int totalJugadores) {
+        return getSpawnYawInicial();
+    }
+
+    default void prepararAntesDeSpawn(MinecraftServer server, List<ServerPlayer> participantes) {
+    }
+
+    default Vec3 getSpawnInicial(ServerPlayer player, BlockPos origen, int indiceJugador, int totalJugadores) {
+        return getSpawnInicial(origen, indiceJugador, totalJugadores);
+    }
+
+    default float getSpawnYawInicial(ServerPlayer player) {
+        return getSpawnYawInicial();
+    }
+
     default void tickPreparacion(MinecraftServer server, ServerLevel level, BlockPos origen) {
     }
 
@@ -54,5 +71,22 @@ public interface MinijuegoLugo {
     }
 
     default void alImpactarBolaNieveJugador(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer lanzador, ServerPlayer victima, Vec3 velocidadProyectil) {
+    }
+
+    default boolean permiteConstruirEnArena(ServerPlayer player, BlockPos pos) {
+        return false;
+    }
+
+    default boolean permiteRomperEnArena(ServerPlayer player, BlockPos pos, BlockState state) {
+        return false;
+    }
+
+    default void alColocarBloque(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, BlockPos pos, BlockState state) {
+    }
+
+    default void alUsarItem(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, InteractionHand hand, ItemStack stack) {
+    }
+
+    default void alInteractuarBloque(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, BlockPos pos, BlockState state) {
     }
 }

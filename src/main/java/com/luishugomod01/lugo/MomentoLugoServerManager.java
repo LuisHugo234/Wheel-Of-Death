@@ -2,6 +2,7 @@ package com.luishugomod01.lugo;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.lugo.minijuegos.AscensoLavaMinijuego;
+import com.luishugomod01.lugo.minijuegos.BombLobbersMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
 import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
@@ -38,6 +39,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -61,6 +63,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -109,6 +112,7 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.PAPA_CALIENTE, PapaCalienteMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.SPLEEF, SpleefMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.REY_COLINA, ReyColinaMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.GUERRA_BOMBAS, BombLobbersMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -118,6 +122,7 @@ public final class MomentoLugoServerManager {
     private static int faseTicks = 0;
     private static int cupoGanadores = 1;
     private static boolean cierreConGanadores = false;
+    private static boolean cierrePorEquipo = false;
     private static final List<UUID> CIERRE_GANADORES = new ArrayList<>();
     private static final Set<UUID> INSCRITOS = new LinkedHashSet<>();
     private static final Set<UUID> ESPECTADORES_PREINSCRITOS = new LinkedHashSet<>();
@@ -990,13 +995,14 @@ public final class MomentoLugoServerManager {
 
         ServerLevel arenaLevel = obtenerArenaLevel(server);
         BlockPos origen = obtenerArenaOrigen(server);
-        float spawnYaw = minijuegoActivo.getSpawnYawInicial();
+        minijuegoActivo.prepararAntesDeSpawn(server, vivos);
         int totalVivos = vivos.size();
         for (int i = 0; i < totalVivos; i++) {
             ServerPlayer sp = vivos.get(i);
             sp.setDeltaMovement(Vec3.ZERO);
             sp.fallDistance = 0.0F;
-            Vec3 spawnPos = minijuegoActivo.getSpawnInicial(origen, i, totalVivos);
+            Vec3 spawnPos = minijuegoActivo.getSpawnInicial(sp, origen, i, totalVivos);
+            float spawnYaw = minijuegoActivo.getSpawnYawInicial(i, totalVivos);
             sp.teleportTo(arenaLevel, spawnPos.x, spawnPos.y, spawnPos.z,
                     Set.of(), spawnYaw, 0.0F, true);
         }
@@ -1123,6 +1129,73 @@ public final class MomentoLugoServerManager {
         minijuegoActivo.alRomperBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
     }
 
+    public static void manejarColocarBloque(MinecraftServer server, ServerPlayer sp, BlockPos pos, BlockState state) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null || state == null) {
+            return;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alColocarBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
+    }
+
+    public static void manejarUsarItem(MinecraftServer server, ServerPlayer sp, InteractionHand hand, ItemStack stack) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || hand == null || stack == null) {
+            return;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alUsarItem(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, hand, stack);
+    }
+
+    public static void manejarInteractuarBloque(MinecraftServer server, ServerPlayer sp, BlockPos pos, BlockState state) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null || state == null) {
+            return;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alInteractuarBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
+    }
+
+    public static boolean puedeConstruirParticipante(ServerPlayer sp, BlockPos pos) {
+        if (estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null) {
+            return false;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return false;
+        }
+        return minijuegoActivo.permiteConstruirEnArena(sp, pos);
+    }
+
+    public static boolean puedeRomperParticipante(ServerPlayer sp, BlockPos pos, BlockState state) {
+        if (estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null || state == null) {
+            return false;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return false;
+        }
+        return minijuegoActivo.permiteRomperEnArena(sp, pos, state);
+    }
+
+    public static List<List<ServerPlayer>> dividirEnDosEquipos(List<ServerPlayer> participantes) {
+        List<ServerPlayer> mezclados = new ArrayList<>();
+        if (participantes != null) {
+            for (ServerPlayer sp : participantes) {
+                if (sp != null && !sp.hasDisconnected()) {
+                    mezclados.add(sp);
+                }
+            }
+        }
+        Collections.shuffle(mezclados);
+        int mitad = mezclados.size() / 2;
+        return List.of(
+                new ArrayList<>(mezclados.subList(0, mitad)),
+                new ArrayList<>(mezclados.subList(mitad, mezclados.size()))
+        );
+    }
+
     public static void manejarImpactoBolaNieveBloque(MinecraftServer server, ServerLevel level, ServerPlayer lanzador, BlockPos pos, BlockState state) {
         if (server == null || level == null || estado != Estado.EJECUCION || minijuegoActivo == null || pos == null || state == null) {
             return;
@@ -1215,6 +1288,7 @@ public final class MomentoLugoServerManager {
         server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
 
         cierreConGanadores = false;
+        cierrePorEquipo = false;
         CIERRE_GANADORES.clear();
         enviarTituloGlobal(server, "§c§lSIN GANADORES", "§7Nadie sobrevivió a la prueba", 4, 46, 10);
         reproducirSonidoGlobal(server, SoundEvents.WITHER_DEATH, 0.55F, 0.85F);
@@ -1306,10 +1380,77 @@ public final class MomentoLugoServerManager {
         }
 
         cierreConGanadores = true;
+        cierrePorEquipo = false;
         estado = Estado.CIERRE;
         faseTicks = TICKS_CIERRE;
         enviarHudParticipantesYEspectadores(server, new MomentoLugoHudPayload(
                 true, 4, obtenerTituloHud(), "¡Podio definido!", 3, 3, PARTICIPANTES_VIVOS.size(), obtenerMaxCupoActual(), 0xF5B82E
+        ));
+    }
+
+    public static void finalizarConEquipoGanador(MinecraftServer server, String nombreEquipo, int colorEquipoRgb, List<UUID> ganadoresEquipo) {
+        if (server == null || estado == Estado.INACTIVO || estado == Estado.CIERRE) {
+            return;
+        }
+        limpiarActionBarParticipantesYEspectadores(server);
+
+        List<UUID> equipoFinal = new ArrayList<>();
+        Set<UUID> usados = new HashSet<>();
+        if (ganadoresEquipo != null) {
+            for (UUID id : ganadoresEquipo) {
+                if (id != null && usados.add(id)) {
+                    equipoFinal.add(id);
+                }
+            }
+        }
+        if (equipoFinal.isEmpty()) {
+            finalizarSinGanadores(server);
+            return;
+        }
+
+        CIERRE_GANADORES.clear();
+        CIERRE_GANADORES.addAll(equipoFinal);
+        String equipoTexto = (nombreEquipo == null || nombreEquipo.isBlank()) ? "EQUIPO GANADOR" : nombreEquipo;
+
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.literal("✦ MOMENTO LUGO — EQUIPO GANADOR: " + equipoTexto)
+                        .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(colorEquipoRgb))),
+                false
+        );
+        for (UUID ganadorId : CIERRE_GANADORES) {
+            ServerPlayer gp = server.getPlayerList().getPlayer(ganadorId);
+            String nombre = gp != null ? gp.getScoreboardName() : ganadorId.toString();
+            broadcast(server, "  §6★ §8— §e" + nombre);
+        }
+        server.getPlayerList().broadcastSystemMessage(Component.empty(), false);
+
+        reproducirSonidoGlobal(server, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9F, 1.0F);
+
+        for (UUID uuid : PARTICIPANTES_TOTALES) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
+            if (sp == null) {
+                continue;
+            }
+            if (CIERRE_GANADORES.contains(uuid)) {
+                enviarTitulo(sp, "§6§l¡VICTORIA!", "§e" + equipoTexto + " — Premio de equipo", 4, 46, 10);
+            } else {
+                enviarTitulo(sp, "§c§lFIN DEL EVENTO", "§7Ganó " + equipoTexto, 4, 46, 10);
+            }
+        }
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (!PARTICIPANTES_TOTALES.contains(sp.getUUID())
+                    && ControlledSpectatorServerManager.estaEspecteandoMomentoLugo(sp.getUUID())) {
+                enviarTitulo(sp, "§6§l¡FIN DEL EVENTO!", "§eGanó " + equipoTexto, 4, 46, 10);
+            }
+        }
+
+        cierreConGanadores = true;
+        cierrePorEquipo = true;
+        estado = Estado.CIERRE;
+        faseTicks = TICKS_CIERRE;
+        enviarHudParticipantesYEspectadores(server, new MomentoLugoHudPayload(
+                true, 4, obtenerTituloHud(), "¡Ganó " + equipoTexto + "!", 3, 3, PARTICIPANTES_VIVOS.size(), obtenerMaxCupoActual(), colorEquipoRgb
         ));
     }
 
@@ -1318,6 +1459,7 @@ public final class MomentoLugoServerManager {
             return;
         }
         cierreConGanadores = false;
+        cierrePorEquipo = false;
         CIERRE_GANADORES.clear();
         broadcast(server, "§e[Momento Lugo] Evento detenido. Restaurando participantes de forma segura...");
         cerrarEventoYRestaurar(server);
@@ -1325,6 +1467,7 @@ public final class MomentoLugoServerManager {
 
     private static void cerrarEventoYRestaurar(MinecraftServer server) {
         boolean entregarPremios = cierreConGanadores && !CIERRE_GANADORES.isEmpty();
+        boolean premiarComoEquipo = cierrePorEquipo;
         List<UUID> ganadoresParaPremiar = entregarPremios ? new ArrayList<>(CIERRE_GANADORES) : List.of();
 
         enviarHudInactivoATodos(server);
@@ -1356,7 +1499,7 @@ public final class MomentoLugoServerManager {
 
         if (entregarPremios) {
             for (int i = 0; i < ganadoresParaPremiar.size(); i++) {
-                MomentoLugoSavedData.encolarPremio(server, ganadoresParaPremiar.get(i), i + 1);
+                MomentoLugoSavedData.encolarPremio(server, ganadoresParaPremiar.get(i), premiarComoEquipo ? 1 : i + 1);
             }
             MutableComponent btnReclamar = Component.literal("§6§l[★ RECLAMAR PREMIO]")
                     .withStyle(style -> style
@@ -1483,6 +1626,7 @@ public final class MomentoLugoServerManager {
         faseTicks = 0;
         cupoGanadores = 1;
         cierreConGanadores = false;
+        cierrePorEquipo = false;
         CIERRE_GANADORES.clear();
         INSCRITOS.clear();
         ESPECTADORES_PREINSCRITOS.clear();

@@ -47,6 +47,19 @@ public class MomentoLugoHudOverlay implements HudElement {
             extractor.text(mc.font, comp, x, y, 0xFFFFFFFF, true);
             return;
         }
+        if (data != null && data.active() && data.fase() == 3) {
+            int y = topHeartsY + heartsBlockH + 6;
+            int seg = Math.max(0, data.segundosRestantes());
+            String colorTiempo = seg <= 10 ? "§c§l" : "§e§l";
+            String titulo = (data.titulo() != null && !data.titulo().isBlank()) ? data.titulo() : "Momento Lugo";
+            Component topComp = Component.literal("§6§l" + titulo + " §8| " + colorTiempo + String.format("%02d:%02d", seg / 60, seg % 60));
+            extractor.text(mc.font, topComp, sw / 2 - mc.font.width(topComp) / 2, y, 0xFFFFFFFF, true);
+            if (data.subtitulo() != null && !data.subtitulo().isBlank()) {
+                Component subComp = Component.literal(data.subtitulo());
+                extractor.text(mc.font, subComp, sw / 2 - mc.font.width(subComp) / 2, y + 11, 0xFFFFFFFF, true);
+            }
+            return;
+        }
 
         MomentoLugoBriefingPayload briefing = MomentoLugoClientState.getBriefingPayload();
         if (briefing == null || !briefing.active()) {

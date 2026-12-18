@@ -1881,6 +1881,9 @@ public class Ruleta_Hardcore implements ModInitializer {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 ItemStack held = sp.getItemInHand(hand);
+                if (MomentoLugoServerManager.isEnJuego() && world instanceof ServerLevel serverLevel) {
+                    MomentoLugoServerManager.manejarUsarItem(serverLevel.getServer(), sp, hand, held);
+                }
                 if (tieneEscudoBloqueadoBleaze(sp) && esEscudo(held)) {
                     int rem = getTicksBloqueoEscudoBleaze(sp.getUUID());
                     aplicarCooldownEscudoBleaze(sp, rem);
@@ -1982,6 +1985,12 @@ public class Ruleta_Hardcore implements ModInitializer {
             if (!world.isClientSide() && MomentoLugoServerManager.estaEnBriefing(player.getUUID())) {
                 return InteractionResult.FAIL;
             }
+            if (!world.isClientSide() && MomentoLugoServerManager.isEnJuego() && player instanceof ServerPlayer sp && world instanceof ServerLevel serverLevel) {
+                MomentoLugoServerManager.manejarInteractuarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
+                if (sp.getItemInHand(hand).getItem() instanceof BlockItem bi && MomentoLugoServerManager.puedeConstruirParticipante(sp, hitResult.getBlockPos().relative(hitResult.getDirection()))) {
+                    MomentoLugoServerManager.manejarColocarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos().relative(hitResult.getDirection()), bi.getBlock().defaultBlockState());
+                }
+            }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 MomentoOguhServerManager.registrarRuidoUsarBloque(sp, hand, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
             }
@@ -2010,6 +2019,15 @@ public class Ruleta_Hardcore implements ModInitializer {
         });
 
         // ¡Apocalipsis Minecraft !!!! (Nivel 6) y Creepers Escondidos (Nivel 5) al picar bloques
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClientSide() && MomentoLugoServerManager.isEnJuego() && player instanceof ServerPlayer sp
+                    && sp.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL
+                    && MomentoLugoServerManager.esParticipanteVivo(sp.getUUID())) {
+                return MomentoLugoServerManager.puedeRomperParticipante(sp, pos, state);
+            }
+            return true;
+        });
+
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
                 if (player instanceof ServerPlayer sp) {

@@ -87,6 +87,14 @@ public enum TipoMomentoLugo {
                     "Empuja rivales al vacío con la Vara del Rey (sin daño real).",
                     "Si caes al vacío no mueres: reapareces tras 3 segundos.",
                     "Gana quien llegue a 30 pts o lidere al acabar 90s (Gol de Oro en empate)."
+            )),
+    GUERRA_BOMBAS("guerra_bombas", "Guerra de Bombas", 1, 20, 2, true,
+            "Destruye la isla rival lanzando bombas TNT y derriba al equipo contrario.",
+            List.of(
+                    "Divididos en Equipo Rojo y Equipo Azul sobre dos fortalezas flotantes.",
+                    "Usa clic derecho con tu TNT para lanzar bombas (recarga automática hasta 3).",
+                    "Las explosiones abren cráteres y empujan únicamente a la isla y equipo rival.",
+                    "Gana el último equipo en pie o quien tenga más sobrevivientes al acabar 90s."
             ));
 
     private final String id;
