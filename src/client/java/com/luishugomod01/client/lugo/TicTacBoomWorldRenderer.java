@@ -42,7 +42,7 @@ public final class TicTacBoomWorldRenderer {
     private static final Identifier EYES_TEX = Identifier.fromNamespaceAndPath("ruleta_hardcore", "textures/entity/tic_tac_boom_bomba_ojos.png");
     private static final Identifier WHITE_TEX = Identifier.withDefaultNamespace("textures/block/white_concrete.png");
 
-    private static final int[] CONSOLE_COLORS = new int[] { 0xE53935, 0x29B6F6, 0xF2C924, 0x66BB6A, 0xAB47BC };
+    private static final int[] CONSOLE_COLORS = new int[] { 0xE53935, 0x29B6F6, 0xF5F7FA, 0x66BB6A, 0xAB47BC };
     private static final int[] DETONADOR_X = new int[] { -4, -2, 0, 2, 4 };
 
     private enum FaceDir {
@@ -301,7 +301,7 @@ public final class TicTacBoomWorldRenderer {
                 int durMs = Math.max(1, p.duracionEstadoMs());
                 long remainMs = Math.max(0L, durMs - elapsed);
                 boolean hitstop = remainMs <= 150L;
-                float s = hitstop ? 1.40F : Mth.lerp(progress * progress, 1.0F, 1.40F);
+                float s = hitstop ? 1.35F : Mth.lerp(progress * progress, 1.0F, 1.35F);
                 scaleX = s;
                 scaleY = s;
                 scaleZ = s;
@@ -369,14 +369,14 @@ public final class TicTacBoomWorldRenderer {
             }
         }
 
-        float sparkPulse = 0.22F + 0.08F * Mth.sin(elapsed * 0.032F);
+        float sparkPulse = 0.08F + 0.03F * Mth.sin(elapsed * 0.038F);
         poseStack.pushPose();
-        poseStack.translate(0.14F, 1.24F, 0.0F);
-        poseStack.rotateDegrees(Axis.ZP, fuseSwayDeg);
+        poseStack.translate(0.21F, 1.14F, 0.0F);
+        poseStack.rotateDegrees(Axis.ZP, fuseSwayDeg * 0.35F);
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
             Matrix4f mat = pose.pose();
-            drawGlowBox(vc, mat, -sparkPulse, -sparkPulse, -sparkPulse, sparkPulse, sparkPulse, sparkPulse, 1.0F, 0.78F, 0.18F, 0.96F);
-            float core = sparkPulse * 0.52F;
+            drawGlowBox(vc, mat, -sparkPulse, -sparkPulse, -sparkPulse, sparkPulse, sparkPulse, sparkPulse, 1.0F, 0.78F, 0.18F, 0.92F);
+            float core = sparkPulse * 0.50F;
             drawGlowBox(vc, mat, -core, -core, -core, core, core, core, 1.0F, 1.0F, 0.92F, 1.0F);
         });
         poseStack.popPose();

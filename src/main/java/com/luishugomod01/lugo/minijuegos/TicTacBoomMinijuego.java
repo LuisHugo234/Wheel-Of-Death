@@ -42,9 +42,9 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
     private static final int SEPARACION_SALAS = 32;
     private static final int[] OFFSETS_SALA_X = new int[] { 0, SEPARACION_SALAS, -SEPARACION_SALAS, SEPARACION_SALAS * 2 };
     private static final int[] DETONADOR_X = new int[] { -4, -2, 0, 2, 4 };
-    private static final int[] COLORES_RGB = new int[] { 0xE53935, 0x29B6F6, 0xF2C924, 0x66BB6A, 0xAB47BC };
-    private static final String[] NOMBRES_COLOR = new String[] { "Rojo", "Celeste", "Amarillo", "Verde Lima", "Morado" };
-    private static final String[] CODIGOS_COLOR = new String[] { "§c", "§b", "§e", "§a", "§5" };
+    private static final int[] COLORES_RGB = new int[] { 0xE53935, 0x29B6F6, 0xF5F7FA, 0x66BB6A, 0xAB47BC };
+    private static final String[] NOMBRES_COLOR = new String[] { "Rojo", "Celeste", "Blanco", "Verde Lima", "Morado" };
+    private static final String[] CODIGOS_COLOR = new String[] { "§c", "§b", "§f", "§a", "§5" };
 
     private static final int TICKS_RECONSTRUYENDO = 30;
     private static final int TICKS_ELECCION_NORMAL = 240;
@@ -178,7 +178,7 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
         return switch (idx) {
             case 0 -> Blocks.CONCRETE.red();
             case 1 -> Blocks.CONCRETE.lightBlue();
-            case 2 -> Blocks.CONCRETE.yellow();
+            case 2 -> Blocks.CONCRETE.white();
             case 3 -> Blocks.CONCRETE.lime();
             default -> Blocks.CONCRETE.purple();
         };
@@ -876,6 +876,7 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
         }
         sala.elegidoIndex = idx;
         sala.detonadorDisponible[idx] = false;
+        sala.ultimoHoverIndex = -1;
         sala.fase = FaseSala.CHISPA_CABLE;
         sala.ticksFase = TICKS_CHISPA_CABLE;
         sala.maxTicksFase = TICKS_CHISPA_CABLE;
@@ -1025,11 +1026,14 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
                     if (sp == null) {
                         continue;
                     }
+                    int hover = sala.ultimoHoverIndex;
+                    boolean hoverValido = hover >= 0 && hover < sala.cantidadDetonadores
+                            && sala.detonadorHabilitado[hover] && sala.detonadorDisponible[hover];
                     String msg = switch (sala.fase) {
                         case RECONSTRUYENDO -> "§ePreparando turno de §f" + nombreTurno + "...";
                         case ELECCION -> uuid.equals(sala.jugadorEnTurno)
-                                ? (sala.ultimoHoverIndex >= 0
-                                        ? "§e§l¡TU TURNO! §fClic para activar " + CODIGOS_COLOR[sala.ultimoHoverIndex] + NOMBRES_COLOR[sala.ultimoHoverIndex] + " §c(" + seg + "s)"
+                                ? (hoverValido
+                                        ? "§e§l¡TU TURNO! §fClic para activar " + CODIGOS_COLOR[hover] + NOMBRES_COLOR[hover] + " §c(" + seg + "s)"
                                         : "§e§l¡TU TURNO! §fClic izq. o der. en un color §c(" + seg + "s)")
                                 : "§7Turno de §f" + nombreTurno + " §8| §7Consolas: §e" + restantes;
                         case PAUSA_MORTAL -> "§7...";
