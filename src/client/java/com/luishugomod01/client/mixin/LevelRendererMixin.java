@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.lugo.TicTacBoomWorldRenderer;
 import com.luishugomod01.client.oguh.OguhExtraWorldRenderer;
 import com.luishugomod01.client.oguh.OguhMomentWorldRenderer;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
@@ -34,5 +35,6 @@ public abstract class LevelRendererMixin {
         OguhExtraWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         GroundShockwaveWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         ReflectShieldWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        TicTacBoomWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
     }
 }

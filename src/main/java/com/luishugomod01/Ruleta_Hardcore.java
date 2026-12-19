@@ -29,6 +29,7 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
+import com.luishugomod01.network.TicTacBoomSyncPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
@@ -75,6 +76,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -1308,6 +1310,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoHudPayload.TYPE, MomentoLugoHudPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoBriefingPayload.TYPE, MomentoLugoBriefingPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoAnuncioPayload.TYPE, MomentoLugoAnuncioPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TicTacBoomSyncPayload.TYPE, TicTacBoomSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1981,6 +1984,16 @@ public class Ruleta_Hardcore implements ModInitializer {
         });
 
         // Muerte Instantánea (Nivel 3) y desestabilización de Mega Hoglin (Nivel 5)
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
+            if (!world.isClientSide() && MomentoLugoServerManager.isEnJuego() && player instanceof ServerPlayer sp && world instanceof ServerLevel serverLevel) {
+                MomentoLugoServerManager.manejarAtacarEnArena(serverLevel.getServer(), sp, pos);
+                if (!MomentoLugoServerManager.puedeRomperParticipante(sp, pos, world.getBlockState(pos))) {
+                    return InteractionResult.FAIL;
+                }
+            }
+            return InteractionResult.PASS;
+        });
+
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (!world.isClientSide() && MomentoLugoServerManager.estaEnBriefing(player.getUUID())) {
                 return InteractionResult.FAIL;
@@ -1989,6 +2002,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 MomentoLugoServerManager.manejarInteractuarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
                 if (sp.getItemInHand(hand).getItem() instanceof BlockItem bi && MomentoLugoServerManager.puedeConstruirParticipante(sp, hitResult.getBlockPos().relative(hitResult.getDirection()))) {
                     MomentoLugoServerManager.manejarColocarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos().relative(hitResult.getDirection()), bi.getBlock().defaultBlockState());
+                } else {
+                    return InteractionResult.SUCCESS;
                 }
             }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {

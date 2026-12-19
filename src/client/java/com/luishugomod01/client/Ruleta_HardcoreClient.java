@@ -52,6 +52,7 @@ import com.luishugomod01.client.lugo.LugoChibiScenePiPRenderer;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
+import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
@@ -74,6 +75,7 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
+import com.luishugomod01.network.TicTacBoomSyncPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.MuerteFantasmaPayload;
@@ -310,6 +312,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(MomentoLugoAnuncioPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> MomentoLugoAnuncioClientManager.updateFromPayload(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(TicTacBoomSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> TicTacBoomClientManager.updateFromPayload(payload));
         });
 
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {

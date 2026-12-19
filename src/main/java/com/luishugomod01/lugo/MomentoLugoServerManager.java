@@ -10,7 +10,9 @@ import com.luishugomod01.lugo.minijuegos.PapaCalienteMinijuego;
 import com.luishugomod01.lugo.minijuegos.PisoColoresMinijuego;
 import com.luishugomod01.lugo.minijuegos.PuenteCristalMinijuego;
 import com.luishugomod01.lugo.minijuegos.ReyColinaMinijuego;
+import com.luishugomod01.lugo.minijuegos.SplashToonMinijuego;
 import com.luishugomod01.lugo.minijuegos.SpleefMinijuego;
+import com.luishugomod01.lugo.minijuegos.TicTacBoomMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
@@ -113,6 +115,8 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.SPLEEF, SpleefMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.REY_COLINA, ReyColinaMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.GUERRA_BOMBAS, BombLobbersMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.TIC_TAC_BOOM, TicTacBoomMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.SPLASHTOON, SplashToonMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -1051,7 +1055,9 @@ public final class MomentoLugoServerManager {
             List<ServerPlayer> vivos = getParticipantesVivos(server);
             enviarTituloGlobal(server, "§a§l¡A JUGAR!", "", 2, 18, 6);
             minijuegoActivo.iniciar(server, arenaLevel, origen, vivos, cupoGanadores);
-            reproducirSonidoGlobal(server, SoundEvents.ENDER_DRAGON_GROWL, 0.7F, 1.2F);
+            if (minijuegoActivo.usaSonidoInicioDefault()) {
+                reproducirSonidoGlobal(server, SoundEvents.ENDER_DRAGON_GROWL, 0.7F, 1.2F);
+            }
         }
     }
 
@@ -1157,6 +1163,16 @@ public final class MomentoLugoServerManager {
             return;
         }
         minijuegoActivo.alInteractuarBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
+    }
+
+    public static void manejarAtacarEnArena(MinecraftServer server, ServerPlayer sp, BlockPos pos) {
+        if (server == null || estado != Estado.EJECUCION || minijuegoActivo == null || sp == null || pos == null) {
+            return;
+        }
+        if (!esParticipanteVivo(sp.getUUID()) || !sp.level().dimension().equals(DIM_MOMENTO_LUGO)) {
+            return;
+        }
+        minijuegoActivo.alAtacarEnArena(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos);
     }
 
     public static boolean puedeConstruirParticipante(ServerPlayer sp, BlockPos pos) {

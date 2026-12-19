@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
+import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
@@ -34,6 +35,7 @@ public abstract class GameRendererMixin {
             CallbackInfo ci
     ) {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic()
+                || TicTacBoomClientManager.isCinematicActive()
                 || FrogzillaClientState.isDevoured()
                 || OguhExtraClientManager.isLocalPlayerBanished()
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {

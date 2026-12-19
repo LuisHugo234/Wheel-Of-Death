@@ -95,6 +95,22 @@ public enum TipoMomentoLugo {
                     "Usa clic derecho con tu TNT para lanzar bombas (recarga automática hasta 3).",
                     "Las explosiones abren cráteres y empujan únicamente a la isla y equipo rival.",
                     "Gana el último equipo en pie o quien tenga más sobrevivientes al acabar 90s."
+            )),
+    TIC_TAC_BOOM("tic_tac_boom", "¡Tic-Tac Boom!", 1, 20, 2, true,
+            "Elige un detonador de color en tu turno y evita activar la Mega-Bomba.",
+            List.of(
+                    "En tu turno haz clic izquierdo o derecho sobre un émbolo antes de que acabe el tiempo.",
+                    "Solo 1 émbolo es la trampa secreta; los demás son seguros y se apagan.",
+                    "Con más de 5 jugadores se juega en salas paralelas hasta la Gran Final central.",
+                    "Si solo queda la trampa, la bomba se reinicia. ¡Último sobreviviente gana!"
+            )),
+    SPLASHTOON("splashtoon", "SplashToon", 1, 20, 2, true,
+            "Pinta el mayor porcentaje de la arena con el color de tu equipo en 90 segundos.",
+            List.of(
+                    "Equipo Naranja vs Equipo Cian: camina para pintar 1×1 y corre para pintar en cruz (+).",
+                    "Pisar tinta de tu equipo te da Velocidad I; la tinta rival te ralentiza.",
+                    "Usa tu Bomba de Tinta (clic derecho, 6s CD) para pintar en radio 3.5.",
+                    "Cada 20s aparece un bloque dorado central que activa el Modo Rodillo (3×3)."
             ));
 
     private final String id;

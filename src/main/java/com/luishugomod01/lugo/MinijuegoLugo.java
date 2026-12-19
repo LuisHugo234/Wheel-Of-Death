@@ -32,6 +32,10 @@ public interface MinijuegoLugo {
         return new Vec3(origen.getX() + 0.5D, origen.getY() + 1.0D, origen.getZ() + 0.5D);
     }
 
+    default boolean usaSonidoInicioDefault() {
+        return true;
+    }
+
     default float getSpawnYawInicial() {
         return 0.0F;
     }
@@ -88,5 +92,8 @@ public interface MinijuegoLugo {
     }
 
     default void alInteractuarBloque(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, BlockPos pos, BlockState state) {
+    }
+
+    default void alAtacarEnArena(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, BlockPos pos) {
     }
 }

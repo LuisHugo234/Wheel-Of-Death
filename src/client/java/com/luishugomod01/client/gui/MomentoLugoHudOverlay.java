@@ -1,6 +1,7 @@
 package com.luishugomod01.client.gui;
 
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
+import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
@@ -25,6 +26,33 @@ public class MomentoLugoHudOverlay implements HudElement {
 
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
+
+        float vignetteAlpha = TicTacBoomClientManager.getVignetteAlpha();
+        if (vignetteAlpha > 0.01F) {
+            int vRgb = TicTacBoomClientManager.getVignetteRgb() & 0x00FFFFFF;
+            int edgeH = Math.max(16, sh / 5);
+            int edgeW = Math.max(16, sw / 5);
+            int steps = 5;
+            for (int i = 0; i < steps; i++) {
+                float f = 1.0F - ((float) i / (float) steps);
+                int a = Math.max(0, Math.min(255, (int) (vignetteAlpha * f * f * 255.0F)));
+                int col = (a << 24) | vRgb;
+                int yOff = (edgeH * i) / steps;
+                int yStep = Math.max(1, edgeH / steps);
+                extractor.fill(0, yOff, sw, yOff + yStep, col);
+                extractor.fill(0, sh - yOff - yStep, sw, sh - yOff, col);
+                int xOff = (edgeW * i) / steps;
+                int xStep = Math.max(1, edgeW / steps);
+                extractor.fill(xOff, 0, xOff + xStep, sh, col);
+                extractor.fill(sw - xOff - xStep, 0, sw - xOff, sh, col);
+            }
+        }
+
+        float flashAlpha = TicTacBoomClientManager.getFlashAlpha();
+        if (flashAlpha > 0.01F) {
+            int a = Math.max(0, Math.min(255, (int) (flashAlpha * 255.0F)));
+            extractor.fill(0, 0, sw, sh, (a << 24) | 0xFFFFFF);
+        }
         double guiScale = mc.getWindow().getGuiScale();
         if (guiScale <= 0.0D) {
             guiScale = 1.0D;

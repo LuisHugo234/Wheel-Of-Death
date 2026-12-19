@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
+import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
@@ -63,11 +64,14 @@ public abstract class CameraMixin {
     private void ruleta$aplicarCamaraCinematicaYShake(float partialTick, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = (mc != null) ? mc.player : null;
-        float shakeYaw = ReviveRitualClientManager.getShakeYawOffset();
-        float shakePitch = ReviveRitualClientManager.getShakePitchOffset();
+        float shakeYaw = ReviveRitualClientManager.getShakeYawOffset() + TicTacBoomClientManager.getShakeYawOffset();
+        float shakePitch = ReviveRitualClientManager.getShakePitchOffset() + TicTacBoomClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
+            if (cine == null) {
+                cine = TicTacBoomClientManager.computeCinematicCamera(player, partialTick);
+            }
             if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
             }
@@ -115,6 +119,9 @@ public abstract class CameraMixin {
             return;
         }
         ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
+        if (cine == null) {
+            cine = TicTacBoomClientManager.computeCinematicCamera(player, partialTick);
+        }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
         }
