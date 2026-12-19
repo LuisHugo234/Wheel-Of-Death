@@ -99,7 +99,7 @@ public enum TipoMomentoLugo {
     TIC_TAC_BOOM("tic_tac_boom", "¡Tic-Tac Boom!", 1, 20, 2, true,
             "Elige un detonador de color en tu turno y evita activar la Mega-Bomba.",
             List.of(
-                    "En tu turno haz clic izquierdo o derecho sobre un émbolo antes de que acabe el tiempo.",
+                    "En tu turno haz clic derecho sobre un émbolo antes de que acabe el tiempo.",
                     "Solo 1 émbolo es la trampa secreta; los demás son seguros y se apagan.",
                     "Con más de 5 jugadores se juega en salas paralelas hasta la Gran Final central.",
                     "Si solo queda la trampa, la bomba se reinicia. ¡Último sobreviviente gana!"

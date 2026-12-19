@@ -241,7 +241,8 @@ public final class TicTacBoomWorldRenderer {
         float jitterZ = 0.0F;
         boolean whiteFlash = false;
         boolean magmaFlash = false;
-        float browDeg = 8.0F;
+        float browDeg = 14.0F;
+        float stacheDeg = 0.0F;
         float keySpinDeg = (elapsed * 0.06F) % 360.0F;
         float fuseSwayDeg = Mth.sin(elapsed * 0.005F) * 5.0F;
         int eyeRgb = 0xFFCC44;
@@ -253,6 +254,7 @@ public final class TicTacBoomWorldRenderer {
                 scaleX = 1.0F + breath;
                 scaleZ = 1.0F + breath;
                 scaleY = 1.0F - breath * 0.75F;
+                stacheDeg = Mth.sin(elapsed * 0.0048F) * 4.0F;
             }
             case TicTacBoomSyncPayload.ESTADO_CHISPA_CABLE -> {
                 float breath = Mth.sin(elapsed * 0.012F) * 0.032F;
@@ -260,7 +262,8 @@ public final class TicTacBoomWorldRenderer {
                 scaleZ = 1.0F + breath;
                 scaleY = 1.0F - breath * 0.6F;
                 eyeRgb = 0xFFE680;
-                browDeg = 16.0F;
+                browDeg = 20.0F;
+                stacheDeg = Mth.sin(elapsed * 0.032F) * 4.5F;
                 keySpinDeg = (elapsed * 0.14F) % 360.0F;
             }
             case TicTacBoomSyncPayload.ESTADO_PAUSA_MORTAL -> {
@@ -274,7 +277,8 @@ public final class TicTacBoomWorldRenderer {
                 scaleY = 1.0F + pulse;
                 scaleZ = 1.0F + pulse;
                 eyeRgb = 0xFFA726;
-                browDeg = 24.0F;
+                browDeg = 26.0F;
+                stacheDeg = Mth.sin(elapsed * 0.042F) * 3.5F + pulse * 140.0F;
                 keySpinDeg = 0.0F;
                 fuseSwayDeg = 0.0F;
             }
@@ -284,7 +288,8 @@ public final class TicTacBoomWorldRenderer {
                 scaleY = s;
                 scaleZ = s;
                 eyeRgb = 0xFF7043;
-                browDeg = 26.0F;
+                browDeg = 28.0F;
+                stacheDeg = Mth.lerp(progress, 0.0F, 12.0F);
                 keySpinDeg = (elapsed * 0.25F) % 360.0F;
             }
             case TicTacBoomSyncPayload.ESTADO_SEGURO -> {
@@ -294,7 +299,8 @@ public final class TicTacBoomWorldRenderer {
                 scaleY = 1.0F / s;
                 scaleZ = s;
                 eyeRgb = 0x2EE66B;
-                browDeg = -10.0F;
+                browDeg = -8.0F;
+                stacheDeg = Mth.lerp(TicTacBoomClientManager.easeOutCubic(Math.min(1.0F, progress * 2.2F)), 14.0F, 8.0F);
                 renderSteamJets(poseStack, collector, dx, dy, dz, p.bombFacingYaw(), progress);
             }
             case TicTacBoomSyncPayload.ESTADO_SOBRECARGA -> {
@@ -306,7 +312,8 @@ public final class TicTacBoomWorldRenderer {
                 scaleY = s;
                 scaleZ = s;
                 eyeRgb = 0xFF2222;
-                browDeg = 32.0F;
+                browDeg = 34.0F;
+                stacheDeg = hitstop ? 22.0F : Mth.sin(elapsed * (0.045F + 0.035F * progress)) * (16.0F + 6.0F * progress);
                 keySpinDeg = (elapsed * (0.45F + 1.15F * progress)) % 360.0F;
                 if (!hitstop) {
                     float vib = 0.022F + 0.085F * progress;
@@ -357,15 +364,15 @@ public final class TicTacBoomWorldRenderer {
         poseStack.scale(scaleX * BASE_SCALE, scaleY * BASE_SCALE, scaleZ * BASE_SCALE);
 
         for (BoneNode root : cachedRoots) {
-            renderBone(poseStack, collector, root, BASE_TEX, tr, tg, tb, light, keySpinDeg, browDeg, fuseSwayDeg, false, 1.0F, 1.0F, 1.0F);
+            renderBone(poseStack, collector, root, BASE_TEX, tr, tg, tb, light, keySpinDeg, browDeg, stacheDeg, fuseSwayDeg, false, 1.0F, 1.0F, 1.0F);
         }
         if (whiteFlash) {
             for (BoneNode root : cachedRoots) {
-                renderBone(poseStack, collector, root, EYES_TEX, 1.0F, 0.96F, 0.84F, FULL_BRIGHT, keySpinDeg, browDeg, fuseSwayDeg, true, 1.0F, 0.96F, 0.84F);
+                renderBone(poseStack, collector, root, EYES_TEX, 1.0F, 0.96F, 0.84F, FULL_BRIGHT, keySpinDeg, browDeg, stacheDeg, fuseSwayDeg, true, 1.0F, 0.96F, 0.84F);
             }
         } else {
             for (BoneNode root : cachedRoots) {
-                renderBone(poseStack, collector, root, EYES_TEX, er, eg, eb, FULL_BRIGHT, keySpinDeg, browDeg, fuseSwayDeg, true, er, eg, eb);
+                renderBone(poseStack, collector, root, EYES_TEX, er, eg, eb, FULL_BRIGHT, keySpinDeg, browDeg, stacheDeg, fuseSwayDeg, true, er, eg, eb);
             }
         }
 
@@ -393,6 +400,7 @@ public final class TicTacBoomWorldRenderer {
             int light,
             float keySpinDeg,
             float browDeg,
+            float stacheDeg,
             float fuseSwayDeg,
             boolean eyesOnly,
             float er, float eg, float eb
@@ -406,6 +414,10 @@ public final class TicTacBoomWorldRenderer {
             poseStack.rotateDegrees(Axis.ZP, -browDeg);
         } else if ("ceja_der".equals(bone.name)) {
             poseStack.rotateDegrees(Axis.ZP, browDeg);
+        } else if ("bigote_izq".equals(bone.name)) {
+            poseStack.rotateDegrees(Axis.ZP, -stacheDeg);
+        } else if ("bigote_der".equals(bone.name)) {
+            poseStack.rotateDegrees(Axis.ZP, stacheDeg);
         } else if ("collar_y_mecha".equals(bone.name)) {
             poseStack.rotateDegrees(Axis.ZP, fuseSwayDeg * 0.35F);
         }
@@ -434,7 +446,7 @@ public final class TicTacBoomWorldRenderer {
         }
 
         for (BoneNode child : bone.children) {
-            renderBone(poseStack, collector, child, tex, cr, cg, cb, light, keySpinDeg, browDeg, fuseSwayDeg, eyesOnly, er, eg, eb);
+            renderBone(poseStack, collector, child, tex, cr, cg, cb, light, keySpinDeg, browDeg, stacheDeg, fuseSwayDeg, eyesOnly, er, eg, eb);
         }
         poseStack.popPose();
     }

@@ -700,7 +700,7 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
             if (id.equals(uuid)) {
                 turnoSp = sp;
                 teletransportarATurno(level, sala, sp);
-                enviarTituloJugador(sp, "§e§l¡ELIGE!", "§7Clic izq. o der. en un color", 1, 14, 3);
+                enviarTituloJugador(sp, "§e§l¡ELIGE!", "§7Clic derecho en un color", 1, 14, 3);
             } else {
                 teletransportarAGrada(level, sala, sp, waitIdx++);
             }
@@ -1033,8 +1033,8 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
                         case RECONSTRUYENDO -> "§ePreparando turno de §f" + nombreTurno + "...";
                         case ELECCION -> uuid.equals(sala.jugadorEnTurno)
                                 ? (hoverValido
-                                        ? "§e§l¡TU TURNO! §fClic para activar " + CODIGOS_COLOR[hover] + NOMBRES_COLOR[hover] + " §c(" + seg + "s)"
-                                        : "§e§l¡TU TURNO! §fClic izq. o der. en un color §c(" + seg + "s)")
+                                        ? "§e§l¡TU TURNO! §fClic derecho para activar " + CODIGOS_COLOR[hover] + NOMBRES_COLOR[hover] + " §c(" + seg + "s)"
+                                        : "§e§l¡TU TURNO! §fClic derecho en un color §c(" + seg + "s)")
                                 : "§7Turno de §f" + nombreTurno + " §8| §7Consolas: §e" + restantes;
                         case PAUSA_MORTAL -> "§7...";
                         case SOBRECARGA -> "§c§l>> ¡SOBRECARGA INMINENTE! <<";
