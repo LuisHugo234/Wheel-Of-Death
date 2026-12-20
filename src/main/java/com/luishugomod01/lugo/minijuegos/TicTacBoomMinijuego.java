@@ -732,8 +732,13 @@ public class TicTacBoomMinijuego implements MinijuegoLugo {
                 enviarSyncInactivoTodos(level.getServer());
             }
             for (BlockPos pos : this.bloquesConstruidos) {
+                if (!level.getBlockState(pos).getFluidState().isEmpty()) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            for (BlockPos pos : this.bloquesConstruidos) {
                 if (!level.getBlockState(pos).isAir()) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
         }

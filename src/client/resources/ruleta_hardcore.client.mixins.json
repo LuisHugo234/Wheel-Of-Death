@@ -44,7 +44,8 @@
 		"MultiPlayerGameModeMixin",
 		"GuiGraphicsExtractorAccessor",
 		"PostPassMixin",
-		"HudMixin"
+		"HudMixin",
+		"ToastManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

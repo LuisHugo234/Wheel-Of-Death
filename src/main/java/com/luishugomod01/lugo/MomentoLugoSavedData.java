@@ -153,9 +153,13 @@ public final class MomentoLugoSavedData {
             sp.setTicksFrozen(0);
             sp.setAirSupply(sp.getMaxAirSupply());
             sp.setDeltaMovement(Vec3.ZERO);
-            sp.fallDistance = 0.0F;
+            sp.resetFallDistance();
 
             sp.teleportTo(dest, this.x, this.y, this.z, Set.of(), this.yRot, this.xRot, true);
+
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.resetFallDistance();
+            sp.needsSync = true;
 
             GameType gm = GameType.byId(this.gameModeId);
             sp.setGameMode(gm);
@@ -171,6 +175,7 @@ public final class MomentoLugoSavedData {
                 } catch (Exception ignored) {
                 }
             }
+            sp.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false, false));
 
             Inventory inv = sp.getInventory();
             inv.clearContent();

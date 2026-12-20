@@ -111,6 +111,14 @@ public enum TipoMomentoLugo {
                     "Pisar tinta de tu equipo te da Velocidad I; la tinta rival te ralentiza.",
                     "Usa tu Bomba de Tinta (clic derecho, 6s CD) para pintar en radio 3.5.",
                     "Cada 20s aparece un bloque dorado central que activa el Modo Rodillo (3×3)."
+            )),
+    CONSTRUIR_MEMORIA("construir_memoria", "Construir de Memoria", 1, 20, 2, true,
+            "Memoriza la figura 5x5x6 y reconstrúyela igual antes de que acabe el tiempo.",
+            List.of(
+                    "Observa la figura en tu isla flotante antes de que el láser la desintegre.",
+                    "Recibes los bloques exactos; usa clic izquierdo para quitar y recuperar bloques.",
+                    "Al lograr 100% se valida automáticamente como Copia Perfecta.",
+                    "El escáner 3D evalúa cada obra y el Juez elimina las islas de menor puntaje."
             ));
 
     private final String id;

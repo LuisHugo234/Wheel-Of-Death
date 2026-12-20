@@ -29,6 +29,7 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
+import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.TicTacBoomSyncPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
@@ -1311,6 +1312,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoBriefingPayload.TYPE, MomentoLugoBriefingPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MomentoLugoAnuncioPayload.TYPE, MomentoLugoAnuncioPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TicTacBoomSyncPayload.TYPE, TicTacBoomSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ConstruirMemoriaSyncPayload.TYPE, ConstruirMemoriaSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1999,12 +2001,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 return InteractionResult.FAIL;
             }
             if (!world.isClientSide() && MomentoLugoServerManager.isEnJuego() && player instanceof ServerPlayer sp && world instanceof ServerLevel serverLevel) {
-                MomentoLugoServerManager.manejarInteractuarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
-                if (sp.getItemInHand(hand).getItem() instanceof BlockItem bi && MomentoLugoServerManager.puedeConstruirParticipante(sp, hitResult.getBlockPos().relative(hitResult.getDirection()))) {
-                    MomentoLugoServerManager.manejarColocarBloque(serverLevel.getServer(), sp, hitResult.getBlockPos().relative(hitResult.getDirection()), bi.getBlock().defaultBlockState());
-                } else {
-                    return InteractionResult.SUCCESS;
-                }
+                return MomentoLugoServerManager.manejarUseBlockEnJuego(serverLevel, sp, hand, hitResult);
             }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 MomentoOguhServerManager.registrarRuidoUsarBloque(sp, hand, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));

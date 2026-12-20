@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
+import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
@@ -36,6 +37,7 @@ public abstract class GameRendererMixin {
     ) {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic()
                 || TicTacBoomClientManager.isCinematicActive()
+                || ConstruirMemoriaClientManager.isCinematicActive()
                 || FrogzillaClientState.isDevoured()
                 || OguhExtraClientManager.isLocalPlayerBanished()
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {

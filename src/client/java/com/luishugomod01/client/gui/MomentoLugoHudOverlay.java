@@ -1,8 +1,10 @@
 package com.luishugomod01.client.gui;
 
+import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
+import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -52,6 +54,77 @@ public class MomentoLugoHudOverlay implements HudElement {
         if (flashAlpha > 0.01F) {
             int a = Math.max(0, Math.min(255, (int) (flashAlpha * 255.0F)));
             extractor.fill(0, 0, sw, sh, (a << 24) | 0xFFFFFF);
+        }
+
+        float cmRedAlpha = ConstruirMemoriaClientManager.getRedVignetteAlpha();
+        if (cmRedAlpha > 0.01F) {
+            int edgeH = Math.max(16, sh / 5);
+            int edgeW = Math.max(16, sw / 5);
+            int steps = 5;
+            for (int i = 0; i < steps; i++) {
+                float f = 1.0F - ((float) i / (float) steps);
+                int a = Math.max(0, Math.min(255, (int) (cmRedAlpha * f * f * 255.0F)));
+                int col = (a << 24) | 0xD92323;
+                int yOff = (edgeH * i) / steps;
+                int yStep = Math.max(1, edgeH / steps);
+                extractor.fill(0, yOff, sw, yOff + yStep, col);
+                extractor.fill(0, sh - yOff - yStep, sw, sh - yOff, col);
+                int xOff = (edgeW * i) / steps;
+                int xStep = Math.max(1, edgeW / steps);
+                extractor.fill(xOff, 0, xOff + xStep, sh, col);
+                extractor.fill(sw - xOff - xStep, 0, sw - xOff, sh, col);
+            }
+        }
+
+        if (ConstruirMemoriaClientManager.isHudBarActive()) {
+            ConstruirMemoriaSyncPayload cm = ConstruirMemoriaClientManager.getPayload();
+            int pct = ConstruirMemoriaClientManager.getDisplayedPercent();
+            int cardW = Math.min(204, sw - 28);
+            int cardH = 30;
+            int cardX = (sw - cardW) / 2;
+            int cardY = sh - 108;
+
+            int barRgb = 0x00E5FF;
+            String verdict = "ESCANEANDO...";
+            String vCode = "§b§l";
+            if (cm != null && cm.fase() == ConstruirMemoriaSyncPayload.FASE_RESULTADO_RONDA) {
+                int res = cm.estadoResultado();
+                if (res == ConstruirMemoriaSyncPayload.RESULTADO_PERFECTO) {
+                    barRgb = 0xFFD700;
+                    verdict = "PERFECTO";
+                    vCode = "§6§l";
+                } else if (res == ConstruirMemoriaSyncPayload.RESULTADO_ELIMINADO) {
+                    barRgb = 0xFF3B30;
+                    verdict = "ELIMINADO";
+                    vCode = "§c§l";
+                } else {
+                    barRgb = 0x2EE66B;
+                    verdict = "APROBADO";
+                    vCode = "§a§l";
+                }
+            } else if (pct >= 100) {
+                barRgb = 0xFFD700;
+            } else if (pct >= 70) {
+                barRgb = 0x2EE66B;
+            }
+
+            int borderCol = 0xFF000000 | barRgb;
+            extractor.fill(cardX - 1, cardY - 1, cardX + cardW + 1, cardY + cardH + 1, borderCol);
+            extractor.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xC80B101A);
+
+            Component label = Component.literal(vCode + verdict + " §8| §f" + pct + "%");
+            extractor.text(mc.font, label, sw / 2 - mc.font.width(label) / 2, cardY + 5, 0xFFFFFFFF, true);
+
+            int barW = cardW - 20;
+            int barH = 8;
+            int barX = cardX + 10;
+            int barY = cardY + 17;
+            extractor.fill(barX, barY, barX + barW, barY + barH, 0xAA18202C);
+            int fillW = Math.max(0, Math.min(barW, (barW * pct) / 100));
+            if (fillW > 0) {
+                extractor.fill(barX, barY, barX + fillW, barY + barH, borderCol);
+                extractor.fill(barX, barY, barX + fillW, barY + 2, 0x66FFFFFF);
+            }
         }
         double guiScale = mc.getWindow().getGuiScale();
         if (guiScale <= 0.0D) {

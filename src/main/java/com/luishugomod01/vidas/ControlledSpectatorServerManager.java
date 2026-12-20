@@ -565,10 +565,14 @@ public final class ControlledSpectatorServerManager {
                 dest = srv.overworld();
             }
             sp.setCamera(sp);
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.resetFallDistance();
             sp.teleportTo(dest, entry.anchorX, entry.anchorY, entry.anchorZ, Set.of(), entry.returnYRot, entry.returnXRot, true);
             sp.setGameMode(GameType.byId(entry.returnGameModeId));
             sp.setDeltaMovement(Vec3.ZERO);
-            sp.fallDistance = 0.0F;
+            sp.resetFallDistance();
+            sp.needsSync = true;
+            sp.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false, false));
             sp.sendOverlayMessage(Component.empty());
             sp.connection.send(new ClientboundClearTitlesPacket(true));
         }

@@ -3,6 +3,7 @@ package com.luishugomod01.lugo;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.lugo.minijuegos.AscensoLavaMinijuego;
 import com.luishugomod01.lugo.minijuegos.BombLobbersMinijuego;
+import com.luishugomod01.lugo.minijuegos.ConstruirMemoriaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
 import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
@@ -14,6 +15,7 @@ import com.luishugomod01.lugo.minijuegos.SplashToonMinijuego;
 import com.luishugomod01.lugo.minijuegos.SpleefMinijuego;
 import com.luishugomod01.lugo.minijuegos.TicTacBoomMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
+import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
@@ -30,6 +32,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -42,6 +45,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -49,6 +55,7 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
@@ -62,6 +69,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -117,6 +125,7 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.GUERRA_BOMBAS, BombLobbersMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.TIC_TAC_BOOM, TicTacBoomMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.SPLASHTOON, SplashToonMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.CONSTRUIR_MEMORIA, ConstruirMemoriaMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -567,6 +576,7 @@ public final class MomentoLugoServerManager {
             ControlledSpectatorServerManager.salirEspecteoMomentoLugo(sp, server);
             ServerPlayNetworking.send(sp, MomentoLugoHudPayload.inactivo());
             ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
+            ServerPlayNetworking.send(sp, ConstruirMemoriaSyncPayload.inactivo());
             sp.sendSystemMessage(Component.literal("§7[Momento Lugo] Has salido del modo espectador."));
             return 1;
         }
@@ -775,6 +785,49 @@ public final class MomentoLugoServerManager {
         level.setBlock(new BlockPos(bx - 8, by + 6, bz + 5), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
         level.setBlock(new BlockPos(bx - 8, by + 6, bz + 6), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
         level.setBlock(new BlockPos(bx - 9, by + 6, bz + 6), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
+
+        construirExhibicionBriefing(level, bOrigen);
+    }
+
+    private static void construirExhibicionBriefing(ServerLevel level, BlockPos bOrigen) {
+        if (tipoSeleccionado != TipoMomentoLugo.CONSTRUIR_MEMORIA) {
+            return;
+        }
+        int bx = bOrigen.getX();
+        int by = bOrigen.getY();
+        int bz = bOrigen.getZ() + 8;
+
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                boolean esEsquina = Math.abs(dx) == 1 && Math.abs(dz) == 1;
+                boolean esCentro = dx == 0 && dz == 0;
+                Block base = esEsquina ? Blocks.GOLD_BLOCK : (esCentro ? Blocks.SMOOTH_STONE : Blocks.POLISHED_DEEPSLATE);
+                level.setBlock(new BlockPos(bx + dx, by, bz + dz), base.defaultBlockState(), 2);
+                if (esCentro) {
+                    level.setBlock(new BlockPos(bx + dx, by - 1, bz + dz), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+                }
+            }
+        }
+
+        level.setBlock(new BlockPos(bx - 1, by + 1, bz), Blocks.CONCRETE.lime().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 1, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 1, by + 1, bz), Blocks.CONCRETE.red().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 1, bz - 1), Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 1, bz + 1), Blocks.CONCRETE.lightBlue().defaultBlockState(), 2);
+
+        level.setBlock(new BlockPos(bx - 1, by + 2, bz), Blocks.CONCRETE.lightBlue().defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 2, bz), Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx + 1, by + 2, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(bx, by + 3, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+
+        for (int dx = -1; dx <= 1; dx += 2) {
+            for (int dz = -1; dz <= 1; dz += 2) {
+                for (int dy = 1; dy <= 3; dy++) {
+                    level.setBlock(new BlockPos(bx + dx, by + dy, bz + dz), Blocks.STAINED_GLASS.lightBlue().defaultBlockState(), 2);
+                }
+            }
+        }
+        level.setBlock(new BlockPos(bx, by + 4, bz), Blocks.GLASS.defaultBlockState(), 2);
     }
 
     private static void limpiarSalaBriefing(ServerLevel level, BlockPos bOrigen) {
@@ -1067,9 +1120,10 @@ public final class MomentoLugoServerManager {
             return;
         }
         for (ServerPlayer sp : getParticipantesVivos(server)) {
+            GameType modoEsperado = minijuegoActivo.usaModoSurvivalEnJuego() ? GameType.SURVIVAL : GameType.ADVENTURE;
             if (!minijuegoActivo.estaEnReaparicionTemporal(sp.getUUID())
-                    && sp.gameMode.getGameModeForPlayer() != GameType.ADVENTURE) {
-                sp.setGameMode(GameType.ADVENTURE);
+                    && sp.gameMode.getGameModeForPlayer() != modoEsperado) {
+                sp.setGameMode(modoEsperado);
             }
             sp.getFoodData().setFoodLevel(20);
             sp.getFoodData().setSaturation(5.0F);
@@ -1133,6 +1187,25 @@ public final class MomentoLugoServerManager {
             return;
         }
         minijuegoActivo.alRomperBloque(server, obtenerArenaLevel(server), obtenerArenaOrigen(server), sp, pos, state);
+    }
+
+    public static InteractionResult manejarUseBlockEnJuego(ServerLevel serverLevel, ServerPlayer sp, InteractionHand hand, BlockHitResult hitResult) {
+        if (serverLevel == null || sp == null || hand == null || hitResult == null) {
+            return InteractionResult.PASS;
+        }
+        BlockPos hitPos = hitResult.getBlockPos();
+        manejarInteractuarBloque(serverLevel.getServer(), sp, hitPos, serverLevel.getBlockState(hitPos));
+        if (sp.getItemInHand(hand).getItem() instanceof BlockItem bi) {
+            BlockPos placePos = hitPos.relative(hitResult.getDirection());
+            if (puedeConstruirParticipante(sp, placePos)) {
+                manejarColocarBloque(serverLevel.getServer(), sp, placePos, bi.getBlock().defaultBlockState());
+                return InteractionResult.PASS;
+            }
+            sp.connection.send(new ClientboundBlockUpdatePacket(serverLevel, placePos));
+            sp.inventoryMenu.sendAllDataToRemote();
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.SUCCESS;
     }
 
     public static void manejarColocarBloque(MinecraftServer server, ServerPlayer sp, BlockPos pos, BlockState state) {
@@ -1489,6 +1562,10 @@ public final class MomentoLugoServerManager {
         enviarHudInactivoATodos(server);
         enviarBriefingInactivoATodos(server);
         enviarAnuncioInactivoATodos(server);
+        ConstruirMemoriaSyncPayload cmOff = ConstruirMemoriaSyncPayload.inactivo();
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, cmOff);
+        }
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
 
         ServerLevel arenaLevel = obtenerArenaLevel(server);
@@ -1501,6 +1578,10 @@ public final class MomentoLugoServerManager {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
             if (sp != null && !sp.hasDisconnected()) {
                 MomentoLugoSavedData.consumirYRestaurarSnapshot(server, sp);
+                sp.resetFallDistance();
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.needsSync = true;
+                sp.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false, false));
                 limpiarTituloYActionBar(sp);
             }
         }
@@ -1533,37 +1614,53 @@ public final class MomentoLugoServerManager {
         if (arenaLevel == null || origen == null || !arenaLevel.dimension().equals(DIM_MOMENTO_LUGO)) {
             return;
         }
-        int minY = origen.getY() - 40;
-        int maxY = origen.getY() + 68;
         int levelMinY = arenaLevel.getMinY();
+        int minY = levelMinY;
+        int maxY = arenaLevel.getMaxY() - 1;
+        int baseCx = origen.getX() >> 4;
+        int baseCz = origen.getZ() >> 4;
+        BlockPos bOrigen = arenaLevel.getServer() != null ? obtenerBriefingOrigen(arenaLevel.getServer()) : null;
         BlockPos.MutableBlockPos mPos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
 
-        for (int cx = -3; cx <= 3; cx++) {
-            for (int cz = -3; cz <= 10; cz++) {
-                LevelChunk chunk = arenaLevel.getChunk(cx, cz);
-                LevelChunkSection[] sections = chunk.getSections();
-                int baseX = cx << 4;
-                int baseZ = cz << 4;
-                for (int s = 0; s < sections.length; s++) {
-                    LevelChunkSection sec = sections[s];
-                    if (sec == null || sec.hasOnlyAir()) {
-                        continue;
-                    }
-                    int secMinY = levelMinY + (s << 4);
-                    int secMaxY = secMinY + 15;
-                    if (secMaxY < minY || secMinY > maxY) {
-                        continue;
-                    }
-                    int yStart = Math.max(minY, secMinY) - secMinY;
-                    int yEnd = Math.min(maxY, secMaxY) - secMinY;
-                    for (int ly = yStart; ly <= yEnd; ly++) {
-                        int wy = secMinY + ly;
-                        for (int lx = 0; lx < 16; lx++) {
-                            for (int lz = 0; lz < 16; lz++) {
-                                if (!sec.getBlockState(lx, ly, lz).isAir()) {
-                                    mPos.set(baseX + lx, wy, baseZ + lz);
-                                    arenaLevel.setBlock(mPos, air, 2);
+        for (int pass = 0; pass < 2; pass++) {
+            boolean soloFluidos = pass == 0;
+            for (int cx = baseCx - 6; cx <= baseCx + 6; cx++) {
+                for (int cz = baseCz - 6; cz <= baseCz + 10; cz++) {
+                    LevelChunk chunk = arenaLevel.getChunk(cx, cz);
+                    LevelChunkSection[] sections = chunk.getSections();
+                    int baseX = cx << 4;
+                    int baseZ = cz << 4;
+                    for (int s = 0; s < sections.length; s++) {
+                        LevelChunkSection sec = sections[s];
+                        if (sec == null || sec.hasOnlyAir()) {
+                            continue;
+                        }
+                        int secMinY = levelMinY + (s << 4);
+                        int secMaxY = secMinY + 15;
+                        if (secMaxY < minY || secMinY > maxY) {
+                            continue;
+                        }
+                        int yStart = Math.max(minY, secMinY) - secMinY;
+                        int yEnd = Math.min(maxY, secMaxY) - secMinY;
+                        for (int ly = yStart; ly <= yEnd; ly++) {
+                            int wy = secMinY + ly;
+                            for (int lx = 0; lx < 16; lx++) {
+                                int wx = baseX + lx;
+                                for (int lz = 0; lz < 16; lz++) {
+                                    int wz = baseZ + lz;
+                                    if (bOrigen != null
+                                            && wx >= bOrigen.getX() - 14 && wx <= bOrigen.getX() + 14
+                                            && wy >= bOrigen.getY() - 3 && wy <= bOrigen.getY() + 15
+                                            && wz >= bOrigen.getZ() - 14 && wz <= bOrigen.getZ() + 14) {
+                                        continue;
+                                    }
+                                    BlockState state = sec.getBlockState(lx, ly, lz);
+                                    boolean limpiar = soloFluidos ? !state.getFluidState().isEmpty() : !state.isAir();
+                                    if (limpiar) {
+                                        mPos.set(wx, wy, wz);
+                                        arenaLevel.setBlock(mPos, air, Block.UPDATE_CLIENTS);
+                                    }
                                 }
                             }
                         }
@@ -1573,8 +1670,8 @@ public final class MomentoLugoServerManager {
         }
 
         AABB box = new AABB(
-                origen.getX() - 64.0D, origen.getY() - 64.0D, origen.getZ() - 64.0D,
-                origen.getX() + 64.0D, origen.getY() + 96.0D, origen.getZ() + 180.0D
+                origen.getX() - 96.0D, minY, origen.getZ() - 96.0D,
+                origen.getX() + 112.0D, maxY + 1.0D, origen.getZ() + 180.0D
         );
         for (Entity e : arenaLevel.getEntitiesOfClass(Entity.class, box,
                 ent -> ent instanceof AbstractArrow
@@ -1614,6 +1711,7 @@ public final class MomentoLugoServerManager {
         }
         ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
         ServerPlayNetworking.send(sp, MomentoLugoAnuncioPayload.inactivo());
+        ServerPlayNetworking.send(sp, ConstruirMemoriaSyncPayload.inactivo());
     }
 
     public static void onPlayerDisconnect(ServerPlayer sp, MinecraftServer server) {

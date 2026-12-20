@@ -51,6 +51,7 @@ import com.luishugomod01.client.nigromante.NigromanteModel;
 import com.luishugomod01.client.lugo.LugoChibiScenePiPRenderer;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
@@ -75,6 +76,7 @@ import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
+import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.TicTacBoomSyncPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
@@ -318,6 +320,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> TicTacBoomClientManager.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(ConstruirMemoriaSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> ConstruirMemoriaClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -363,6 +369,8 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhChallengeHudOverlay.reset();
             MomentoLugoClientState.reset();
             MomentoLugoAnuncioClientManager.reset();
+            TicTacBoomClientManager.reset();
+            ConstruirMemoriaClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
+import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
@@ -64,13 +65,20 @@ public abstract class CameraMixin {
     private void ruleta$aplicarCamaraCinematicaYShake(float partialTick, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = (mc != null) ? mc.player : null;
-        float shakeYaw = ReviveRitualClientManager.getShakeYawOffset() + TicTacBoomClientManager.getShakeYawOffset();
-        float shakePitch = ReviveRitualClientManager.getShakePitchOffset() + TicTacBoomClientManager.getShakePitchOffset();
+        float shakeYaw = ReviveRitualClientManager.getShakeYawOffset()
+                + TicTacBoomClientManager.getShakeYawOffset()
+                + ConstruirMemoriaClientManager.getShakeYawOffset();
+        float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
+                + TicTacBoomClientManager.getShakePitchOffset()
+                + ConstruirMemoriaClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
             if (cine == null) {
                 cine = TicTacBoomClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
+                cine = ConstruirMemoriaClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
@@ -121,6 +129,9 @@ public abstract class CameraMixin {
         ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
         if (cine == null) {
             cine = TicTacBoomClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = ConstruirMemoriaClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);

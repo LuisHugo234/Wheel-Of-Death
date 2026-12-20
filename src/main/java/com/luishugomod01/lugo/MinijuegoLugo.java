@@ -36,6 +36,10 @@ public interface MinijuegoLugo {
         return true;
     }
 
+    default boolean usaModoSurvivalEnJuego() {
+        return false;
+    }
+
     default float getSpawnYawInicial() {
         return 0.0F;
     }
