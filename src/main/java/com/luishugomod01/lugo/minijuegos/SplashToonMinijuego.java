@@ -4,6 +4,8 @@ import com.luishugomod01.lugo.LugoJuiceHelper;
 import com.luishugomod01.lugo.MinijuegoLugo;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.lugo.TipoMomentoLugo;
+import com.luishugomod01.network.SplashToonSyncPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -60,7 +62,15 @@ public class SplashToonMinijuego implements MinijuegoLugo {
     private static final int COOLDOWN_BOMBA_TICKS = 120;
     private static final int INTERVALO_POWERUP_TICKS = 400;
     private static final int DURACION_RODILLO_TICKS = 120;
+    private static final int TICKS_CONTEO_FINAL = 48;
+    private static final int TICKS_REVELACION_GANADOR = 40;
     private static final double RADIO_BOMBA_TINTA = 3.5D;
+
+    private enum FaseJuego {
+        JUGANDO,
+        CONTEO_FINAL,
+        REVELACION_GANADOR
+    }
 
     private final Set<BlockPos> bloquesConstruidos = new HashSet<>();
     private final Map<BlockPos, Integer> estadoPintura = new HashMap<>();
@@ -81,6 +91,11 @@ public class SplashToonMinijuego implements MinijuegoLugo {
     private boolean enDesempate = false;
     private boolean juegoConDosEquipos = false;
     private boolean finalizado = false;
+    private FaseJuego faseJuego = FaseJuego.JUGANDO;
+    private int ticksFaseCierre = 0;
+    private int ganadorCierre = SplashToonSyncPayload.GANADOR_EMPATE;
+    private int pctNaranjaCierre = 0;
+    private int pctCianCierre = 0;
 
     @Override
     public TipoMomentoLugo getTipo() {
@@ -100,6 +115,11 @@ public class SplashToonMinijuego implements MinijuegoLugo {
         this.powerupActivo = false;
         this.enDesempate = false;
         this.finalizado = false;
+        this.faseJuego = FaseJuego.JUGANDO;
+        this.ticksFaseCierre = 0;
+        this.ganadorCierre = SplashToonSyncPayload.GANADOR_EMPATE;
+        this.pctNaranjaCierre = 0;
+        this.pctCianCierre = 0;
 
         if (participantes != null) {
             for (ServerPlayer sp : participantes) {
@@ -308,6 +328,8 @@ public class SplashToonMinijuego implements MinijuegoLugo {
                         if (dy == 1) {
                             muro = dz == -ARENA_HALF ? Blocks.CONCRETE.orange()
                                     : (dz == ARENA_HALF ? Blocks.CONCRETE.cyan() : Blocks.DEEPSLATE_BRICKS);
+                        } else if (dy == 2 && (Math.abs(dx) % 4 == 0 || Math.abs(dz) % 4 == 0)) {
+                            muro = Blocks.SEA_LANTERN;
                         } else if (dy == 3) {
                             muro = Blocks.STAINED_GLASS.gray();
                         } else if (dy == 4 && (Math.abs(dx) % 4 == 0 || Math.abs(dz) % 4 == 0)) {
@@ -345,6 +367,12 @@ public class SplashToonMinijuego implements MinijuegoLugo {
             colocarBloque(level, new BlockPos(px, oy + 2, pz), Blocks.SHROOMLIGHT.defaultBlockState(), false);
         }
 
+        for (int dx = -15; dx <= 15; dx += 6) {
+            for (int dz = -15; dz <= 15; dz += 6) {
+                colocarBloque(level, new BlockPos(ox + dx, oy + 3, oz + dz), Blocks.LIGHT.defaultBlockState(), false);
+            }
+        }
+
         this.totalPintables = Math.max(1, this.estadoPintura.size());
         this.bloquesNaranja = 0;
         this.bloquesCian = 0;
@@ -353,6 +381,9 @@ public class SplashToonMinijuego implements MinijuegoLugo {
     @Override
     public void limpiarArena(ServerLevel level, BlockPos origen) {
         if (level != null) {
+            if (level.getServer() != null) {
+                enviarInactivoATodos(level.getServer());
+            }
             if (origen != null) {
                 AABB box = new AABB(
                         origen.getX() - 22.0D, origen.getY() - 5.0D, origen.getZ() - 22.0D,
@@ -386,6 +417,11 @@ public class SplashToonMinijuego implements MinijuegoLugo {
         this.powerupActivo = false;
         this.enDesempate = false;
         this.finalizado = false;
+        this.faseJuego = FaseJuego.JUGANDO;
+        this.ticksFaseCierre = 0;
+        this.ganadorCierre = SplashToonSyncPayload.GANADOR_EMPATE;
+        this.pctNaranjaCierre = 0;
+        this.pctCianCierre = 0;
         this.cooldownBomba.clear();
         this.ticksRodillo.clear();
 
@@ -403,6 +439,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
         MomentoLugoServerManager.enviarHudPersonalizado(server,
                 "§6Naranja: 0% §8| §bCian: 0%",
                 DURACION_NORMAL_TICKS / 20, DURACION_NORMAL_TICKS / 20, COLOR_NARANJA_RGB);
+        enviarSyncATodos(server, level, 0, false);
     }
 
     private boolean pintarBloque(ServerLevel level, BlockPos pos, int equipo) {
@@ -473,7 +510,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
 
     @Override
     public void alUsarItem(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer player, InteractionHand hand, ItemStack stack) {
-        if (this.finalizado || player == null || level == null || stack == null || !stack.is(Items.SLIME_BALL)) {
+        if (this.finalizado || this.faseJuego != FaseJuego.JUGANDO || player == null || level == null || stack == null || !stack.is(Items.SLIME_BALL)) {
             return;
         }
         UUID uuid = player.getUUID();
@@ -502,7 +539,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
 
     @Override
     public void alImpactarBolaNieveBloque(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer lanzador, BlockPos pos, BlockState state) {
-        if (this.finalizado || lanzador == null || level == null || pos == null) {
+        if (this.finalizado || this.faseJuego != FaseJuego.JUGANDO || lanzador == null || level == null || pos == null) {
             return;
         }
         Integer equipo = this.equipoPorJugador.get(lanzador.getUUID());
@@ -514,7 +551,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
 
     @Override
     public void alImpactarBolaNieveJugador(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer lanzador, ServerPlayer victima, Vec3 velocidadProyectil) {
-        if (this.finalizado || lanzador == null || victima == null || level == null) {
+        if (this.finalizado || this.faseJuego != FaseJuego.JUGANDO || lanzador == null || victima == null || level == null) {
             return;
         }
         Integer equipo = this.equipoPorJugador.get(lanzador.getUUID());
@@ -550,7 +587,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
 
     @Override
     public void alGolpearParticipante(MinecraftServer server, ServerLevel level, BlockPos origen, ServerPlayer atacante, ServerPlayer victima) {
-        if (this.finalizado || atacante == null || victima == null) {
+        if (this.finalizado || this.faseJuego != FaseJuego.JUGANDO || atacante == null || victima == null) {
             return;
         }
         Integer eqAt = this.equipoPorJugador.get(atacante.getUUID());
@@ -582,21 +619,29 @@ public class SplashToonMinijuego implements MinijuegoLugo {
             return;
         }
 
+        if (this.faseJuego == FaseJuego.CONTEO_FINAL) {
+            tickConteoFinal(server, level, origen, vivos);
+            return;
+        }
+        if (this.faseJuego == FaseJuego.REVELACION_GANADOR) {
+            tickRevelacionGanador(server, level, origen, vivos);
+            return;
+        }
+
         int oy = origen.getY();
-        BlockPos powerupPos = new BlockPos(origen.getX(), oy + 1, origen.getZ());
 
         if (!this.powerupActivo) {
             this.ticksHastaPowerup--;
             if (this.ticksHastaPowerup <= 0) {
                 this.powerupActivo = true;
-                level.setBlock(powerupPos, Blocks.GOLD_BLOCK.defaultBlockState(), 2);
-                MomentoLugoServerManager.enviarTituloGlobal(server, "§e§l¡MODO RODILLO!", "§7¡Recoge el bloque dorado del centro!", 2, 26, 6);
+                MomentoLugoServerManager.enviarTituloGlobal(server, "§e§l¡MODO RODILLO!", "§7¡Recoge el rodillo en el centro!", 2, 26, 6);
                 LugoJuiceHelper.sonidoCapasGlobal(level,
                         new LugoJuiceHelper.CapaSonido(SoundEvents.BELL_BLOCK, SoundSource.MASTER, 0.85F, 1.3F, 0.02F),
                         new LugoJuiceHelper.CapaSonido(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.MASTER, 0.8F, 1.4F, 0.02F));
+                enviarSyncATodos(server, level, 0, false);
             }
         } else if (server.getTickCount() % 8 == 0) {
-            LugoJuiceHelper.anilloParticulas(level, origen.getX() + 0.5D, oy + 1.25D, origen.getZ() + 0.5D, 1.5D, 0xFFD54F, 14);
+            LugoJuiceHelper.anilloParticulas(level, origen.getX() + 0.5D, oy + 1.25D, origen.getZ() + 0.5D, 1.5D, 0xFFD54F, 12);
         }
 
         for (ServerPlayer sp : vivos) {
@@ -625,7 +670,6 @@ public class SplashToonMinijuego implements MinijuegoLugo {
                 if (dx * dx + dz * dz <= 2.25D && Math.abs(sp.getY() - (oy + 1.0D)) <= 2.0D) {
                     this.powerupActivo = false;
                     this.ticksHastaPowerup = INTERVALO_POWERUP_TICKS;
-                    level.setBlock(powerupPos, Blocks.AIR.defaultBlockState(), 2);
                     rodillo = DURACION_RODILLO_TICKS;
                     this.ticksRodillo.put(uuid, rodillo);
                     LugoJuiceHelper.anilloParticulas(level, sp.getX(), sp.getY() + 0.4D, sp.getZ(), 2.0D, 0xFFD54F, 18);
@@ -633,6 +677,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
                             new LugoJuiceHelper.CapaSonido(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9F, 1.35F, 0.02F),
                             new LugoJuiceHelper.CapaSonido(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85F, 1.2F, 0.02F));
                     sp.sendSystemMessage(Component.literal("§e§l[SplashToon] §a¡Activaste MODO RODILLO (3×3) por 6s!"));
+                    enviarSyncATodos(server, level, 0, false);
                 }
             }
 
@@ -694,22 +739,183 @@ public class SplashToonMinijuego implements MinijuegoLugo {
     }
 
     private void resolverFinal(MinecraftServer server, ServerLevel level) {
-        if (this.bloquesNaranja > this.bloquesCian) {
-            celebrarYFinalizar(server, level, "EQUIPO NARANJA", COLOR_NARANJA_RGB, this.equipoNaranjaIds);
-        } else if (this.bloquesCian > this.bloquesNaranja) {
-            celebrarYFinalizar(server, level, "EQUIPO CIAN", COLOR_CIAN_RGB, this.equipoCianIds);
-        } else if (!this.enDesempate) {
+        if (this.bloquesNaranja == this.bloquesCian && !this.enDesempate) {
             this.enDesempate = true;
             this.tiempoRestante = DURACION_DESEMPATE_TICKS;
-            MomentoLugoServerManager.enviarTituloGlobal(server, "§c§l¡DESEMPATE!", "§e15 segundos extra — ¡Pinta todo!", 2, 36, 8);
+            MomentoLugoServerManager.enviarTituloGlobal(server, "§c§l¡DESEMPATE!", "§e15 segundos extra - ¡Pinta todo!", 2, 36, 8);
             LugoJuiceHelper.sonidoCapasGlobal(level,
                     new LugoJuiceHelper.CapaSonido(SoundEvents.BELL_BLOCK, SoundSource.MASTER, 0.9F, 1.0F, 0.02F),
                     new LugoJuiceHelper.CapaSonido(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 0.9F, 1.4F, 0.02F));
-        } else if (!this.juegoConDosEquipos) {
-            this.finalizado = true;
-            MomentoLugoServerManager.finalizarSinGanadores(server);
-        } else {
+            return;
+        }
+        if (this.bloquesNaranja == this.bloquesCian && this.juegoConDosEquipos) {
             this.tiempoRestante = DURACION_DESEMPATE_TICKS;
+            return;
+        }
+
+        if (this.bloquesNaranja > this.bloquesCian) {
+            this.ganadorCierre = SplashToonSyncPayload.GANADOR_NARANJA;
+        } else if (this.bloquesCian > this.bloquesNaranja) {
+            this.ganadorCierre = SplashToonSyncPayload.GANADOR_CIAN;
+        } else {
+            this.ganadorCierre = SplashToonSyncPayload.GANADOR_EMPATE;
+        }
+        this.pctNaranjaCierre = (this.bloquesNaranja * 100) / Math.max(1, this.totalPintables);
+        this.pctCianCierre = (this.bloquesCian * 100) / Math.max(1, this.totalPintables);
+        this.powerupActivo = false;
+        this.faseJuego = FaseJuego.CONTEO_FINAL;
+        this.ticksFaseCierre = TICKS_CONTEO_FINAL;
+
+        BlockPos origen = this.ultimoOrigen;
+        if (origen != null) {
+            AABB box = new AABB(
+                    origen.getX() - 22.0D, origen.getY() - 5.0D, origen.getZ() - 22.0D,
+                    origen.getX() + 22.0D, origen.getY() + 12.0D, origen.getZ() + 22.0D
+            );
+            for (Snowball sb : level.getEntitiesOfClass(Snowball.class, box)) {
+                sb.discard();
+            }
+        }
+
+        for (ServerPlayer sp : MomentoLugoServerManager.getParticipantesVivos(server)) {
+            sp.removeEffect(MobEffects.SPEED);
+            sp.removeEffect(MobEffects.SLOWNESS);
+            sp.getInventory().setItem(0, ItemStack.EMPTY);
+            sp.inventoryMenu.broadcastChanges();
+            sp.inventoryMenu.sendAllDataToRemote();
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.resetFallDistance();
+            sp.sendOverlayMessage(Component.empty());
+        }
+        MomentoLugoServerManager.enviarHudInactivoATodos(server);
+        MomentoLugoServerManager.enviarTituloGlobal(server, "§e§l¡TIEMPO!", "§7Calculando pintura...", 2, 24, 6);
+        LugoJuiceHelper.sonidoCapasGlobal(level,
+                new LugoJuiceHelper.CapaSonido(SoundEvents.BELL_BLOCK, SoundSource.MASTER, 0.9F, 1.0F, 0.02F),
+                new LugoJuiceHelper.CapaSonido(SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.MASTER, 0.75F, 0.9F, 0.02F));
+        enviarSyncATodos(server, level, TICKS_CONTEO_FINAL * 50, true);
+    }
+
+    private void tickConteoFinal(MinecraftServer server, ServerLevel level, BlockPos origen, List<ServerPlayer> vivos) {
+        for (ServerPlayer sp : vivos) {
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.resetFallDistance();
+        }
+        int elapsed = TICKS_CONTEO_FINAL - this.ticksFaseCierre;
+        boolean golpe;
+        if (elapsed < 18) {
+            golpe = elapsed % 6 == 0;
+        } else if (elapsed < 34) {
+            golpe = elapsed % 4 == 0;
+        } else {
+            golpe = elapsed % 2 == 0;
+        }
+        if (golpe) {
+            float prog = Mth.clamp((float) elapsed / (float) TICKS_CONTEO_FINAL, 0.0F, 1.0F);
+            float pitch = 0.85F + prog * 0.70F;
+            LugoJuiceHelper.sonidoCapasGlobal(level,
+                    new LugoJuiceHelper.CapaSonido(SoundEvents.NOTE_BLOCK_SNARE.value(), SoundSource.MASTER, 0.65F, pitch, 0.02F),
+                    new LugoJuiceHelper.CapaSonido(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.MASTER, 0.45F, pitch * 1.15F, 0.02F));
+        }
+
+        this.ticksFaseCierre--;
+        if (this.ticksFaseCierre <= 0) {
+            this.faseJuego = FaseJuego.REVELACION_GANADOR;
+            this.ticksFaseCierre = TICKS_REVELACION_GANADOR;
+            int winRgb = this.ganadorCierre == SplashToonSyncPayload.GANADOR_NARANJA
+                    ? COLOR_NARANJA_RGB
+                    : (this.ganadorCierre == SplashToonSyncPayload.GANADOR_CIAN ? COLOR_CIAN_RGB : 0xFFD700);
+            LugoJuiceHelper.sonidoCapasGlobal(level,
+                    new LugoJuiceHelper.CapaSonido(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 0.9F, 1.05F, 0.02F),
+                    new LugoJuiceHelper.CapaSonido(SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.MASTER, 0.8F, 1.1F, 0.04F),
+                    new LugoJuiceHelper.CapaSonido(SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.MASTER, 0.85F, 1.2F, 0.04F));
+            LugoJuiceHelper.ondaSuelo(level, origen.getX() + 0.5D, origen.getY() + 0.15D, origen.getZ() + 0.5D, 1.5F, 21.0F, 1400, winRgb);
+            lanzarParticulasRevelacion(level, origen, winRgb);
+            enviarSyncATodos(server, level, TICKS_REVELACION_GANADOR * 50, true);
+        }
+    }
+
+    private void tickRevelacionGanador(MinecraftServer server, ServerLevel level, BlockPos origen, List<ServerPlayer> vivos) {
+        for (ServerPlayer sp : vivos) {
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.resetFallDistance();
+        }
+        int winRgb = this.ganadorCierre == SplashToonSyncPayload.GANADOR_NARANJA
+                ? COLOR_NARANJA_RGB
+                : (this.ganadorCierre == SplashToonSyncPayload.GANADOR_CIAN ? COLOR_CIAN_RGB : 0xFFD700);
+        if (this.ticksFaseCierre % 10 == 0) {
+            lanzarParticulasRevelacion(level, origen, winRgb);
+        }
+
+        this.ticksFaseCierre--;
+        if (this.ticksFaseCierre <= 0) {
+            enviarInactivoATodos(server);
+            for (ServerPlayer sp : vivos) {
+                sp.resetFallDistance();
+            }
+            if (this.ganadorCierre == SplashToonSyncPayload.GANADOR_NARANJA) {
+                celebrarYFinalizar(server, level, "EQUIPO NARANJA", COLOR_NARANJA_RGB, this.equipoNaranjaIds);
+            } else if (this.ganadorCierre == SplashToonSyncPayload.GANADOR_CIAN) {
+                celebrarYFinalizar(server, level, "EQUIPO CIAN", COLOR_CIAN_RGB, this.equipoCianIds);
+            } else {
+                this.finalizado = true;
+                MomentoLugoServerManager.finalizarSinGanadores(server);
+            }
+        }
+    }
+
+    private void lanzarParticulasRevelacion(ServerLevel level, BlockPos origen, int rgb) {
+        if (level == null || origen == null) {
+            return;
+        }
+        double cx = origen.getX() + 0.5D;
+        double cy = origen.getY() + 4.5D;
+        double cz = origen.getZ() + 0.5D;
+        level.sendParticles(ParticleTypes.FIREWORK, cx, cy, cz, 14, 7.5D, 2.5D, 7.5D, 0.14D);
+        level.sendParticles(new DustParticleOptions(rgb, 1.8F), cx, cy - 1.5D, cz, 20, 9.0D, 1.8D, 9.0D, 0.04D);
+    }
+
+    private void enviarSyncATodos(MinecraftServer server, ServerLevel level, int duracionMs, boolean enfocarCamara) {
+        if (server == null || level == null || this.ultimoOrigen == null) {
+            return;
+        }
+        String dimId = level.dimension().identifier().toString();
+        double cx = this.ultimoOrigen.getX() + 0.5D;
+        double cy = this.ultimoOrigen.getY();
+        double cz = this.ultimoOrigen.getZ() + 0.5D;
+        int faseId = switch (this.faseJuego) {
+            case CONTEO_FINAL -> SplashToonSyncPayload.FASE_CONTEO_FINAL;
+            case REVELACION_GANADOR -> SplashToonSyncPayload.FASE_REVELACION_GANADOR;
+            default -> SplashToonSyncPayload.FASE_JUGANDO;
+        };
+        int pctN = this.faseJuego == FaseJuego.JUGANDO
+                ? (this.bloquesNaranja * 100) / Math.max(1, this.totalPintables)
+                : this.pctNaranjaCierre;
+        int pctC = this.faseJuego == FaseJuego.JUGANDO
+                ? (this.bloquesCian * 100) / Math.max(1, this.totalPintables)
+                : this.pctCianCierre;
+        int gan = this.faseJuego == FaseJuego.JUGANDO ? SplashToonSyncPayload.GANADOR_EMPATE : this.ganadorCierre;
+
+        SplashToonSyncPayload payload = new SplashToonSyncPayload(
+                true, dimId, cx, cy, cz,
+                faseId, duracionMs,
+                this.powerupActivo && this.faseJuego == FaseJuego.JUGANDO,
+                cx, cy + 1.0D, cz,
+                pctN, pctC, gan, enfocarCamara
+        );
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (MomentoLugoServerManager.estaEnMomentoLugo(sp.getUUID())) {
+                ServerPlayNetworking.send(sp, payload);
+            }
+        }
+    }
+
+    private void enviarInactivoATodos(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        SplashToonSyncPayload off = SplashToonSyncPayload.inactivo();
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, off);
         }
     }
 
@@ -756,11 +962,14 @@ public class SplashToonMinijuego implements MinijuegoLugo {
         player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         player.getInventory().clearContent();
         player.inventoryMenu.broadcastChanges();
+        player.resetFallDistance();
+        ServerPlayNetworking.send(player, SplashToonSyncPayload.inactivo());
     }
 
     @Override
     public void finalizar(MinecraftServer server, ServerLevel level, BlockPos origen) {
         if (server != null) {
+            enviarInactivoATodos(server);
             Scoreboard scoreboard = server.getScoreboard();
             for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
                 removerDeEquiposScoreboard(scoreboard, sp.getScoreboardName());
@@ -780,6 +989,7 @@ public class SplashToonMinijuego implements MinijuegoLugo {
                 sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
                 sp.getInventory().clearContent();
                 sp.inventoryMenu.broadcastChanges();
+                sp.resetFallDistance();
             }
         }
         this.equipoNaranjaIds.clear();
@@ -788,6 +998,9 @@ public class SplashToonMinijuego implements MinijuegoLugo {
         this.equipoPorJugador.clear();
         this.cooldownBomba.clear();
         this.ticksRodillo.clear();
+        this.powerupActivo = false;
+        this.faseJuego = FaseJuego.JUGANDO;
+        this.ticksFaseCierre = 0;
         this.finalizado = true;
     }
 }

@@ -2,11 +2,15 @@ package com.luishugomod01.client.gui;
 
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
+import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
+import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
+import com.luishugomod01.network.PaginasMortalesSyncPayload;
+import com.luishugomod01.network.SplashToonSyncPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -54,6 +58,63 @@ public class MomentoLugoHudOverlay implements HudElement {
         if (flashAlpha > 0.01F) {
             int a = Math.max(0, Math.min(255, (int) (flashAlpha * 255.0F)));
             extractor.fill(0, 0, sw, sh, (a << 24) | 0xFFFFFF);
+        }
+
+        float pmImpactAlpha = PaginasMortalesClientManager.getImpactVignetteAlpha();
+        if (pmImpactAlpha > 0.01F) {
+            PaginasMortalesSyncPayload pm = PaginasMortalesClientManager.getPayload();
+            int pmRgb = (pm != null && pm.jugadorAplastado()) ? 0xD92323 : 0x2EE66B;
+            int edgeH = Math.max(16, sh / 5);
+            int edgeW = Math.max(16, sw / 5);
+            int steps = 5;
+            for (int i = 0; i < steps; i++) {
+                float f = 1.0F - ((float) i / (float) steps);
+                int a = Math.max(0, Math.min(255, (int) (pmImpactAlpha * f * f * 255.0F)));
+                int col = (a << 24) | pmRgb;
+                int yOff = (edgeH * i) / steps;
+                int yStep = Math.max(1, edgeH / steps);
+                extractor.fill(0, yOff, sw, yOff + yStep, col);
+                extractor.fill(0, sh - yOff - yStep, sw, sh - yOff, col);
+                int xOff = (edgeW * i) / steps;
+                int xStep = Math.max(1, edgeW / steps);
+                extractor.fill(xOff, 0, xOff + xStep, sh, col);
+                extractor.fill(sw - xOff - xStep, 0, sw - xOff, sh, col);
+            }
+        }
+
+        if (PaginasMortalesClientManager.isHudBarActive()) {
+            PaginasMortalesSyncPayload pm = PaginasMortalesClientManager.getPayload();
+            if (pm != null) {
+                float prog = PaginasMortalesClientManager.getProgress();
+                boolean enCaida = pm.fase() == PaginasMortalesSyncPayload.FASE_CAIDA;
+                float remFrac = enCaida ? 0.0F : Math.max(0.0F, 1.0F - prog);
+                int cardW = Math.min(196, sw - 28);
+                int cardH = 28;
+                int cardX = (sw - cardW) / 2;
+                int cardY = sh - 124;
+
+                int barRgb = enCaida ? 0xFF3B30 : (prog < 0.45F ? 0x2EE66B : (prog < 0.72F ? 0xF5C542 : 0xFF7A1A));
+                int borderCol = 0xFF000000 | barRgb;
+                extractor.fill(cardX - 1, cardY - 1, cardX + cardW + 1, cardY + cardH + 1, borderCol);
+                extractor.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xCC0B101A);
+
+                String txt = enCaida
+                        ? "§c§lPAGINA #" + pm.ronda() + " §8| §fTIER " + pm.tier() + " §cCAYENDO!"
+                        : "§e§lPAGINA #" + pm.ronda() + " §8| §fTIER " + pm.tier();
+                Component label = Component.literal(txt);
+                extractor.text(mc.font, label, sw / 2 - mc.font.width(label) / 2, cardY + 5, 0xFFFFFFFF, true);
+
+                int barW = cardW - 20;
+                int barH = 7;
+                int barX = cardX + 10;
+                int barY = cardY + 17;
+                extractor.fill(barX, barY, barX + barW, barY + barH, 0xAA18202C);
+                int fillW = enCaida ? barW : Math.max(0, Math.min(barW, Math.round(barW * remFrac)));
+                if (fillW > 0) {
+                    extractor.fill(barX, barY, barX + fillW, barY + barH, borderCol);
+                    extractor.fill(barX, barY, barX + fillW, barY + 2, 0x66FFFFFF);
+                }
+            }
         }
 
         float cmRedAlpha = ConstruirMemoriaClientManager.getRedVignetteAlpha();
@@ -124,6 +185,67 @@ public class MomentoLugoHudOverlay implements HudElement {
             if (fillW > 0) {
                 extractor.fill(barX, barY, barX + fillW, barY + barH, borderCol);
                 extractor.fill(barX, barY, barX + fillW, barY + 2, 0x66FFFFFF);
+            }
+        }
+        if (SplashToonClientManager.isHudVerdictActive()) {
+            SplashToonSyncPayload st = SplashToonClientManager.getPayload();
+            int pctN = SplashToonClientManager.getDisplayedNaranja();
+            int pctC = SplashToonClientManager.getDisplayedCian();
+            boolean enRevelacion = st != null && st.fase() == SplashToonSyncPayload.FASE_REVELACION_GANADOR;
+            int ganador = st != null ? st.equipoGanador() : SplashToonSyncPayload.GANADOR_EMPATE;
+
+            int cardW = Math.min(236, sw - 28);
+            int cardH = 36;
+            int cardX = (sw - cardW) / 2;
+            int cardY = sh - 104;
+
+            int borderCol = 0xFFD7A82E;
+            String labelTxt = "§e§lCONTEO FINAL";
+            if (enRevelacion) {
+                if (ganador == SplashToonSyncPayload.GANADOR_NARANJA) {
+                    borderCol = 0xFFFF8C1A;
+                    labelTxt = "§6§lGANADOR: EQUIPO NARANJA §8(§6" + pctN + "% §7vs §b" + pctC + "%§8)";
+                } else if (ganador == SplashToonSyncPayload.GANADOR_CIAN) {
+                    borderCol = 0xFF1AD9E6;
+                    labelTxt = "§b§lGANADOR: EQUIPO CIAN §8(§6" + pctN + "% §7vs §b" + pctC + "%§8)";
+                } else {
+                    borderCol = 0xFFFFD700;
+                    labelTxt = "§e§lEMPATE §8(§6" + pctN + "% §7vs §b" + pctC + "%§8)";
+                }
+            }
+
+            extractor.fill(cardX - 1, cardY - 1, cardX + cardW + 1, cardY + cardH + 1, borderCol);
+            extractor.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0xCC0B101A);
+
+            Component label = Component.literal(labelTxt);
+            extractor.text(mc.font, label, sw / 2 - mc.font.width(label) / 2, cardY + 5, 0xFFFFFFFF, true);
+
+            int barW = cardW - 20;
+            int barH = 11;
+            int barX = cardX + 10;
+            int barY = cardY + 18;
+            extractor.fill(barX, barY, barX + barW, barY + barH, 0xAA18202C);
+
+            int wN = Math.max(0, Math.min(barW, (barW * pctN) / 100));
+            int wC = Math.max(0, Math.min(barW - wN, (barW * pctC) / 100));
+            if (wN > 0) {
+                extractor.fill(barX, barY, barX + wN, barY + barH, 0xFFFF8C1A);
+                int hi = (enRevelacion && ganador == SplashToonSyncPayload.GANADOR_NARANJA) ? 0x99FFFFFF : 0x44FFFFFF;
+                extractor.fill(barX, barY, barX + wN, barY + 2, hi);
+            }
+            if (wC > 0) {
+                extractor.fill(barX + barW - wC, barY, barX + barW, barY + barH, 0xFF1AD9E6);
+                int hi = (enRevelacion && ganador == SplashToonSyncPayload.GANADOR_CIAN) ? 0x99FFFFFF : 0x44FFFFFF;
+                extractor.fill(barX + barW - wC, barY, barX + barW, barY + 2, hi);
+            }
+            int midX = barX + barW / 2;
+            extractor.fill(midX, barY - 1, midX + 1, barY + barH + 1, 0xAAFFFFFF);
+
+            if (!enRevelacion) {
+                Component txtN = Component.literal("§6§l" + pctN + "%");
+                Component txtC = Component.literal("§b§l" + pctC + "%");
+                extractor.text(mc.font, txtN, barX + 3, barY + 2, 0xFFFFFFFF, true);
+                extractor.text(mc.font, txtC, barX + barW - mc.font.width(txtC) - 3, barY + 2, 0xFFFFFFFF, true);
             }
         }
         double guiScale = mc.getWindow().getGuiScale();

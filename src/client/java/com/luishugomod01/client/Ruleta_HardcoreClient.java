@@ -52,7 +52,9 @@ import com.luishugomod01.client.lugo.LugoChibiScenePiPRenderer;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
+import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
@@ -77,6 +79,8 @@ import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.PaginasMortalesSyncPayload;
+import com.luishugomod01.network.SplashToonSyncPayload;
 import com.luishugomod01.network.TicTacBoomSyncPayload;
 import com.luishugomod01.network.MomentoOguhPayload;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
@@ -324,6 +328,14 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> ConstruirMemoriaClientManager.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(SplashToonSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> SplashToonClientManager.updateFromPayload(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(PaginasMortalesSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> PaginasMortalesClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -371,6 +383,8 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             MomentoLugoAnuncioClientManager.reset();
             TicTacBoomClientManager.reset();
             ConstruirMemoriaClientManager.reset();
+            SplashToonClientManager.reset();
+            PaginasMortalesClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

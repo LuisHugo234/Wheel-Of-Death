@@ -7,6 +7,7 @@ import com.luishugomod01.lugo.minijuegos.ConstruirMemoriaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
 import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
+import com.luishugomod01.lugo.minijuegos.PaginasMortalesMinijuego;
 import com.luishugomod01.lugo.minijuegos.PapaCalienteMinijuego;
 import com.luishugomod01.lugo.minijuegos.PisoColoresMinijuego;
 import com.luishugomod01.lugo.minijuegos.PuenteCristalMinijuego;
@@ -17,6 +18,8 @@ import com.luishugomod01.lugo.minijuegos.TicTacBoomMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
+import com.luishugomod01.network.PaginasMortalesSyncPayload;
+import com.luishugomod01.network.SplashToonSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
@@ -126,6 +129,7 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.TIC_TAC_BOOM, TicTacBoomMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.SPLASHTOON, SplashToonMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.CONSTRUIR_MEMORIA, ConstruirMemoriaMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.PAGINAS_MORTALES, PaginasMortalesMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -306,7 +310,7 @@ public final class MomentoLugoServerManager {
         }
     }
 
-    private static void enviarHudInactivoATodos(MinecraftServer server) {
+    public static void enviarHudInactivoATodos(MinecraftServer server) {
         if (server == null) {
             return;
         }
@@ -577,6 +581,8 @@ public final class MomentoLugoServerManager {
             ServerPlayNetworking.send(sp, MomentoLugoHudPayload.inactivo());
             ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
             ServerPlayNetworking.send(sp, ConstruirMemoriaSyncPayload.inactivo());
+            ServerPlayNetworking.send(sp, SplashToonSyncPayload.inactivo());
+            ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
             sp.sendSystemMessage(Component.literal("§7[Momento Lugo] Has salido del modo espectador."));
             return 1;
         }
@@ -790,6 +796,40 @@ public final class MomentoLugoServerManager {
     }
 
     private static void construirExhibicionBriefing(ServerLevel level, BlockPos bOrigen) {
+        if (tipoSeleccionado == TipoMomentoLugo.PAGINAS_MORTALES) {
+            int bx = bOrigen.getX();
+            int by = bOrigen.getY();
+            int bz = bOrigen.getZ() + 8;
+
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    boolean esEsquina = Math.abs(dx) == 1 && Math.abs(dz) == 1;
+                    boolean esCentro = dx == 0 && dz == 0;
+                    Block base = esEsquina ? Blocks.GOLD_BLOCK : (esCentro ? Blocks.POLISHED_BLACKSTONE : Blocks.RED_NETHER_BRICKS);
+                    level.setBlock(new BlockPos(bx + dx, by, bz + dz), base.defaultBlockState(), 2);
+                    if (esCentro) {
+                        level.setBlock(new BlockPos(bx + dx, by - 1, bz + dz), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+                    }
+                }
+            }
+
+            level.setBlock(new BlockPos(bx, by + 1, bz - 1), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx, by + 1, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx, by + 1, bz + 1), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), 2);
+
+            for (int dz = -1; dz <= 1; dz++) {
+                level.setBlock(new BlockPos(bx - 1, by + 1, bz + dz), (dz == 0 ? Blocks.CONCRETE.white() : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 2);
+                level.setBlock(new BlockPos(bx + 1, by + 1, bz + dz), (dz == 0 ? Blocks.BONE_BLOCK : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 2);
+            }
+            level.setBlock(new BlockPos(bx, by + 2, bz), Blocks.LECTERN.defaultBlockState(), 2);
+            for (int side = -2; side <= 2; side += 4) {
+                level.setBlock(new BlockPos(bx + side, by, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(bx + side, by + 1, bz), Blocks.BONE_BLOCK.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(bx + side, by + 2, bz), Blocks.SHROOMLIGHT.defaultBlockState(), 2);
+                level.setBlock(new BlockPos(bx + side, by + 3, bz), Blocks.LANTERN.defaultBlockState(), 2);
+            }
+            return;
+        }
         if (tipoSeleccionado != TipoMomentoLugo.CONSTRUIR_MEMORIA) {
             return;
         }
@@ -1322,8 +1362,10 @@ public final class MomentoLugoServerManager {
         sp.removeAllEffects();
         sp.clearFire();
         sp.setDeltaMovement(Vec3.ZERO);
-        sp.fallDistance = 0.0F;
+        sp.resetFallDistance();
         sp.setHealth(sp.getMaxHealth());
+        ServerPlayNetworking.send(sp, SplashToonSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
         enviarTitulo(sp, "§c§lELIMINADO", "§7" + motivo, 2, 32, 8);
         broadcast(server, "§c[Momento Lugo] §e" + sp.getScoreboardName() + " §cha sido eliminado (" + motivo + "). Quedan §e"
                 + PARTICIPANTES_VIVOS.size() + " §cvivos.");
@@ -1563,8 +1605,12 @@ public final class MomentoLugoServerManager {
         enviarBriefingInactivoATodos(server);
         enviarAnuncioInactivoATodos(server);
         ConstruirMemoriaSyncPayload cmOff = ConstruirMemoriaSyncPayload.inactivo();
+        SplashToonSyncPayload stOff = SplashToonSyncPayload.inactivo();
+        PaginasMortalesSyncPayload pmOff = PaginasMortalesSyncPayload.inactivo();
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(sp, cmOff);
+            ServerPlayNetworking.send(sp, stOff);
+            ServerPlayNetworking.send(sp, pmOff);
         }
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
 
@@ -1712,6 +1758,8 @@ public final class MomentoLugoServerManager {
         ServerPlayNetworking.send(sp, MomentoLugoBriefingPayload.inactivo());
         ServerPlayNetworking.send(sp, MomentoLugoAnuncioPayload.inactivo());
         ServerPlayNetworking.send(sp, ConstruirMemoriaSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, SplashToonSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
     }
 
     public static void onPlayerDisconnect(ServerPlayer sp, MinecraftServer server) {

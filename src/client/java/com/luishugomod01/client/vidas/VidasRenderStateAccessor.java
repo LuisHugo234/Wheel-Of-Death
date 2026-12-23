@@ -9,4 +9,6 @@ public interface VidasRenderStateAccessor {
     void ruleta$setHiddenByRitual(boolean hidden);
     boolean ruleta$hasMountedParasito();
     void ruleta$setHasMountedParasito(boolean mounted);
+    boolean ruleta$isPaginasSquashed();
+    void ruleta$setPaginasSquashed(boolean squashed);
 }

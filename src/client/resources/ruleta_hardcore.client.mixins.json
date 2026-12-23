@@ -16,6 +16,7 @@
 		"LivingEntityRendererAccessor",
 		"AvatarRenderStateMixin",
 		"AvatarRendererMixin",
+		"PlayerSquashRendererMixin",
 		"SoundManagerMixin",
 		"IronGolemRenderStateMixin",
 		"IronGolemRendererMixin",

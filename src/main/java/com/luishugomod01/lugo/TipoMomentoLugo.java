@@ -119,6 +119,14 @@ public enum TipoMomentoLugo {
                     "Recibes los bloques exactos; usa clic izquierdo para quitar y recuperar bloques.",
                     "Al lograr 100% se valida automáticamente como Copia Perfecta.",
                     "El escáner 3D evalúa cada obra y el Juez elimina las islas de menor puntaje."
+            )),
+    PAGINAS_MORTALES("paginas_mortales", "Paginas Mortales", 1, 20, 1, true,
+            "Colocate en un hueco recortado antes de que caiga la pagina gigante del libro.",
+            List.of(
+                    "Cada ronda se levanta una pagina gigante con huecos seguros recortados.",
+                    "Muevete rapido hacia cualquier hueco antes de que la pagina se cierre de golpe.",
+                    "Ronda 1 muestra una guia sutil en el suelo; desde Ronda 2 deberas leer el aire.",
+                    "Cada pagina acelera la caida y reduce los huecos. Ultimo sobreviviente gana."
             ));
 
     private final String id;

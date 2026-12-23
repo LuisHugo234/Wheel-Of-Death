@@ -3,6 +3,8 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
+import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
+import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
@@ -38,6 +40,8 @@ public abstract class GameRendererMixin {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic()
                 || TicTacBoomClientManager.isCinematicActive()
                 || ConstruirMemoriaClientManager.isCinematicActive()
+                || SplashToonClientManager.isCinematicActive()
+                || PaginasMortalesClientManager.isCinematicActive()
                 || FrogzillaClientState.isDevoured()
                 || OguhExtraClientManager.isLocalPlayerBanished()
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {

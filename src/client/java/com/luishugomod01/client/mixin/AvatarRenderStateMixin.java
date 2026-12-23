@@ -17,6 +17,9 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Unique
     private boolean ruleta$hasMountedParasito;
 
+    @Unique
+    private boolean ruleta$paginasSquashed;
+
     @Override
     public Component ruleta$getVidasComponent() {
         return this.ruleta$vidasComponent;
@@ -45,5 +48,15 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Override
     public void ruleta$setHasMountedParasito(boolean mounted) {
         this.ruleta$hasMountedParasito = mounted;
+    }
+
+    @Override
+    public boolean ruleta$isPaginasSquashed() {
+        return this.ruleta$paginasSquashed;
+    }
+
+    @Override
+    public void ruleta$setPaginasSquashed(boolean squashed) {
+        this.ruleta$paginasSquashed = squashed;
     }
 }
