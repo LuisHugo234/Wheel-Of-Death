@@ -17,6 +17,7 @@
 		"AvatarRenderStateMixin",
 		"AvatarRendererMixin",
 		"PlayerSquashRendererMixin",
+		"PlayerLugoDiceModelMixin",
 		"SoundManagerMixin",
 		"IronGolemRenderStateMixin",
 		"IronGolemRendererMixin",

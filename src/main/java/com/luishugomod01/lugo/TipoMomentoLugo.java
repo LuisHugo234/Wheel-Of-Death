@@ -127,6 +127,14 @@ public enum TipoMomentoLugo {
                     "Muevete rapido hacia cualquier hueco antes de que la pagina se cierre de golpe.",
                     "Ronda 1 muestra una guia sutil en el suelo; desde Ronda 2 deberas leer el aire.",
                     "Cada pagina acelera la caida y reduce los huecos. Ultimo sobreviviente gana."
+            )),
+    LUGO_DICE("lugo_dice", "Lugo Dice", 1, 20, 1, true,
+            "Imita la bandera gigante que levanta el Capitan Lugo desde la proa de su barco.",
+            List.of(
+                    "Parate en tu balsa flotante mirando al frente hacia el Capitan Lugo.",
+                    "Clic Izquierdo levanta Bandera Blanca; Clic Derecho levanta Bandera Roja.",
+                    "Cuidado con los amagues falsos: si pulsas en un amague, tu balsa cae al mar.",
+                    "Con mas de 5 jugadores hay salas paralelas que se unen en la Gran Final."
             ));
 
     private final String id;

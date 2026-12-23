@@ -30,6 +30,8 @@ import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.LugoDiceAccionPayload;
+import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
 import com.luishugomod01.network.SplashToonSyncPayload;
 import com.luishugomod01.network.TicTacBoomSyncPayload;
@@ -1317,6 +1319,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ConstruirMemoriaSyncPayload.TYPE, ConstruirMemoriaSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SplashToonSyncPayload.TYPE, SplashToonSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PaginasMortalesSyncPayload.TYPE, PaginasMortalesSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LugoDiceSyncPayload.TYPE, LugoDiceSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LugoDiceAccionPayload.TYPE, LugoDiceAccionPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1329,6 +1333,14 @@ public class Ruleta_Hardcore implements ModInitializer {
             MinecraftServer srv = player.level().getServer();
             if (srv != null) {
                 srv.execute(() -> ParasitoSculkEntity.procesarTeclaQte(player, payload.keyIndex()));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(LugoDiceAccionPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> MomentoLugoServerManager.manejarAccionLugoDice(srv, player, payload.bandera()));
             }
         });
 

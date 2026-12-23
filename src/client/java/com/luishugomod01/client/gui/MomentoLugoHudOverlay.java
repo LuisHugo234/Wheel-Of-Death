@@ -1,12 +1,14 @@
 package com.luishugomod01.client.gui;
 
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -58,6 +60,105 @@ public class MomentoLugoHudOverlay implements HudElement {
         if (flashAlpha > 0.01F) {
             int a = Math.max(0, Math.min(255, (int) (flashAlpha * 255.0F)));
             extractor.fill(0, 0, sw, sh, (a << 24) | 0xFFFFFF);
+        }
+
+        float ldFlashAlpha = LugoDiceClientManager.getFeedbackFlashAlpha();
+        if (ldFlashAlpha > 0.01F) {
+            int ldRgb = LugoDiceClientManager.getFeedbackFlashRgb() & 0x00FFFFFF;
+            int edgeH = Math.max(16, sh / 5);
+            int edgeW = Math.max(16, sw / 5);
+            int steps = 5;
+            for (int i = 0; i < steps; i++) {
+                float f = 1.0F - ((float) i / (float) steps);
+                int a = Math.max(0, Math.min(255, (int) (ldFlashAlpha * f * f * 255.0F)));
+                int col = (a << 24) | ldRgb;
+                int yOff = (edgeH * i) / steps;
+                int yStep = Math.max(1, edgeH / steps);
+                extractor.fill(0, yOff, sw, yOff + yStep, col);
+                extractor.fill(0, sh - yOff - yStep, sw, sh - yOff, col);
+                int xOff = (edgeW * i) / steps;
+                int xStep = Math.max(1, edgeW / steps);
+                extractor.fill(xOff, 0, xOff + xStep, sh, col);
+                extractor.fill(sw - xOff - xStep, 0, sw - xOff, sh, col);
+            }
+        }
+
+        if (LugoDiceClientManager.isHudVisible()) {
+            LugoDiceSyncPayload ld = LugoDiceClientManager.getPayload();
+            if (ld != null) {
+                int fase = ld.fase();
+                boolean esOrden = fase == LugoDiceSyncPayload.FASE_ORDEN_BLANCA || fase == LugoDiceSyncPayload.FASE_ORDEN_ROJA;
+                LugoDiceSyncPayload.EstadoJugador local = LugoDiceClientManager.getLocalEstado();
+                float prog = LugoDiceClientManager.getProgress();
+
+                double ldGuiScale = mc.getWindow().getGuiScale();
+                if (ldGuiScale <= 0.0D) {
+                    ldGuiScale = 1.0D;
+                }
+                int ldTopHeartsY = Math.max(8, (int) Math.round(10.0D / ldGuiScale * 2.0D));
+                int ldMaxVidas = VidasClientState.isSincronizado() ? VidasClientState.getVidasMaximas() : 3;
+                int ldHeartsH = (ldMaxVidas <= 5)
+                        ? Math.max(10, (int) Math.round(34.0D / ldGuiScale))
+                        : (Math.max(18, (int) Math.round(48.0D / ldGuiScale)) + 11);
+
+                int curY = ldTopHeartsY + ldHeartsH + 30;
+                if (esOrden) {
+                    int barW = Math.min(168, sw - 40);
+                    int barH = 7;
+                    int barX = (sw - barW) / 2;
+                    int barRgb = prog < 0.45F ? 0x2EE66B : (prog < 0.72F ? 0xF5C542 : 0xFF3B30);
+                    int borderCol = 0xFF000000 | barRgb;
+                    extractor.fill(barX - 1, curY - 1, barX + barW + 1, curY + barH + 1, borderCol);
+                    extractor.fill(barX, curY, barX + barW, curY + barH, 0xCC0B101A);
+                    int fillW = Math.max(0, Math.min(barW, Math.round(barW * Math.max(0.0F, 1.0F - prog))));
+                    if (fillW > 0) {
+                        extractor.fill(barX, curY, barX + fillW, curY + barH, borderCol);
+                        extractor.fill(barX, curY, barX + fillW, curY + 2, 0x66FFFFFF);
+                    }
+                    curY += barH + 6;
+                }
+
+                String badge = null;
+                if (LugoDiceClientManager.isPostAmagueBannerVisible()) {
+                    badge = "§e§l¡ERA UN AMAGUE!";
+                } else if (local != null && local.resultado() == LugoDiceSyncPayload.RESULTADO_ACIERTO) {
+                    badge = "§a§l¡CORRECTO!";
+                } else if (ld.totalSalas() > 1) {
+                    badge = "§b§lSALA " + ld.salaActual() + "/" + ld.totalSalas();
+                }
+                if (badge != null) {
+                    Component badgeComp = Component.literal(badge);
+                    int bw = mc.font.width(badgeComp) + 12;
+                    int bx = (sw - bw) / 2;
+                    extractor.fill(bx, curY - 1, bx + bw, curY + 11, 0xB80B101A);
+                    extractor.text(mc.font, badgeComp, sw / 2 - mc.font.width(badgeComp) / 2, curY + 1, 0xFFFFFFFF, true);
+                }
+
+                int btnW = Math.min(138, Math.max(96, sw / 4));
+                int btnH = 22;
+                int btnY = sh - 46;
+                int leftX = 12;
+                int rightX = sw - btnW - 12;
+
+                int localChoice = LugoDiceClientManager.getDisplayedLocalChoice();
+                boolean selBlanca = localChoice == LugoDiceSyncPayload.ELECCION_BLANCA;
+                boolean selRoja = localChoice == LugoDiceSyncPayload.ELECCION_ROJA;
+                boolean acerto = local != null && local.resultado() == LugoDiceSyncPayload.RESULTADO_ACIERTO;
+
+                int leftBorder = selBlanca ? (acerto ? 0xFF2EE66B : 0xFFFFFFFF) : 0xAACCCCCC;
+                int leftBg = selBlanca ? (acerto ? 0xD8143B22 : 0xD8484D56) : 0xB80B101A;
+                extractor.fill(leftX - 1, btnY - 1, leftX + btnW + 1, btnY + btnH + 1, leftBorder);
+                extractor.fill(leftX, btnY, leftX + btnW, btnY + btnH, leftBg);
+                Component leftTxt = Component.literal("§f§l[CLIC IZQ] §fBLANCA");
+                extractor.text(mc.font, leftTxt, leftX + (btnW - mc.font.width(leftTxt)) / 2, btnY + 7, 0xFFFFFFFF, true);
+
+                int rightBorder = selRoja ? (acerto ? 0xFF2EE66B : 0xFFFF3B30) : 0xAAC83232;
+                int rightBg = selRoja ? (acerto ? 0xD8143B22 : 0xD85A1818) : 0xB80B101A;
+                extractor.fill(rightX - 1, btnY - 1, rightX + btnW + 1, btnY + btnH + 1, rightBorder);
+                extractor.fill(rightX, btnY, rightX + btnW, btnY + btnH, rightBg);
+                Component rightTxt = Component.literal("§cROJA §c§l[CLIC DER]");
+                extractor.text(mc.font, rightTxt, rightX + (btnW - mc.font.width(rightTxt)) / 2, btnY + 7, 0xFFFFFFFF, true);
+            }
         }
 
         float pmImpactAlpha = PaginasMortalesClientManager.getImpactVignetteAlpha();

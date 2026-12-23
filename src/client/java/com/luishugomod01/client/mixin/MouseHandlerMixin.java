@@ -1,10 +1,13 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
+import com.luishugomod01.network.LugoDiceAccionPayload;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -31,7 +34,9 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearGiroCamaraEnCinematica(double movementTime, CallbackInfo ci) {
-        if (ReviveRitualClientManager.isLocalPlayerInCinematic() || OguhExtraClientManager.isLocalPlayerBanished()) {
+        if (ReviveRitualClientManager.isLocalPlayerInCinematic()
+                || OguhExtraClientManager.isLocalPlayerBanished()
+                || LugoDiceClientManager.isCinematicActive()) {
             ci.cancel();
             return;
         }
@@ -47,6 +52,25 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void ruleta$cambiarObjetivoEspectador(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (LugoDiceClientManager.isActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.mouseHandler.isMouseGrabbed() && (mc.gui == null || mc.gui.screen() == null)) {
+                int btn = buttonInfo.button();
+                if (btn == InputConstants.MOUSE_BUTTON_LEFT
+                        || btn == InputConstants.MOUSE_BUTTON_RIGHT
+                        || btn == InputConstants.MOUSE_BUTTON_MIDDLE) {
+                    if (action == 1 && LugoDiceClientManager.isPlayingInputActive()) {
+                        if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
+                            LugoDiceClientManager.enviarEleccion(LugoDiceAccionPayload.BANDERA_BLANCA);
+                        } else if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                            LugoDiceClientManager.enviarEleccion(LugoDiceAccionPayload.BANDERA_ROJA);
+                        }
+                    }
+                    ci.cancel();
+                    return;
+                }
+            }
+        }
         if (ParasitoSculkClientState.isActive()) {
             Minecraft mc = Minecraft.getInstance();
             int btn = buttonInfo.button();
@@ -81,6 +105,17 @@ public abstract class MouseHandlerMixin {
             ControlledSpectatorClientManager.requestSwitchTarget(1);
             ci.cancel();
         } else if (btn == 0 || btn == 1 || btn == 2) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearScrollLugoDice(long window, double xOffset, double yOffset, CallbackInfo ci) {
+        if (!LugoDiceClientManager.isActive()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && (mc.gui == null || mc.gui.screen() == null)) {
             ci.cancel();
         }
     }

@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.SplashToonClientManager;
@@ -71,12 +72,14 @@ public abstract class CameraMixin {
                 + TicTacBoomClientManager.getShakeYawOffset()
                 + ConstruirMemoriaClientManager.getShakeYawOffset()
                 + SplashToonClientManager.getShakeYawOffset()
-                + PaginasMortalesClientManager.getShakeYawOffset();
+                + PaginasMortalesClientManager.getShakeYawOffset()
+                + LugoDiceClientManager.getShakeYawOffset();
         float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
                 + SplashToonClientManager.getShakePitchOffset()
-                + PaginasMortalesClientManager.getShakePitchOffset();
+                + PaginasMortalesClientManager.getShakePitchOffset()
+                + LugoDiceClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
@@ -93,6 +96,9 @@ public abstract class CameraMixin {
                 cine = PaginasMortalesClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
+                cine = LugoDiceClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
             }
             if (cine == null) {
@@ -102,6 +108,7 @@ public abstract class CameraMixin {
                 double distSq = cine.position().distanceToSqr(player.getEyePosition(partialTick));
                 this.detached = OguhExtraClientManager.isLocalPlayerBanished()
                         || ControlledSpectatorClientManager.isControlledCameraActive()
+                        || LugoDiceClientManager.isCinematicActive()
                         || distSq > 0.55;
                 this.setPosition(cine.position());
                 this.setRotation(
@@ -150,6 +157,9 @@ public abstract class CameraMixin {
         }
         if (cine == null) {
             cine = PaginasMortalesClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = LugoDiceClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);

@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.vidas.VidasRenderStateAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -21,6 +22,13 @@ public abstract class PlayerSquashRendererMixin {
     private void ruleta$extractPaginasSquashed(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         if (state instanceof VidasRenderStateAccessor acc) {
             acc.ruleta$setPaginasSquashed(PaginasMortalesClientManager.isPlayerSquashed(avatar.getUUID()));
+            if (LugoDiceClientManager.isActive()) {
+                acc.ruleta$setLugoDiceRaisedFlag(LugoDiceClientManager.getPlayerRaisedFlag(avatar.getUUID()));
+                acc.ruleta$setLugoDiceRaiseProgress(LugoDiceClientManager.getPlayerRaiseProgress(avatar.getUUID()));
+            } else {
+                acc.ruleta$setLugoDiceRaisedFlag(0);
+                acc.ruleta$setLugoDiceRaiseProgress(0.0F);
+            }
         }
     }
 

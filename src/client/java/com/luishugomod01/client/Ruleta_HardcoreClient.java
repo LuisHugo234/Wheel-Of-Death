@@ -52,6 +52,7 @@ import com.luishugomod01.client.lugo.LugoChibiScenePiPRenderer;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.SplashToonClientManager;
@@ -79,6 +80,8 @@ import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.LugoDiceAccionPayload;
+import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
 import com.luishugomod01.network.SplashToonSyncPayload;
 import com.luishugomod01.network.TicTacBoomSyncPayload;
@@ -336,6 +339,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> PaginasMortalesClientManager.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(LugoDiceSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> LugoDiceClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -367,6 +374,16 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ParasitoSculkMountTracker.tick(client);
             MomentoLugoClientState.tick(client);
             MomentoLugoAnuncioClientManager.tick(client);
+            if (LugoDiceClientManager.isPlayingInputActive()
+                    && client.mouseHandler.isMouseGrabbed()
+                    && (client.gui == null || client.gui.screen() == null)) {
+                while (client.options.keyAttack.consumeClick()) {
+                    LugoDiceClientManager.enviarEleccion(LugoDiceAccionPayload.BANDERA_BLANCA);
+                }
+                while (client.options.keyUse.consumeClick()) {
+                    LugoDiceClientManager.enviarEleccion(LugoDiceAccionPayload.BANDERA_ROJA);
+                }
+            }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
@@ -385,6 +402,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             ConstruirMemoriaClientManager.reset();
             SplashToonClientManager.reset();
             PaginasMortalesClientManager.reset();
+            LugoDiceClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

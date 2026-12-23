@@ -20,6 +20,12 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Unique
     private boolean ruleta$paginasSquashed;
 
+    @Unique
+    private int ruleta$lugoDiceRaisedFlag;
+
+    @Unique
+    private float ruleta$lugoDiceRaiseProgress;
+
     @Override
     public Component ruleta$getVidasComponent() {
         return this.ruleta$vidasComponent;
@@ -58,5 +64,25 @@ public class AvatarRenderStateMixin implements VidasRenderStateAccessor {
     @Override
     public void ruleta$setPaginasSquashed(boolean squashed) {
         this.ruleta$paginasSquashed = squashed;
+    }
+
+    @Override
+    public int ruleta$getLugoDiceRaisedFlag() {
+        return this.ruleta$lugoDiceRaisedFlag;
+    }
+
+    @Override
+    public void ruleta$setLugoDiceRaisedFlag(int flag) {
+        this.ruleta$lugoDiceRaisedFlag = flag;
+    }
+
+    @Override
+    public float ruleta$getLugoDiceRaiseProgress() {
+        return this.ruleta$lugoDiceRaiseProgress;
+    }
+
+    @Override
+    public void ruleta$setLugoDiceRaiseProgress(float progress) {
+        this.ruleta$lugoDiceRaiseProgress = progress;
     }
 }

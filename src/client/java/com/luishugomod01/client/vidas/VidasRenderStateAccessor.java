@@ -11,4 +11,8 @@ public interface VidasRenderStateAccessor {
     void ruleta$setHasMountedParasito(boolean mounted);
     boolean ruleta$isPaginasSquashed();
     void ruleta$setPaginasSquashed(boolean squashed);
+    int ruleta$getLugoDiceRaisedFlag();
+    void ruleta$setLugoDiceRaisedFlag(int flag);
+    float ruleta$getLugoDiceRaiseProgress();
+    void ruleta$setLugoDiceRaiseProgress(float progress);
 }
