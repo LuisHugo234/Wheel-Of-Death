@@ -9,132 +9,123 @@ import java.util.Optional;
 
 public enum TipoMomentoLugo {
     CUATRO_CAMARAS("cuatro_camaras", "Las 4 Cámaras", 1, 20, true,
-            "Sobrevive eligiendo una cámara segura en cada ronda.",
+            "Elige una camara segura antes de que se abra el suelo.",
             List.of(
-                    "5s visibles para leer o engañar a los demás.",
-                    "6s totalmente invisibles para cambiar de cámara en secreto.",
-                    "Las puertas se sellan y la ruleta abre el piso al vacío.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Mira donde van todos antes de volverte invisible.",
+                    "Escondete en una camara y confunde a los demas.",
+                    "Si te toca la camara mala, caes al vacio."
             )),
     PISO_COLORES("piso_colores", "Piso de Colores", 1, 24, true,
-            "Párate en el color seguro antes de que desaparezca el piso.",
+            "Parate sobre el color correcto antes de que desaparezca el piso.",
             List.of(
-                    "Tu hotbar y pantalla muestran el color seguro cada ronda.",
-                    "El resto del tablero colapsa al vacío tras la cuenta regresiva.",
-                    "Cada ronda reduce el tiempo y los bloques seguros.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Revisa el color seguro en tu barra y corre rapido.",
+                    "Todos los demas bloques se caen al terminar la cuenta.",
+                    "Cada ronda da menos tiempo y menos espacio seguro."
             )),
     TNT_RUN("tnt_run", "Suelo Quebradizo", 1, 20, true,
-            "Corre y salta sin parar sobre 3 pisos que se desmoronan.",
+            "Corre y salta sin parar mientras el suelo desaparece.",
             List.of(
-                    "Cada bloque que pisas desaparece 0.4 segundos después.",
-                    "Sin PvP: gestiona el espacio y controla tus saltos entre pisos.",
-                    "En muerte súbita el suelo cae al doble de velocidad.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Cada bloque que pisas se rompe detras de ti.",
+                    "Si caes de un piso, intenta aterrizar en el siguiente.",
+                    "El ultimo jugador en pie gana la partida."
             )),
     LUZ_ROJA("luz_roja", "Luz Roja, Luz Verde", 1, 24, true,
-            "Cruza la meta al final de la pista de 115 bloques.",
+            "Avanza hacia la meta sin moverte en Luz Roja.",
             List.of(
-                    "Corre en Luz Verde, frena en Amarilla y quédate inmóvil en Roja.",
-                    "No muevas pies ni cámara en Luz Roja o serás eliminado.",
-                    "Cuidado con el derrape en hielo y los fosos abiertos.",
-                    "Solo ganan quienes logren cruzar la meta a tiempo."
+                    "Corre en Luz Verde y frena en Luz Amarilla.",
+                    "En Luz Roja no muevas ni pies ni camara.",
+                    "Cruza la linea final antes de que acabe el reloj."
             )),
     LLUVIA_CIELO("lluvia_cielo", "Lluvia del Cielo", 1, 24, 1, true,
-            "Esquiva los ataques del cielo durante oleadas cada vez más rápidas.",
+            "Esquiva los golpes que caen del cielo y sobrevive.",
             List.of(
-                    "Rojo = Yunque, Naranja = Flecha explosiva, Amarillo = Rayo.",
-                    "Sal por completo del área pintada en el suelo antes del impacto.",
-                    "Las oleadas se aceleran cada 15s hasta Tormenta Extrema.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Sal rapido de las zonas marcadas en el suelo.",
+                    "Cuidado con yunques, flechas explosivas y rayos.",
+                    "La tormenta se vuelve mas rapida en cada oleada."
             )),
     ASCENSO_LAVA("ascenso_lava", "Ascenso de Lava", 1, 16, 1, true,
-            "Escala la torre de parkour y alcanza la cima dorada antes que la lava.",
+            "Sube la torre y llega a la cima antes que la lava.",
             List.of(
-                    "Elige entre la ruta Cian o la ruta Naranja y usa puentes para cambiar.",
-                    "La lava sube sin parar desde abajo y acelera a mitad de torre.",
-                    "Tocar la lava te elimina al instante (sin perder vidas reales).",
+                    "Elige una ruta y salta entre plataformas sin caer.",
+                    "La lava sube sin descanso desde abajo.",
                     "Solo ganan quienes logren pisar la cima dorada."
             )),
     PAPA_CALIENTE("papa_caliente", "Papa Caliente", 1, 20, 3, true,
-            "Evita explotar cuando la mecha de 20 segundos llegue a cero.",
+            "Pasa la TNT antes de que la mecha explote.",
             List.of(
-                    "Los portadores llevan TNT brillante en la cabeza y Velocidad II.",
-                    "Pasa la TNT golpeando a otro jugador (sin daño real).",
-                    "Al llegar a 0s explotan todos los portadores actuales.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Si llevas TNT en la cabeza, persigue a otro jugador.",
+                    "Golpea a alguien para pasarle la bomba.",
+                    "Cuando se apague la cuenta, explotan los portadores."
             )),
     SPLEEF("spleef", "Spleef de Nieve", 1, 16, 3, true,
-            "Rompe la nieve bajo tus rivales con tu Pala de Spleef.",
+            "Rompe la nieve bajo tus rivales y hazlos caer.",
             List.of(
-                    "Cada 2 bloques picados obtienes 1 Bola Rompe-Nieve para pisos altos.",
-                    "Los pisos colapsan de arriba hacia abajo (30s, 60s y 90s).",
-                    "Quedarte quieto 3.5s rompe la nieve bajo tus pies.",
-                    "Último sobreviviente en pie gana el 1.er lugar."
+                    "Usa tu pala para quitar la nieve alrededor de otros.",
+                    "Si te quedas quieto demasiado rato, pierdes el piso.",
+                    "Lanza bolas de nieve para abrir huecos a distancia."
             )),
     PUENTE_CRISTAL("puente_cristal", "Puente de Cristal", 1, 16, 4, true,
-            "Atraviesa los 14 pares de cristales hasta la plataforma de meta.",
+            "Cruza el puente eligiendo siempre el cristal firme.",
             List.of(
-                    "En cada fila un cristal es sólido y el otro se rompe al pisarlo.",
-                    "Los cristales sólidos se iluminan en verde al descubrirlos.",
-                    "Si caes al vacío quedas eliminado y observas al resto.",
-                    "Solo ganan quienes logren cruzar la meta a tiempo."
+                    "En cada fila un cristal aguanta y el otro se rompe.",
+                    "Recuerda los cristales firmes que ya descubriste.",
+                    "Llega hasta la meta antes de que se acabe el tiempo."
             )),
     REY_COLINA("rey_colina", "Rey de la Colina", 1, 16, 3, true,
-            "Domina la colina dorada central y acumula 30 puntos.",
+            "Controla la colina dorada y suma mas puntos que nadie.",
             List.of(
-                    "Permanecer dentro de la colina suma +1 punto por segundo.",
-                    "Empuja rivales al vacío con la Vara del Rey (sin daño real).",
-                    "Si caes al vacío no mueres: reapareces tras 3 segundos.",
-                    "Gana quien llegue a 30 pts o lidere al acabar 90s (Gol de Oro en empate)."
+                    "Quedate en la cima para ganar puntos constantemente.",
+                    "Empuja a los rivales fuera con tu vara.",
+                    "Si caes al vacio, vuelves a aparecer tras unos segundos."
             )),
     GUERRA_BOMBAS("guerra_bombas", "Guerra de Bombas", 1, 20, 2, true,
-            "Destruye la isla rival lanzando bombas TNT y derriba al equipo contrario.",
+            "Destruye la fortaleza rival y derriba al equipo contrario.",
             List.of(
-                    "Divididos en Equipo Rojo y Equipo Azul sobre dos fortalezas flotantes.",
-                    "Usa clic derecho con tu TNT para lanzar bombas (recarga automática hasta 3).",
-                    "Las explosiones abren cráteres y empujan únicamente a la isla y equipo rival.",
-                    "Gana el último equipo en pie o quien tenga más sobrevivientes al acabar 90s."
+                    "Lanza bombas a la isla enemiga para abrir huecos.",
+                    "Esquiva las explosiones que llegan a tu lado.",
+                    "Gana el equipo que mantenga mas jugadores en pie."
             )),
     TIC_TAC_BOOM("tic_tac_boom", "¡Tic-Tac Boom!", 1, 20, 2, true,
-            "Elige un detonador de color en tu turno y evita activar la Mega-Bomba.",
+            "Activa un detonador seguro y evita la Mega-Bomba.",
             List.of(
-                    "En tu turno haz clic derecho sobre un émbolo antes de que acabe el tiempo.",
-                    "Solo 1 émbolo es la trampa secreta; los demás son seguros y se apagan.",
-                    "Con más de 5 jugadores se juega en salas paralelas hasta la Gran Final central.",
-                    "Si solo queda la trampa, la bomba se reinicia. ¡Último sobreviviente gana!"
+                    "En tu turno elige un detonador antes de quedarte sin tiempo.",
+                    "Solo uno es trampa; los demas se apagan a salvo.",
+                    "Evita explotar y quedate como ultimo sobreviviente."
             )),
     SPLASHTOON("splashtoon", "SplashToon", 1, 20, 2, true,
-            "Pinta el mayor porcentaje de la arena con el color de tu equipo en 90 segundos.",
+            "Pinta mas territorio que el equipo rival.",
             List.of(
-                    "Equipo Naranja vs Equipo Cian: camina para pintar 1×1 y corre para pintar en cruz (+).",
-                    "Pisar tinta de tu equipo te da Velocidad I; la tinta rival te ralentiza.",
-                    "Usa tu Bomba de Tinta (clic derecho, 6s CD) para pintar en radio 3.5.",
-                    "Cada 20s aparece un bloque dorado central que activa el Modo Rodillo (3×3)."
+                    "Camina o corre para cubrir el suelo con tu color.",
+                    "Tu tinta te da ventaja y la rival te frena.",
+                    "Lanza bombas y recoge el poder dorado del centro."
             )),
     CONSTRUIR_MEMORIA("construir_memoria", "Construir de Memoria", 1, 20, 2, true,
-            "Memoriza la figura 5x5x6 y reconstrúyela igual antes de que acabe el tiempo.",
+            "Memoriza la figura y reconstruyela igual en tu isla.",
             List.of(
-                    "Observa la figura en tu isla flotante antes de que el láser la desintegre.",
-                    "Recibes los bloques exactos; usa clic izquierdo para quitar y recuperar bloques.",
-                    "Al lograr 100% se valida automáticamente como Copia Perfecta.",
-                    "El escáner 3D evalúa cada obra y el Juez elimina las islas de menor puntaje."
+                    "Observa bien la figura antes de que desaparezca.",
+                    "Coloca los bloques en su lugar exacto antes del cierre.",
+                    "Las figuras con menor parecido quedan eliminadas."
             )),
     PAGINAS_MORTALES("paginas_mortales", "Paginas Mortales", 1, 20, 1, true,
-            "Colocate en un hueco recortado antes de que caiga la pagina gigante del libro.",
+            "Colocate en un hueco antes de que caiga la pagina.",
             List.of(
-                    "Cada ronda se levanta una pagina gigante con huecos seguros recortados.",
-                    "Muevete rapido hacia cualquier hueco antes de que la pagina se cierre de golpe.",
-                    "Ronda 1 muestra una guia sutil en el suelo; desde Ronda 2 deberas leer el aire.",
-                    "Cada pagina acelera la caida y reduce los huecos. Ultimo sobreviviente gana."
+                    "Mira la pagina gigante y corre hacia un espacio libre.",
+                    "La primera ronda te guia en el suelo; luego lee el aire.",
+                    "Cada pagina cae mas rapido y deja menos huecos."
             )),
     LUGO_DICE("lugo_dice", "Lugo Dice", 1, 20, 1, true,
-            "Imita la bandera gigante que levanta el Capitan Lugo desde la proa de su barco.",
+            "Imita la bandera que levante el Capitan Lugo.",
             List.of(
-                    "Parate en tu balsa flotante mirando al frente hacia el Capitan Lugo.",
-                    "Clic Izquierdo levanta Bandera Blanca; Clic Derecho levanta Bandera Roja.",
-                    "Cuidado con los amagues falsos: si pulsas en un amague, tu balsa cae al mar.",
-                    "Con mas de 5 jugadores hay salas paralelas que se unen en la Gran Final."
+                    "Clic Izquierdo alza Blanca y Clic Derecho alza Roja.",
+                    "No te dejes enganar por los amagues falsos.",
+                    "Si te equivocas o dudas, tu balsa cae al mar."
+            )),
+    BARRIDO_INFERNAL("barrido_infernal", "Barrido Infernal", 1, 20, 1, true,
+            "Esquiva las barras giratorias y sobrevive sobre la caldera.",
+            List.of(
+                    "Salta la barra de fuego antes de que te empuje.",
+                    "No saltes cuando pase la barra superior sobre ti.",
+                    "Cuidado: el suelo cae y las barras cambian de ritmo."
             ));
 
     private final String id;

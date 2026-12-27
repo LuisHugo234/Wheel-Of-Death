@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -73,13 +74,15 @@ public abstract class CameraMixin {
                 + ConstruirMemoriaClientManager.getShakeYawOffset()
                 + SplashToonClientManager.getShakeYawOffset()
                 + PaginasMortalesClientManager.getShakeYawOffset()
-                + LugoDiceClientManager.getShakeYawOffset();
+                + LugoDiceClientManager.getShakeYawOffset()
+                + BarridoInfernalClientManager.getShakeYawOffset();
         float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
                 + SplashToonClientManager.getShakePitchOffset()
                 + PaginasMortalesClientManager.getShakePitchOffset()
-                + LugoDiceClientManager.getShakePitchOffset();
+                + LugoDiceClientManager.getShakePitchOffset()
+                + BarridoInfernalClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
@@ -97,6 +100,9 @@ public abstract class CameraMixin {
             }
             if (cine == null) {
                 cine = LugoDiceClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
+                cine = BarridoInfernalClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
@@ -160,6 +166,9 @@ public abstract class CameraMixin {
         }
         if (cine == null) {
             cine = LugoDiceClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = BarridoInfernalClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);

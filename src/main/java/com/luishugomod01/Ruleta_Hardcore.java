@@ -30,6 +30,7 @@ import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -1321,6 +1322,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(PaginasMortalesSyncPayload.TYPE, PaginasMortalesSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LugoDiceSyncPayload.TYPE, LugoDiceSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LugoDiceAccionPayload.TYPE, LugoDiceAccionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(BarridoInfernalSyncPayload.TYPE, BarridoInfernalSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);

@@ -1,6 +1,7 @@
 package com.luishugomod01.client.gui;
 
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -8,6 +9,7 @@ import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
+import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
@@ -60,6 +62,68 @@ public class MomentoLugoHudOverlay implements HudElement {
         if (flashAlpha > 0.01F) {
             int a = Math.max(0, Math.min(255, (int) (flashAlpha * 255.0F)));
             extractor.fill(0, 0, sw, sh, (a << 24) | 0xFFFFFF);
+        }
+
+        float biFlashAlpha = BarridoInfernalClientManager.getHitFlashAlpha();
+        if (biFlashAlpha > 0.01F) {
+            int edgeH = Math.max(16, sh / 5);
+            int edgeW = Math.max(16, sw / 5);
+            int steps = 5;
+            for (int i = 0; i < steps; i++) {
+                float f = 1.0F - ((float) i / (float) steps);
+                int a = Math.max(0, Math.min(255, (int) (biFlashAlpha * f * f * 255.0F)));
+                int col = (a << 24) | 0xFF6B1A;
+                int yOff = (edgeH * i) / steps;
+                int yStep = Math.max(1, edgeH / steps);
+                extractor.fill(0, yOff, sw, yOff + yStep, col);
+                extractor.fill(0, sh - yOff - yStep, sw, sh - yOff, col);
+                int xOff = (edgeW * i) / steps;
+                int xStep = Math.max(1, edgeW / steps);
+                extractor.fill(xOff, 0, xOff + xStep, sh, col);
+                extractor.fill(sw - xOff - xStep, 0, sw - xOff, sh, col);
+            }
+        }
+
+        if (BarridoInfernalClientManager.isHudVisible()) {
+            BarridoInfernalSyncPayload bi = BarridoInfernalClientManager.getPayload();
+            if (bi != null) {
+                int alert = BarridoInfernalClientManager.getActiveAlert();
+                if (alert != BarridoInfernalSyncPayload.ALERTA_NINGUNA) {
+                    double biGuiScale = mc.getWindow().getGuiScale();
+                    if (biGuiScale <= 0.0D) {
+                        biGuiScale = 1.0D;
+                    }
+                    int biTopHeartsY = Math.max(8, (int) Math.round(10.0D / biGuiScale * 2.0D));
+                    int biMaxVidas = VidasClientState.isSincronizado() ? VidasClientState.getVidasMaximas() : 3;
+                    int biHeartsH = (biMaxVidas <= 5)
+                            ? Math.max(10, (int) Math.round(34.0D / biGuiScale))
+                            : (Math.max(18, (int) Math.round(48.0D / biGuiScale)) + 11);
+                    String alertTxt = switch (alert) {
+                        case BarridoInfernalSyncPayload.ALERTA_FRENO_SORPRESA -> "§e§l¡FRENO SORPRESA!";
+                        case BarridoInfernalSyncPayload.ALERTA_CAMBIO_SENTIDO -> "§b§l¡CAMBIO DE SENTIDO!";
+                        case BarridoInfernalSyncPayload.ALERTA_BARRA_ALTA -> "§b§l¡BARRA ALTA!";
+                        case BarridoInfernalSyncPayload.ALERTA_SECTOR_CAYENDO -> "§c§l¡SUELO CAYENDO!";
+                        default -> null;
+                    };
+                    if (alertTxt != null) {
+                        float ap = BarridoInfernalClientManager.getAlertProgress();
+                        int popY = ap < 0.12F ? Math.round((1.0F - ap / 0.12F) * 6.0F) : 0;
+                        int ay = Math.max(54, biTopHeartsY + biHeartsH + 46) - popY;
+                        Component comp = Component.literal(alertTxt);
+                        int bw = mc.font.width(comp) + 14;
+                        int bx = (sw - bw) / 2;
+                        int border = switch (alert) {
+                            case BarridoInfernalSyncPayload.ALERTA_CAMBIO_SENTIDO -> 0xFF38E8FF;
+                            case BarridoInfernalSyncPayload.ALERTA_BARRA_ALTA -> 0xFFE6EDF5;
+                            case BarridoInfernalSyncPayload.ALERTA_SECTOR_CAYENDO -> 0xFFFF3B30;
+                            default -> 0xFFFFD700;
+                        };
+                        extractor.fill(bx - 1, ay - 1, bx + bw + 1, ay + 12, border);
+                        extractor.fill(bx, ay, bx + bw, ay + 11, 0xCC0B101A);
+                        extractor.text(mc.font, comp, sw / 2 - mc.font.width(comp) / 2, ay + 1, 0xFFFFFFFF, true);
+                    }
+                }
+            }
         }
 
         float ldFlashAlpha = LugoDiceClientManager.getFeedbackFlashAlpha();

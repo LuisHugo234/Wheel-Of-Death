@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
+import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -44,6 +45,7 @@ public abstract class GameRendererMixin {
                 || SplashToonClientManager.isCinematicActive()
                 || PaginasMortalesClientManager.isCinematicActive()
                 || LugoDiceClientManager.isCinematicActive()
+                || BarridoInfernalClientManager.isCinematicActive()
                 || FrogzillaClientState.isDevoured()
                 || OguhExtraClientManager.isLocalPlayerBanished()
                 || ControlledSpectatorClientManager.isControlledCameraActive()) {

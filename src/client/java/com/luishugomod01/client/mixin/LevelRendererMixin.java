@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.lugo.ConstruirMemoriaWorldRenderer;
+import com.luishugomod01.client.lugo.BarridoInfernalWorldRenderer;
 import com.luishugomod01.client.lugo.LugoDiceWorldRenderer;
 import com.luishugomod01.client.lugo.PaginasMortalesWorldRenderer;
 import com.luishugomod01.client.lugo.SplashToonWorldRenderer;
@@ -44,5 +45,6 @@ public abstract class LevelRendererMixin {
         SplashToonWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         PaginasMortalesWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         LugoDiceWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        BarridoInfernalWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
     }
 }
