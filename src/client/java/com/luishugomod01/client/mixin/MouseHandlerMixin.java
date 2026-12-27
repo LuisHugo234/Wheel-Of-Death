@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
@@ -36,7 +37,8 @@ public abstract class MouseHandlerMixin {
     private void ruleta$bloquearGiroCamaraEnCinematica(double movementTime, CallbackInfo ci) {
         if (ReviveRitualClientManager.isLocalPlayerInCinematic()
                 || OguhExtraClientManager.isLocalPlayerBanished()
-                || LugoDiceClientManager.isCinematicActive()) {
+                || LugoDiceClientManager.isCinematicActive()
+                || ChoqueEsferasClientManager.isActive()) {
             ci.cancel();
             return;
         }
@@ -52,6 +54,17 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void ruleta$cambiarObjetivoEspectador(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (ChoqueEsferasClientManager.isPlayingInputActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.mouseHandler.isMouseGrabbed() && (mc.gui == null || mc.gui.screen() == null)) {
+                int btn = buttonInfo.button();
+                if (action == 1 && btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                    ChoqueEsferasClientManager.intentarEnviarTurbo();
+                    ci.cancel();
+                    return;
+                }
+            }
+        }
         if (LugoDiceClientManager.isActive()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.mouseHandler.isMouseGrabbed() && (mc.gui == null || mc.gui.screen() == null)) {

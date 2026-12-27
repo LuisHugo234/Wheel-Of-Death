@@ -6,6 +6,7 @@ import com.luishugomod01.lugo.minijuegos.BombLobbersMinijuego;
 import com.luishugomod01.lugo.minijuegos.ConstruirMemoriaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
 import com.luishugomod01.lugo.minijuegos.BarridoInfernalMinijuego;
+import com.luishugomod01.lugo.minijuegos.ChoqueEsferasMinijuego;
 import com.luishugomod01.lugo.minijuegos.LluviaCieloMinijuego;
 import com.luishugomod01.lugo.minijuegos.LugoDiceMinijuego;
 import com.luishugomod01.lugo.minijuegos.LuzRojaMinijuego;
@@ -20,6 +21,7 @@ import com.luishugomod01.lugo.minijuegos.TicTacBoomMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
+import com.luishugomod01.network.ChoqueEsferasSyncPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -136,6 +138,7 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.PAGINAS_MORTALES, PaginasMortalesMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.LUGO_DICE, LugoDiceMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.BARRIDO_INFERNAL, BarridoInfernalMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.CHOQUE_ESFERAS, ChoqueEsferasMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -591,6 +594,7 @@ public final class MomentoLugoServerManager {
             ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
             ServerPlayNetworking.send(sp, LugoDiceSyncPayload.inactivo());
             ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
+            ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
             sp.sendSystemMessage(Component.literal("§7[Momento Lugo] Has salido del modo espectador."));
             return 1;
         }
@@ -804,6 +808,40 @@ public final class MomentoLugoServerManager {
     }
 
     private static void construirExhibicionBriefing(ServerLevel level, BlockPos bOrigen) {
+        if (tipoSeleccionado == TipoMomentoLugo.CHOQUE_ESFERAS) {
+            int bx = bOrigen.getX();
+            int by = bOrigen.getY();
+            int bz = bOrigen.getZ() + 8;
+
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dx * dx + dz * dz > 9) {
+                        continue;
+                    }
+                    Block base = (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) ? Blocks.SMOOTH_QUARTZ : Blocks.PACKED_ICE;
+                    level.setBlock(new BlockPos(bx + dx, by, bz + dz), base.defaultBlockState(), 2);
+                }
+            }
+            level.setBlock(new BlockPos(bx, by - 1, bz), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+
+            level.setBlock(new BlockPos(bx - 2, by + 1, bz), Blocks.PACKED_ICE.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 2, bz), Blocks.CONCRETE.cyan().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 3, by + 2, bz), Blocks.STAINED_GLASS.lightBlue().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 2, bz - 1), Blocks.STAINED_GLASS.lightBlue().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 2, bz + 1), Blocks.STAINED_GLASS.lightBlue().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 3, bz), Blocks.CONCRETE.white().defaultBlockState(), 2);
+
+            level.setBlock(new BlockPos(bx + 2, by + 1, bz), Blocks.DYED_TERRACOTTA.red().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 2, bz), Blocks.CONCRETE.red().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 3, by + 2, bz), Blocks.STAINED_GLASS.red().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 2, bz - 1), Blocks.STAINED_GLASS.red().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 2, bz + 1), Blocks.STAINED_GLASS.red().defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 3, bz), Blocks.CONCRETE.white().defaultBlockState(), 2);
+
+            level.setBlock(new BlockPos(bx, by + 1, bz), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx, by + 2, bz), Blocks.SHROOMLIGHT.defaultBlockState(), 2);
+            return;
+        }
         if (tipoSeleccionado == TipoMomentoLugo.BARRIDO_INFERNAL) {
             int bx = bOrigen.getX();
             int by = bOrigen.getY();
@@ -1440,6 +1478,7 @@ public final class MomentoLugoServerManager {
         ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, LugoDiceSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
         enviarTitulo(sp, "§c§lELIMINADO", "§7" + motivo, 2, 32, 8);
         broadcast(server, "§c[Momento Lugo] §e" + sp.getScoreboardName() + " §cha sido eliminado (" + motivo + "). Quedan §e"
                 + PARTICIPANTES_VIVOS.size() + " §cvivos.");
@@ -1496,7 +1535,7 @@ public final class MomentoLugoServerManager {
         cierrePorEquipo = false;
         CIERRE_GANADORES.clear();
         enviarTituloGlobal(server, "§c§lSIN GANADORES", "§7Nadie sobrevivió a la prueba", 4, 46, 10);
-        if (tipoSeleccionado == TipoMomentoLugo.LUGO_DICE || tipoSeleccionado == TipoMomentoLugo.BARRIDO_INFERNAL) {
+        if (tipoSeleccionado == TipoMomentoLugo.LUGO_DICE || tipoSeleccionado == TipoMomentoLugo.BARRIDO_INFERNAL || tipoSeleccionado == TipoMomentoLugo.CHOQUE_ESFERAS) {
             reproducirSonidoGlobal(server, SoundEvents.VILLAGER_NO, 0.85F, 0.9F);
         } else {
             reproducirSonidoGlobal(server, SoundEvents.WITHER_DEATH, 0.55F, 0.85F);
@@ -1687,12 +1726,14 @@ public final class MomentoLugoServerManager {
         PaginasMortalesSyncPayload pmOff = PaginasMortalesSyncPayload.inactivo();
         LugoDiceSyncPayload ldOff = LugoDiceSyncPayload.inactivo();
         BarridoInfernalSyncPayload biOff = BarridoInfernalSyncPayload.inactivo();
+        ChoqueEsferasSyncPayload ceOff = ChoqueEsferasSyncPayload.inactivo();
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(sp, cmOff);
             ServerPlayNetworking.send(sp, stOff);
             ServerPlayNetworking.send(sp, pmOff);
             ServerPlayNetworking.send(sp, ldOff);
             ServerPlayNetworking.send(sp, biOff);
+            ServerPlayNetworking.send(sp, ceOff);
         }
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
 
@@ -1705,6 +1746,7 @@ public final class MomentoLugoServerManager {
         for (UUID uuid : new ArrayList<>(PARTICIPANTES_TOTALES)) {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
             if (sp != null && !sp.hasDisconnected()) {
+                ChoqueEsferasMinijuego.quitarModificadorVelocidad(sp);
                 MomentoLugoSavedData.consumirYRestaurarSnapshot(server, sp);
                 sp.setNoGravity(false);
                 sp.resetFallDistance();
@@ -1817,6 +1859,7 @@ public final class MomentoLugoServerManager {
             return;
         }
         if (!PARTICIPANTES_TOTALES.contains(sp.getUUID()) && MomentoLugoSavedData.tieneSnapshot(sp.getUUID())) {
+            ChoqueEsferasMinijuego.quitarModificadorVelocidad(sp);
             MomentoLugoSavedData.consumirYRestaurarSnapshot(server, sp);
             sp.setNoGravity(false);
             sp.sendSystemMessage(Component.literal("§e[Momento Lugo] Tu inventario y ubicación originales han sido restaurados tras tu desconexión."));
@@ -1846,6 +1889,17 @@ public final class MomentoLugoServerManager {
         ServerPlayNetworking.send(sp, PaginasMortalesSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, LugoDiceSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
+    }
+
+    public static void manejarTurboChoqueEsferas(MinecraftServer server, ServerPlayer player, float dirX, float dirZ) {
+        if (server == null || player == null || estado != Estado.EJECUCION) {
+            return;
+        }
+        if (minijuegoActivo instanceof ChoqueEsferasMinijuego choque) {
+            ServerLevel level = obtenerArenaLevel(server);
+            choque.procesarTurbo(server, level, player, dirX, dirZ);
+        }
     }
 
     public static void manejarAccionLugoDice(MinecraftServer server, ServerPlayer player, int bandera) {
@@ -1863,6 +1917,7 @@ public final class MomentoLugoServerManager {
             return;
         }
         UUID uuid = sp.getUUID();
+        ChoqueEsferasMinijuego.quitarModificadorVelocidad(sp);
         INSCRITOS.remove(uuid);
         ESPECTADORES_PREINSCRITOS.remove(uuid);
         if (estado == Estado.BRIEFING) {
@@ -1918,8 +1973,9 @@ public final class MomentoLugoServerManager {
     }
 
     public static void reproducirSonidoGlobal(MinecraftServer server, net.minecraft.sounds.SoundEvent sound, float vol, float pitch) {
+        float effectiveVol = (tipoSeleccionado == TipoMomentoLugo.CHOQUE_ESFERAS) ? Math.max(vol, 4.5F) : vol;
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-            sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(), sound, SoundSource.MASTER, vol, pitch);
+            sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(), sound, SoundSource.MASTER, effectiveVol, pitch);
         }
     }
 }

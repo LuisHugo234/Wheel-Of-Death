@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.gui.MomentoLugoAnuncioOverlay;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
+import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -27,5 +28,16 @@ public abstract class HudMixin {
             RuletaHudOverlay.renderizarGiroLugoSiOculto(extractor);
         }
         MomentoLugoAnuncioOverlay.render(extractor, deltaTracker);
+    }
+
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void ruleta$ocultarMiraChoqueEsferas(
+            GuiGraphicsExtractor extractor,
+            DeltaTracker deltaTracker,
+            CallbackInfo ci
+    ) {
+        if (ChoqueEsferasClientManager.isCinematicActive()) {
+            ci.cancel();
+        }
     }
 }

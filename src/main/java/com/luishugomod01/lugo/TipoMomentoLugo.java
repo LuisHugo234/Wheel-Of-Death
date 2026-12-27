@@ -126,6 +126,13 @@ public enum TipoMomentoLugo {
                     "Salta la barra de fuego antes de que te empuje.",
                     "No saltes cuando pase la barra superior sobre ti.",
                     "Cuidado: el suelo cae y las barras cambian de ritmo."
+            )),
+    CHOQUE_ESFERAS("choque_esferas", "Choque de Esferas", 1, 20, 1, true,
+            "Choca a tus rivales con tu esfera y sacalos de la isla.",
+            List.of(
+                    "Choca contra otros jugadores para hacerlos rebotar.",
+                    "Usa Clic Derecho para lanzar un embiste turbo.",
+                    "Cuidado: los bordes de la isla caen poco a poco."
             ));
 
     private final String id;

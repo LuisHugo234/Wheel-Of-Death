@@ -31,6 +31,8 @@ import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
+import com.luishugomod01.network.ChoqueEsferasSyncPayload;
+import com.luishugomod01.network.ChoqueEsferasTurboPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -1323,6 +1325,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(LugoDiceSyncPayload.TYPE, LugoDiceSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LugoDiceAccionPayload.TYPE, LugoDiceAccionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BarridoInfernalSyncPayload.TYPE, BarridoInfernalSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ChoqueEsferasSyncPayload.TYPE, ChoqueEsferasSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ChoqueEsferasTurboPayload.TYPE, ChoqueEsferasTurboPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1343,6 +1347,14 @@ public class Ruleta_Hardcore implements ModInitializer {
             MinecraftServer srv = player.level().getServer();
             if (srv != null) {
                 srv.execute(() -> MomentoLugoServerManager.manejarAccionLugoDice(srv, player, payload.bandera()));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(ChoqueEsferasTurboPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> MomentoLugoServerManager.manejarTurboChoqueEsferas(srv, player, payload.dirX(), payload.dirZ()));
             }
         });
 

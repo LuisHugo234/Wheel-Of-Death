@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkHeadLayer;
 import com.luishugomod01.client.parasito.ParasitoSculkMountTracker;
@@ -41,6 +42,11 @@ public abstract class AvatarRendererMixin {
                             || ControlledSpectatorClientManager.shouldHideSpectatorAvatar(avatar)
             );
             accessor.ruleta$setHasMountedParasito(ParasitoSculkMountTracker.hasMountedParasito(avatar.getId()));
+        }
+        if (ChoqueEsferasClientManager.shouldOverridePlayerVisualYaw(avatar.getUUID())) {
+            state.bodyRot = ChoqueEsferasClientManager.getVisualYawForPlayer(avatar.getUUID(), partialTick);
+            state.yRot = 0.0F;
+            state.xRot = 8.0F;
         }
     }
 

@@ -2,6 +2,7 @@ package com.luishugomod01.client.gui;
 
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
+import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -10,6 +11,7 @@ import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
+import com.luishugomod01.network.ChoqueEsferasSyncPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
@@ -123,6 +125,86 @@ public class MomentoLugoHudOverlay implements HudElement {
                         extractor.text(mc.font, comp, sw / 2 - mc.font.width(comp) / 2, ay + 1, 0xFFFFFFFF, true);
                     }
                 }
+            }
+        }
+
+        if (ChoqueEsferasClientManager.isHudVisible()) {
+            ChoqueEsferasSyncPayload ce = ChoqueEsferasClientManager.getPayload();
+            if (ce != null) {
+                int ceAlert = ChoqueEsferasClientManager.getActiveAlert();
+                if (ceAlert == ChoqueEsferasSyncPayload.ALERTA_BORDE_CAYENDO
+                        || ceAlert == ChoqueEsferasSyncPayload.ALERTA_MUERTE_SUBITA) {
+                    double ceGuiScale = mc.getWindow().getGuiScale();
+                    if (ceGuiScale <= 0.0D) {
+                        ceGuiScale = 1.0D;
+                    }
+                    int ceTopHeartsY = Math.max(8, (int) Math.round(10.0D / ceGuiScale * 2.0D));
+                    int ceMaxVidas = VidasClientState.isSincronizado() ? VidasClientState.getVidasMaximas() : 3;
+                    int ceHeartsH = (ceMaxVidas <= 5)
+                            ? Math.max(10, (int) Math.round(34.0D / ceGuiScale))
+                            : (Math.max(18, (int) Math.round(48.0D / ceGuiScale)) + 11);
+                    String alertTxt = ceAlert == ChoqueEsferasSyncPayload.ALERTA_BORDE_CAYENDO
+                            ? "§c§l¡EL BORDE SE DERRUMBA!"
+                            : "§e§l¡MUERTE SUBITA!";
+                    float ap = ChoqueEsferasClientManager.getAlertProgress();
+                    int popY = ap < 0.12F ? Math.round((1.0F - ap / 0.12F) * 6.0F) : 0;
+                    int ay = Math.max(54, ceTopHeartsY + ceHeartsH + 46) - popY;
+                    Component comp = Component.literal(alertTxt);
+                    int bw = mc.font.width(comp) + 14;
+                    int bx = (sw - bw) / 2;
+                    int border = ceAlert == ChoqueEsferasSyncPayload.ALERTA_BORDE_CAYENDO ? 0xFFFF3B30 : 0xFFFFD700;
+                    extractor.fill(bx - 1, ay - 1, bx + bw + 1, ay + 12, border);
+                    extractor.fill(bx, ay, bx + bw, ay + 11, 0xCC0B101A);
+                    extractor.text(mc.font, comp, sw / 2 - mc.font.width(comp) / 2, ay + 1, 0xFFFFFFFF, true);
+                }
+
+                float cd = ChoqueEsferasClientManager.getDisplayedCooldownTicks();
+                float charge = ChoqueEsferasClientManager.getTurboChargeProgress();
+                boolean listo = charge >= 0.999F;
+                int popY = Math.round(ChoqueEsferasClientManager.getTurboUsePopProgress() * 3.0F);
+                int badgeW = 62;
+                int badgeH = 26;
+                int badgeX = Math.min(sw - badgeW - 6, sw / 2 + 104);
+                int badgeY = sh - 34 - popY;
+                int badgeBorder = listo ? 0xFF00E5FF : 0xAA4A5A70;
+
+                extractor.fill(badgeX - 1, badgeY, badgeX + badgeW + 1, badgeY + badgeH, badgeBorder);
+                extractor.fill(badgeX, badgeY - 1, badgeX + badgeW, badgeY + badgeH + 1, badgeBorder);
+                extractor.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, 0xCC0B101A);
+                extractor.fill(badgeX + 1, badgeY, badgeX + badgeW - 1, badgeY + 1, listo ? 0x66FFFFFF : 0x22FFFFFF);
+
+                int mx = badgeX + 4;
+                int my = badgeY + 2;
+                extractor.fill(mx + 2, my, mx + 14, my + 22, 0xFFE6EDF5);
+                extractor.fill(mx + 1, my + 1, mx + 15, my + 21, 0xFFE6EDF5);
+                extractor.fill(mx, my + 2, mx + 16, my + 20, 0xFFE6EDF5);
+
+                extractor.fill(mx + 2, my + 1, mx + 14, my + 21, 0xFF141C28);
+                extractor.fill(mx + 1, my + 2, mx + 15, my + 20, 0xFF141C28);
+
+                extractor.fill(mx + 2, my + 2, mx + 7, my + 10, 0xFF1E293B);
+                extractor.fill(mx + 9, my + 2, mx + 14, my + 10, 0xFF1E293B);
+                if (listo) {
+                    boolean pulseBright = ((System.currentTimeMillis() / 220L) & 1L) == 0L;
+                    int rmbCol = pulseBright ? 0xFF3BF3FF : 0xFF00C9E8;
+                    extractor.fill(mx + 9, my + 2, mx + 14, my + 10, rmbCol);
+                    extractor.fill(mx + 10, my + 3, mx + 13, my + 5, 0x99FFFFFF);
+                } else {
+                    int fillH = Math.round(8.0F * charge);
+                    if (fillH > 0) {
+                        extractor.fill(mx + 9, my + 10 - fillH, mx + 14, my + 10, 0xFF00A8C6);
+                    }
+                }
+                extractor.fill(mx + 7, my + 1, mx + 9, my + 10, 0xFF0B101A);
+                extractor.fill(mx + 7, my + 3, mx + 9, my + 7, 0xFFCBD5E1);
+                extractor.fill(mx + 1, my + 10, mx + 15, my + 11, 0xFFE6EDF5);
+
+                Component labelComp = listo
+                        ? Component.literal("§b§lTURBO")
+                        : Component.literal(String.format("§7%.1fs", cd / 20.0F));
+                int tx = mx + 20;
+                int ty = badgeY + 9;
+                extractor.text(mc.font, labelComp, tx, ty, 0xFFFFFFFF, true);
             }
         }
 

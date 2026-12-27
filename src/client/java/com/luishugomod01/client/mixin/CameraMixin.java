@@ -3,6 +3,7 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
+import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -75,14 +76,16 @@ public abstract class CameraMixin {
                 + SplashToonClientManager.getShakeYawOffset()
                 + PaginasMortalesClientManager.getShakeYawOffset()
                 + LugoDiceClientManager.getShakeYawOffset()
-                + BarridoInfernalClientManager.getShakeYawOffset();
+                + BarridoInfernalClientManager.getShakeYawOffset()
+                + ChoqueEsferasClientManager.getShakeYawOffset();
         float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
                 + SplashToonClientManager.getShakePitchOffset()
                 + PaginasMortalesClientManager.getShakePitchOffset()
                 + LugoDiceClientManager.getShakePitchOffset()
-                + BarridoInfernalClientManager.getShakePitchOffset();
+                + BarridoInfernalClientManager.getShakePitchOffset()
+                + ChoqueEsferasClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
@@ -105,6 +108,9 @@ public abstract class CameraMixin {
                 cine = BarridoInfernalClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
+                cine = ChoqueEsferasClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
             }
             if (cine == null) {
@@ -115,6 +121,7 @@ public abstract class CameraMixin {
                 this.detached = OguhExtraClientManager.isLocalPlayerBanished()
                         || ControlledSpectatorClientManager.isControlledCameraActive()
                         || LugoDiceClientManager.isCinematicActive()
+                        || ChoqueEsferasClientManager.isCinematicActive()
                         || distSq > 0.55;
                 this.setPosition(cine.position());
                 this.setRotation(
@@ -151,6 +158,10 @@ public abstract class CameraMixin {
         if (player == null) {
             return;
         }
+        if (ChoqueEsferasClientManager.isCinematicActive()) {
+            cir.setReturnValue(ChoqueEsferasClientManager.getFixedFov());
+            return;
+        }
         ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
         if (cine == null) {
             cine = TicTacBoomClientManager.computeCinematicCamera(player, partialTick);
@@ -169,6 +180,9 @@ public abstract class CameraMixin {
         }
         if (cine == null) {
             cine = BarridoInfernalClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = ChoqueEsferasClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
