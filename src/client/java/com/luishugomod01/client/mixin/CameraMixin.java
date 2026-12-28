@@ -5,6 +5,7 @@ import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.SillasLocasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -78,7 +79,8 @@ public abstract class CameraMixin {
                 + PaginasMortalesClientManager.getShakeYawOffset()
                 + LugoDiceClientManager.getShakeYawOffset()
                 + BarridoInfernalClientManager.getShakeYawOffset()
-                + ChoqueEsferasClientManager.getShakeYawOffset();
+                + ChoqueEsferasClientManager.getShakeYawOffset()
+                + PescaTesorosClientManager.getShakeYawOffset();
         float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
@@ -86,7 +88,8 @@ public abstract class CameraMixin {
                 + PaginasMortalesClientManager.getShakePitchOffset()
                 + LugoDiceClientManager.getShakePitchOffset()
                 + BarridoInfernalClientManager.getShakePitchOffset()
-                + ChoqueEsferasClientManager.getShakePitchOffset();
+                + ChoqueEsferasClientManager.getShakePitchOffset()
+                + PescaTesorosClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
@@ -115,6 +118,9 @@ public abstract class CameraMixin {
                 cine = SillasLocasClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
+                cine = PescaTesorosClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
             }
             if (cine == null) {
@@ -127,6 +133,7 @@ public abstract class CameraMixin {
                         || LugoDiceClientManager.isCinematicActive()
                         || ChoqueEsferasClientManager.isCinematicActive()
                         || SillasLocasClientManager.isCinematicActive()
+                        || PescaTesorosClientManager.isCinematicActive()
                         || distSq > 0.55;
                 this.setPosition(cine.position());
                 this.setRotation(
@@ -191,6 +198,9 @@ public abstract class CameraMixin {
         }
         if (cine == null) {
             cine = SillasLocasClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = PescaTesorosClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);

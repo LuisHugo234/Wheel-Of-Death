@@ -55,6 +55,7 @@ import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.SillasLocasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
@@ -86,6 +87,7 @@ import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
 import com.luishugomod01.network.SillasLocasSyncPayload;
+import com.luishugomod01.network.PescaTesorosSyncPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -361,6 +363,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> SillasLocasClientManager.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(PescaTesorosSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> PescaTesorosClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -393,6 +399,16 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             MomentoLugoClientState.tick(client);
             MomentoLugoAnuncioClientManager.tick(client);
             ChoqueEsferasClientManager.tick(client);
+            PescaTesorosClientManager.tick(client);
+            if (PescaTesorosClientManager.isActive()
+                    && client.mouseHandler.isMouseGrabbed()
+                    && (client.gui == null || client.gui.screen() == null)) {
+                while (client.options.keyUse.consumeClick()) {
+                    if (PescaTesorosClientManager.isPlayingInputActive() && !PescaTesorosClientManager.isCharging()) {
+                        PescaTesorosClientManager.onKeyUseFallbackPress();
+                    }
+                }
+            }
             if (ChoqueEsferasClientManager.isPlayingInputActive()
                     && client.mouseHandler.isMouseGrabbed()
                     && (client.gui == null || client.gui.screen() == null)) {
@@ -439,6 +455,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             BarridoInfernalClientManager.reset();
             ChoqueEsferasClientManager.reset();
             SillasLocasClientManager.reset();
+            PescaTesorosClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

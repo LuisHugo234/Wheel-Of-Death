@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.frogzilla.FrogzillaClientState;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
@@ -29,7 +30,7 @@ public abstract class KeyboardInputMixin extends ClientInput {
             this.moveVector = Vec2.ZERO;
             return;
         }
-        if (ChoqueEsferasClientManager.isPreparing()) {
+        if (ChoqueEsferasClientManager.isPreparing() || PescaTesorosClientManager.isPreparing()) {
             this.keyPresses = Input.EMPTY;
             this.moveVector = Vec2.ZERO;
             return;

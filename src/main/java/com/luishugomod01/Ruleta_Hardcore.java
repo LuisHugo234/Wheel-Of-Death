@@ -34,6 +34,8 @@ import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
 import com.luishugomod01.network.SillasLocasSentarsePayload;
 import com.luishugomod01.network.SillasLocasSyncPayload;
+import com.luishugomod01.network.PescaTesorosLanzarPayload;
+import com.luishugomod01.network.PescaTesorosSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasTurboPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
@@ -1331,6 +1333,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ChoqueEsferasTurboPayload.TYPE, ChoqueEsferasTurboPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SillasLocasSyncPayload.TYPE, SillasLocasSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SillasLocasSentarsePayload.TYPE, SillasLocasSentarsePayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PescaTesorosSyncPayload.TYPE, PescaTesorosSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PescaTesorosLanzarPayload.TYPE, PescaTesorosLanzarPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1367,6 +1371,14 @@ public class Ruleta_Hardcore implements ModInitializer {
             MinecraftServer srv = player.level().getServer();
             if (srv != null) {
                 srv.execute(() -> MomentoLugoServerManager.manejarSentarseSillasLocas(srv, player));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(PescaTesorosLanzarPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> MomentoLugoServerManager.manejarLanzamientoPescaTesoros(srv, player, payload.power01(), payload.aimYawDeg()));
             }
         });
 
@@ -1926,6 +1938,11 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // Espejismo de Ender Pearl: 5% de probabilidad de generar un Creeper al lanzar
         UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (player != null && world != null
+                    && world.dimension().equals(MomentoLugoServerManager.DIM_MOMENTO_LUGO)
+                    && player.getItemInHand(hand).is(Items.FISHING_ROD)) {
+                return InteractionResult.FAIL;
+            }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 ItemStack held = sp.getItemInHand(hand);
                 if (MomentoLugoServerManager.isEnJuego() && world instanceof ServerLevel serverLevel) {

@@ -4,6 +4,7 @@ import com.luishugomod01.client.gui.MomentoLugoAnuncioOverlay;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.SillasLocasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -39,7 +40,9 @@ public abstract class HudMixin {
             DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
-        if (ChoqueEsferasClientManager.isCinematicActive() || SillasLocasClientManager.isSeatedOrCelebration()) {
+        if (ChoqueEsferasClientManager.isCinematicActive()
+                || SillasLocasClientManager.isSeatedOrCelebration()
+                || PescaTesorosClientManager.isCinematicActive()) {
             ci.cancel();
         }
     }

@@ -3,6 +3,7 @@ package com.luishugomod01.lugo;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.lugo.minijuegos.AscensoLavaMinijuego;
 import com.luishugomod01.lugo.minijuegos.SillasLocasMinijuego;
+import com.luishugomod01.lugo.minijuegos.PescaTesorosMinijuego;
 import com.luishugomod01.lugo.minijuegos.BombLobbersMinijuego;
 import com.luishugomod01.lugo.minijuegos.ConstruirMemoriaMinijuego;
 import com.luishugomod01.lugo.minijuegos.CuatroCamarasMinijuego;
@@ -22,6 +23,7 @@ import com.luishugomod01.lugo.minijuegos.TicTacBoomMinijuego;
 import com.luishugomod01.lugo.minijuegos.TntRunMinijuego;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.SillasLocasSyncPayload;
+import com.luishugomod01.network.PescaTesorosSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
@@ -77,6 +79,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -143,6 +148,7 @@ public final class MomentoLugoServerManager {
         REGISTRO.put(TipoMomentoLugo.BARRIDO_INFERNAL, BarridoInfernalMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.CHOQUE_ESFERAS, ChoqueEsferasMinijuego::new);
         REGISTRO.put(TipoMomentoLugo.SILLAS_LOCAS, SillasLocasMinijuego::new);
+        REGISTRO.put(TipoMomentoLugo.PESCA_TESOROS, PescaTesorosMinijuego::new);
     }
 
     private static Estado estado = Estado.INACTIVO;
@@ -600,6 +606,7 @@ public final class MomentoLugoServerManager {
             ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
             ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
             ServerPlayNetworking.send(sp, SillasLocasSyncPayload.inactivo());
+            ServerPlayNetworking.send(sp, PescaTesorosSyncPayload.inactivo());
             sp.sendSystemMessage(Component.literal("§7[Momento Lugo] Has salido del modo espectador."));
             return 1;
         }
@@ -813,6 +820,46 @@ public final class MomentoLugoServerManager {
     }
 
     private static void construirExhibicionBriefing(ServerLevel level, BlockPos bOrigen) {
+        if (tipoSeleccionado == TipoMomentoLugo.PESCA_TESOROS) {
+            int bx = bOrigen.getX();
+            int by = bOrigen.getY();
+            int bz = bOrigen.getZ() + 8;
+
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.abs(dx) == 2 && Math.abs(dz) == 2) {
+                        continue;
+                    }
+                    if (dz >= 1) {
+                        BlockState pierBlock = (dz == 1)
+                                ? Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)
+                                : Blocks.OAK_PLANKS.defaultBlockState();
+                        level.setBlock(new BlockPos(bx + dx, by, bz + dz), pierBlock, 2);
+                    } else {
+                        level.setBlock(new BlockPos(bx + dx, by - 2, bz + dz), Blocks.SEA_LANTERN.defaultBlockState(), 2);
+                        level.setBlock(new BlockPos(bx + dx, by - 1, bz + dz), Blocks.STAINED_GLASS.cyan().defaultBlockState(), 2);
+                        level.setBlock(new BlockPos(bx + dx, by, bz + dz), Blocks.STAINED_GLASS.lightBlue().defaultBlockState(), 2);
+                    }
+                }
+            }
+
+            level.setBlock(new BlockPos(bx, by + 1, bz - 1), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx, by + 2, bz - 1), Blocks.CHEST.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 1, bz + 1), Blocks.BARREL.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 2, by + 2, bz + 1), Blocks.LANTERN.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx + 1, by + 1, bz + 1), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
+
+            BlockState leaves = Blocks.JUNGLE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+            level.setBlock(new BlockPos(bx - 2, by + 1, bz + 1), Blocks.JUNGLE_LOG.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 2, bz + 1), Blocks.JUNGLE_LOG.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 3, bz + 1), Blocks.JUNGLE_LOG.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(bx - 2, by + 4, bz + 1), leaves, 2);
+            level.setBlock(new BlockPos(bx - 1, by + 4, bz + 1), leaves, 2);
+            level.setBlock(new BlockPos(bx - 3, by + 4, bz + 1), leaves, 2);
+            level.setBlock(new BlockPos(bx - 2, by + 4, bz), leaves, 2);
+            level.setBlock(new BlockPos(bx - 2, by + 4, bz + 2), leaves, 2);
+            return;
+        }
         if (tipoSeleccionado == TipoMomentoLugo.SILLAS_LOCAS) {
             int bx = bOrigen.getX();
             int by = bOrigen.getY();
@@ -1517,6 +1564,7 @@ public final class MomentoLugoServerManager {
         ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, SillasLocasSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, PescaTesorosSyncPayload.inactivo());
         enviarTitulo(sp, "§c§lELIMINADO", "§7" + motivo, 2, 32, 8);
         broadcast(server, "§c[Momento Lugo] §e" + sp.getScoreboardName() + " §cha sido eliminado (" + motivo + "). Quedan §e"
                 + PARTICIPANTES_VIVOS.size() + " §cvivos.");
@@ -1573,7 +1621,7 @@ public final class MomentoLugoServerManager {
         cierrePorEquipo = false;
         CIERRE_GANADORES.clear();
         enviarTituloGlobal(server, "§c§lSIN GANADORES", "§7Nadie sobrevivió a la prueba", 4, 46, 10);
-        if (tipoSeleccionado == TipoMomentoLugo.LUGO_DICE || tipoSeleccionado == TipoMomentoLugo.BARRIDO_INFERNAL || tipoSeleccionado == TipoMomentoLugo.CHOQUE_ESFERAS || tipoSeleccionado == TipoMomentoLugo.SILLAS_LOCAS) {
+        if (tipoSeleccionado == TipoMomentoLugo.LUGO_DICE || tipoSeleccionado == TipoMomentoLugo.BARRIDO_INFERNAL || tipoSeleccionado == TipoMomentoLugo.CHOQUE_ESFERAS || tipoSeleccionado == TipoMomentoLugo.SILLAS_LOCAS || tipoSeleccionado == TipoMomentoLugo.PESCA_TESOROS) {
             reproducirSonidoGlobal(server, SoundEvents.VILLAGER_NO, 0.85F, 0.9F);
         } else {
             reproducirSonidoGlobal(server, SoundEvents.WITHER_DEATH, 0.55F, 0.85F);
@@ -1766,6 +1814,7 @@ public final class MomentoLugoServerManager {
         BarridoInfernalSyncPayload biOff = BarridoInfernalSyncPayload.inactivo();
         ChoqueEsferasSyncPayload ceOff = ChoqueEsferasSyncPayload.inactivo();
         SillasLocasSyncPayload slOff = SillasLocasSyncPayload.inactivo();
+        PescaTesorosSyncPayload ptOff = PescaTesorosSyncPayload.inactivo();
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(sp, cmOff);
             ServerPlayNetworking.send(sp, stOff);
@@ -1774,6 +1823,7 @@ public final class MomentoLugoServerManager {
             ServerPlayNetworking.send(sp, biOff);
             ServerPlayNetworking.send(sp, ceOff);
             ServerPlayNetworking.send(sp, slOff);
+            ServerPlayNetworking.send(sp, ptOff);
         }
         ControlledSpectatorServerManager.finalizarTodosEspectadoresMomentoLugo(server);
 
@@ -1933,6 +1983,17 @@ public final class MomentoLugoServerManager {
         ServerPlayNetworking.send(sp, BarridoInfernalSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, ChoqueEsferasSyncPayload.inactivo());
         ServerPlayNetworking.send(sp, SillasLocasSyncPayload.inactivo());
+        ServerPlayNetworking.send(sp, PescaTesorosSyncPayload.inactivo());
+    }
+
+    public static void manejarLanzamientoPescaTesoros(MinecraftServer server, ServerPlayer player, float power01, float aimYawDeg) {
+        if (server == null || player == null || estado != Estado.EJECUCION) {
+            return;
+        }
+        if (minijuegoActivo instanceof PescaTesorosMinijuego pesca) {
+            ServerLevel level = obtenerArenaLevel(server);
+            pesca.procesarLanzamiento(server, level, player, power01, aimYawDeg);
+        }
     }
 
     public static void manejarSentarseSillasLocas(MinecraftServer server, ServerPlayer player) {

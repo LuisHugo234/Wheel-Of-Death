@@ -140,6 +140,13 @@ public enum TipoMomentoLugo {
                     "Muevete por la pista mientras suene la musica.",
                     "Al parar la musica, corre y da Clic Der. en una silla.",
                     "Puedes empujar con Clic Izq. Quien quede de pie pierde."
+            )),
+    PESCA_TESOROS("pesca_tesoros", "Pesca de Tesoros", 1, 20, 1, true,
+            "Pesca tesoros en la laguna y suma mas puntos que nadie.",
+            List.of(
+                    "Manten Clic Der. para apuntar y suelta para lanzar.",
+                    "Los carriles lejanos dan cofres y estrellas de mas puntos.",
+                    "Evita las botas viejas y los peces globo."
             ));
 
     private final String id;

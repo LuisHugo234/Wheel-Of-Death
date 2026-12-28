@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
 import com.luishugomod01.network.ParasitoSculkKeyPayload;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -18,7 +19,7 @@ public abstract class KeyboardHandlerMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void ruleta$capturarQteParasitoSculk(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
-        if (LugoDiceClientManager.isActive()) {
+        if (LugoDiceClientManager.isActive() || PescaTesorosClientManager.isActive()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.gui != null && mc.gui.screen() == null) {
                 if (mc.options.keySwapOffhand.matches(keyEvent)

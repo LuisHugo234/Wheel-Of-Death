@@ -3,6 +3,7 @@ package com.luishugomod01.client.gui;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -12,6 +13,7 @@ import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
+import com.luishugomod01.network.PescaTesorosSyncPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.MomentoLugoBriefingPayload;
 import com.luishugomod01.network.MomentoLugoHudPayload;
@@ -205,6 +207,85 @@ public class MomentoLugoHudOverlay implements HudElement {
                 int tx = mx + 20;
                 int ty = badgeY + 9;
                 extractor.text(mc.font, labelComp, tx, ty, 0xFFFFFFFF, true);
+            }
+        }
+
+        if (PescaTesorosClientManager.isHudVisible()) {
+            PescaTesorosSyncPayload pt = PescaTesorosClientManager.getPayload();
+            if (pt != null) {
+                boolean aturdido = PescaTesorosClientManager.getDisplayedStunTicks() > 0.0F
+                        || pt.estadoCanaLocal() == PescaTesorosSyncPayload.CANA_ATURDIDO;
+                boolean cargando = PescaTesorosClientManager.isCharging();
+                boolean lista = !aturdido && pt.estadoCanaLocal() == PescaTesorosSyncPayload.CANA_LISTA;
+                float power = cargando ? PescaTesorosClientManager.getChargePower() : 0.0F;
+
+                int badgeW = aturdido ? 76 : 68;
+                int badgeH = 26;
+                int badgeX = Math.min(sw - badgeW - 6, sw / 2 + 104);
+                int badgeY = sh - 34;
+                int badgeBorder = aturdido ? 0xFFFF3B30 : (cargando ? 0xFFFFD700 : (lista ? 0xFF00E5FF : 0xAA4A5A70));
+
+                extractor.fill(badgeX - 1, badgeY, badgeX + badgeW + 1, badgeY + badgeH, badgeBorder);
+                extractor.fill(badgeX, badgeY - 1, badgeX + badgeW, badgeY + badgeH + 1, badgeBorder);
+                extractor.fill(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, 0xCC0B101A);
+                extractor.fill(badgeX + 1, badgeY, badgeX + badgeW - 1, badgeY + 1, (lista || cargando) ? 0x66FFFFFF : 0x22FFFFFF);
+
+                int mx = badgeX + 4;
+                int my = badgeY + 2;
+                extractor.fill(mx + 2, my, mx + 14, my + 22, 0xFFE6EDF5);
+                extractor.fill(mx + 1, my + 1, mx + 15, my + 21, 0xFFE6EDF5);
+                extractor.fill(mx, my + 2, mx + 16, my + 20, 0xFFE6EDF5);
+                extractor.fill(mx + 2, my + 1, mx + 14, my + 21, 0xFF141C28);
+                extractor.fill(mx + 1, my + 2, mx + 15, my + 20, 0xFF141C28);
+                extractor.fill(mx + 2, my + 2, mx + 7, my + 10, 0xFF1E293B);
+                extractor.fill(mx + 9, my + 2, mx + 14, my + 10, 0xFF1E293B);
+                if (aturdido) {
+                    extractor.fill(mx + 9, my + 2, mx + 14, my + 10, 0xFFB91C1C);
+                } else if (cargando) {
+                    extractor.fill(mx + 9, my + 2, mx + 14, my + 10, 0xFFFFD700);
+                    extractor.fill(mx + 10, my + 3, mx + 13, my + 5, 0xAAFFFFFF);
+                } else if (lista) {
+                    boolean pulseBright = ((System.currentTimeMillis() / 240L) & 1L) == 0L;
+                    extractor.fill(mx + 9, my + 2, mx + 14, my + 10, pulseBright ? 0xFF3BF3FF : 0xFF00C9E8);
+                    extractor.fill(mx + 10, my + 3, mx + 13, my + 5, 0x99FFFFFF);
+                } else {
+                    extractor.fill(mx + 9, my + 6, mx + 14, my + 10, 0xFF475569);
+                }
+                extractor.fill(mx + 7, my + 1, mx + 9, my + 10, 0xFF0B101A);
+                extractor.fill(mx + 7, my + 3, mx + 9, my + 7, 0xFFCBD5E1);
+                extractor.fill(mx + 1, my + 10, mx + 15, my + 11, 0xFFE6EDF5);
+
+                int tx = mx + 20;
+                if (aturdido) {
+                    extractor.text(mc.font, Component.literal("§c§lATURDIDO"), tx, badgeY + 9, 0xFFFFFFFF, true);
+                } else {
+                    int segW = 12;
+                    int segGap = 2;
+                    int segY = badgeY + 14;
+                    int segH = 8;
+                    int activeLane = !cargando ? 0 : (power <= 0.33F ? 1 : (power <= 0.67F ? 2 : 3));
+                    String laneHeader = cargando
+                            ? ("§e§lC" + activeLane)
+                            : (lista ? "§b1 §8| §b2 §8| §b3" : "§7...");
+                    extractor.text(mc.font, Component.literal(laneHeader), tx, badgeY + 4, 0xFFFFFFFF, true);
+                    for (int s = 1; s <= 3; s++) {
+                        int sx = tx + (s - 1) * (segW + segGap);
+                        int bg = 0xFF1E293B;
+                        extractor.fill(sx, segY, sx + segW, segY + segH, bg);
+                        if (cargando) {
+                            float minP = s == 1 ? 0.0F : (s == 2 ? 0.33F : 0.67F);
+                            float maxP = s == 1 ? 0.33F : (s == 2 ? 0.67F : 1.0F);
+                            float frac = Math.max(0.0F, Math.min(1.0F, (power - minP) / (maxP - minP)));
+                            if (frac > 0.0F) {
+                                int col = s == 1 ? 0xFF22D3EE : (s == 2 ? 0xFFFACC15 : 0xFFFF9F1C);
+                                int fw = Math.max(1, Math.round(segW * frac));
+                                extractor.fill(sx, segY, sx + fw, segY + segH, col);
+                            }
+                        } else if (lista) {
+                            extractor.fill(sx, segY + segH - 2, sx + segW, segY + segH, 0x6600E5FF);
+                        }
+                    }
+                }
             }
         }
 

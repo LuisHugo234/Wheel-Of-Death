@@ -2,6 +2,7 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
 import com.luishugomod01.client.lugo.SillasLocasClientManager;
+import com.luishugomod01.client.lugo.PescaTesorosClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
@@ -61,6 +62,32 @@ public abstract class MouseHandlerMixin {
                 int btn = buttonInfo.button();
                 if (action == 1 && btn == InputConstants.MOUSE_BUTTON_RIGHT) {
                     ChoqueEsferasClientManager.intentarEnviarTurbo();
+                    ci.cancel();
+                    return;
+                }
+            }
+        }
+        if (PescaTesorosClientManager.isActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            int btn = buttonInfo.button();
+            if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                if (action == 0 && PescaTesorosClientManager.isCharging()) {
+                    PescaTesorosClientManager.onRightMouseRelease();
+                    ci.cancel();
+                    return;
+                }
+                if (PescaTesorosClientManager.isPlayingInputActive()
+                        && mc != null && mc.mouseHandler.isMouseGrabbed()
+                        && (mc.gui == null || mc.gui.screen() == null)) {
+                    if (action == 1) {
+                        PescaTesorosClientManager.onRightMousePress();
+                    } else if (action == 0) {
+                        PescaTesorosClientManager.onRightMouseRelease();
+                    }
+                    ci.cancel();
+                    return;
+                }
+                if (mc != null && mc.mouseHandler.isMouseGrabbed() && (mc.gui == null || mc.gui.screen() == null)) {
                     ci.cancel();
                     return;
                 }
@@ -136,7 +163,7 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearScrollLugoDice(long window, double xOffset, double yOffset, CallbackInfo ci) {
-        if (!LugoDiceClientManager.isActive()) {
+        if (!LugoDiceClientManager.isActive() && !PescaTesorosClientManager.isActive()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
