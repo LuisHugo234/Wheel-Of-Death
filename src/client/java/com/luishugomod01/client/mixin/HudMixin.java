@@ -3,9 +3,12 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.client.gui.MomentoLugoAnuncioOverlay;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,7 +39,17 @@ public abstract class HudMixin {
             DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
-        if (ChoqueEsferasClientManager.isCinematicActive()) {
+        if (ChoqueEsferasClientManager.isCinematicActive() || SillasLocasClientManager.isSeatedOrCelebration()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "setOverlayMessage", at = @At("HEAD"), cancellable = true)
+    private void ruleta$ocultarAvisoDesmontarSillasLocas(Component message, boolean animateColor, CallbackInfo ci) {
+        if (SillasLocasClientManager.isActive()
+                && message != null
+                && message.getContents() instanceof TranslatableContents tc
+                && "mount.onboard".equals(tc.getKey())) {
             ci.cancel();
         }
     }

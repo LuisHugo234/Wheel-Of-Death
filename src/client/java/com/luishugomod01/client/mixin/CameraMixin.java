@@ -4,6 +4,7 @@ import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoAnuncioClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
@@ -111,6 +112,9 @@ public abstract class CameraMixin {
                 cine = ChoqueEsferasClientManager.computeCinematicCamera(player, partialTick);
             }
             if (cine == null) {
+                cine = SillasLocasClientManager.computeCinematicCamera(player, partialTick);
+            }
+            if (cine == null) {
                 cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);
             }
             if (cine == null) {
@@ -122,6 +126,7 @@ public abstract class CameraMixin {
                         || ControlledSpectatorClientManager.isControlledCameraActive()
                         || LugoDiceClientManager.isCinematicActive()
                         || ChoqueEsferasClientManager.isCinematicActive()
+                        || SillasLocasClientManager.isCinematicActive()
                         || distSq > 0.55;
                 this.setPosition(cine.position());
                 this.setRotation(
@@ -183,6 +188,9 @@ public abstract class CameraMixin {
         }
         if (cine == null) {
             cine = ChoqueEsferasClientManager.computeCinematicCamera(player, partialTick);
+        }
+        if (cine == null) {
+            cine = SillasLocasClientManager.computeCinematicCamera(player, partialTick);
         }
         if (cine == null) {
             cine = OguhExtraClientManager.computeBanishmentCamera(player, partialTick);

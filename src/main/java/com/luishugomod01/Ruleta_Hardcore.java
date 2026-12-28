@@ -32,6 +32,8 @@ import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
+import com.luishugomod01.network.SillasLocasSentarsePayload;
+import com.luishugomod01.network.SillasLocasSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasTurboPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
@@ -1327,6 +1329,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(BarridoInfernalSyncPayload.TYPE, BarridoInfernalSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ChoqueEsferasSyncPayload.TYPE, ChoqueEsferasSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ChoqueEsferasTurboPayload.TYPE, ChoqueEsferasTurboPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SillasLocasSyncPayload.TYPE, SillasLocasSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SillasLocasSentarsePayload.TYPE, SillasLocasSentarsePayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(GuardarConfigAdminPayload.TYPE, GuardarConfigAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AccionAdminPayload.TYPE, AccionAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SolicitarRevivirJugadorPayload.TYPE, SolicitarRevivirJugadorPayload.STREAM_CODEC);
@@ -1355,6 +1359,14 @@ public class Ruleta_Hardcore implements ModInitializer {
             MinecraftServer srv = player.level().getServer();
             if (srv != null) {
                 srv.execute(() -> MomentoLugoServerManager.manejarTurboChoqueEsferas(srv, player, payload.dirX(), payload.dirZ()));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(SillasLocasSentarsePayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                srv.execute(() -> MomentoLugoServerManager.manejarSentarseSillasLocas(srv, player));
             }
         });
 

@@ -133,6 +133,13 @@ public enum TipoMomentoLugo {
                     "Choca contra otros jugadores para hacerlos rebotar.",
                     "Usa Clic Derecho para lanzar un embiste turbo.",
                     "Cuidado: los bordes de la isla caen poco a poco."
+            )),
+    SILLAS_LOCAS("sillas_locas", "Sillas Locas", 1, 20, 1, true,
+            "Baila al ritmo de la musica y gana una silla al parar.",
+            List.of(
+                    "Muevete por la pista mientras suene la musica.",
+                    "Al parar la musica, corre y da Clic Der. en una silla.",
+                    "Puedes empujar con Clic Izq. Quien quede de pie pierde."
             ));
 
     private final String id;

@@ -2,9 +2,11 @@ package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
+import com.luishugomod01.network.SillasLocasSyncPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -106,6 +108,28 @@ public abstract class FogRendererMixin {
             fogData.renderDistanceEnd = Math.min(fogData.renderDistanceEnd, farEnd);
             fogData.skyEnd = Math.min(fogData.skyEnd, farEnd);
             fogData.cloudEnd = Math.min(fogData.cloudEnd, farEnd);
+        }
+
+        if (SillasLocasClientManager.isActive()) {
+            SillasLocasSyncPayload sl = SillasLocasClientManager.getPayload();
+            if (sl != null && level.dimension().identifier().toString().equals(sl.dimensionId())) {
+                float[] theme = new float[3];
+                SillasLocasClientManager.getClubThemeFloats(theme);
+                fogData.environmentalStart = Math.min(fogData.environmentalStart, 22.0f);
+                fogData.environmentalEnd = Math.min(fogData.environmentalEnd, 68.0f);
+                fogData.renderDistanceStart = Math.min(fogData.renderDistanceStart, 22.0f);
+                fogData.renderDistanceEnd = Math.min(fogData.renderDistanceEnd, 68.0f);
+                if (sl.fase() == SillasLocasSyncPayload.FASE_VEREDICTO) {
+                    fogData.color.x = 0.08f;
+                    fogData.color.y = 0.015f;
+                    fogData.color.z = 0.02f;
+                } else {
+                    fogData.color.x = 0.018f + theme[0] * 0.035f;
+                    fogData.color.y = 0.018f + theme[1] * 0.035f;
+                    fogData.color.z = 0.030f + theme[2] * 0.045f;
+                }
+                return;
+            }
         }
 
         if (!level.dimension().equals(Level.OVERWORLD)) {

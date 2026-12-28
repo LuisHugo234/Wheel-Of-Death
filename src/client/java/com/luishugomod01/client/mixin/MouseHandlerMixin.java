@@ -1,6 +1,7 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.parasito.ParasitoSculkClientState;
@@ -60,6 +61,17 @@ public abstract class MouseHandlerMixin {
                 int btn = buttonInfo.button();
                 if (action == 1 && btn == InputConstants.MOUSE_BUTTON_RIGHT) {
                     ChoqueEsferasClientManager.intentarEnviarTurbo();
+                    ci.cancel();
+                    return;
+                }
+            }
+        }
+        if (SillasLocasClientManager.isPlayingInputActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.mouseHandler.isMouseGrabbed() && (mc.gui == null || mc.gui.screen() == null)) {
+                int btn = buttonInfo.button();
+                if (action == 1 && btn == InputConstants.MOUSE_BUTTON_RIGHT) {
+                    SillasLocasClientManager.intentarSentarse();
                     ci.cancel();
                     return;
                 }

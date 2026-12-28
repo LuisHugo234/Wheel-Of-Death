@@ -54,6 +54,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegis
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
 import com.luishugomod01.client.lugo.ChoqueEsferasClientManager;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.lugo.LugoDiceClientManager;
 import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
@@ -84,6 +85,7 @@ import com.luishugomod01.network.MomentoLugoHudPayload;
 import com.luishugomod01.network.ConstruirMemoriaSyncPayload;
 import com.luishugomod01.network.BarridoInfernalSyncPayload;
 import com.luishugomod01.network.ChoqueEsferasSyncPayload;
+import com.luishugomod01.network.SillasLocasSyncPayload;
 import com.luishugomod01.network.LugoDiceAccionPayload;
 import com.luishugomod01.network.LugoDiceSyncPayload;
 import com.luishugomod01.network.PaginasMortalesSyncPayload;
@@ -355,6 +357,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> ChoqueEsferasClientManager.updateFromPayload(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(SillasLocasSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> SillasLocasClientManager.updateFromPayload(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(OguhMeteoroPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> OguhExtraClientManager.manejarMeteoro(payload));
         });
@@ -394,6 +400,13 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
                     ChoqueEsferasClientManager.intentarEnviarTurbo();
                 }
             }
+            if (SillasLocasClientManager.isPlayingInputActive()
+                    && client.mouseHandler.isMouseGrabbed()
+                    && (client.gui == null || client.gui.screen() == null)) {
+                while (client.options.keyUse.consumeClick()) {
+                    SillasLocasClientManager.intentarSentarse();
+                }
+            }
             if (LugoDiceClientManager.isPlayingInputActive()
                     && client.mouseHandler.isMouseGrabbed()
                     && (client.gui == null || client.gui.screen() == null)) {
@@ -425,6 +438,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             LugoDiceClientManager.reset();
             BarridoInfernalClientManager.reset();
             ChoqueEsferasClientManager.reset();
+            SillasLocasClientManager.reset();
             OguhExtraClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();

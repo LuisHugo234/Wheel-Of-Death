@@ -1,8 +1,10 @@
 package com.luishugomod01.client.mixin;
 
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
+import com.luishugomod01.network.SillasLocasSyncPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightmapRenderStateExtractor;
@@ -107,6 +109,44 @@ public abstract class LightmapRenderStateExtractorMixin {
                         Mth.lerp(pulse, state.skyLightColor.y(), 0.24f),
                         Mth.lerp(pulse, state.skyLightColor.z(), 0.28f)
                 );
+            }
+        }
+
+        if (SillasLocasClientManager.isActive()) {
+            SillasLocasSyncPayload sl = SillasLocasClientManager.getPayload();
+            Minecraft mc = Minecraft.getInstance();
+            if (sl != null && mc != null && mc.level != null
+                    && mc.level.dimension().identifier().toString().equals(sl.dimensionId())) {
+                float[] theme = new float[3];
+                SillasLocasClientManager.getClubThemeFloats(theme);
+                float ar;
+                float ag;
+                float ab;
+                if (sl.fase() == SillasLocasSyncPayload.FASE_VEREDICTO) {
+                    ar = 0.09f;
+                    ag = 0.015f;
+                    ab = 0.02f;
+                } else if (sl.fase() == SillasLocasSyncPayload.FASE_AMAGUE_PAUSA) {
+                    boolean blink = ((System.currentTimeMillis() / 90L) & 1L) == 0L;
+                    ar = blink ? 0.14f : 0.02f;
+                    ag = blink ? 0.10f : 0.02f;
+                    ab = 0.03f;
+                } else if (sl.fase() == SillasLocasSyncPayload.FASE_BUSCAR_SILLA) {
+                    ar = 0.035f;
+                    ag = 0.035f;
+                    ab = 0.045f;
+                } else if (sl.fase() == SillasLocasSyncPayload.FASE_CELEBRACION) {
+                    ar = 0.16f;
+                    ag = 0.13f;
+                    ab = 0.05f;
+                } else {
+                    float dim = (sl.modificadorRonda() == SillasLocasSyncPayload.MOD_APAGON_RELAMPAGO) ? 0.025f : 0.06f;
+                    ar = 0.02f + theme[0] * dim;
+                    ag = 0.02f + theme[1] * dim;
+                    ab = 0.03f + theme[2] * dim;
+                }
+                state.skyLightColor = new Vector3f(ar * 0.6f, ag * 0.6f, ab * 0.6f);
+                state.ambientColor = new Vector3f(ar, ag, ab);
             }
         }
     }
