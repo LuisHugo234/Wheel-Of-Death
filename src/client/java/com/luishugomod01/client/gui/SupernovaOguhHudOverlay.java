@@ -30,14 +30,18 @@ public class SupernovaOguhHudOverlay implements HudElement {
 
         if (mc.level != null && mc.level.dimension().equals(Level.NETHER)
                 && (fase == SupernovaOguhSyncPayload.FASE_CRECIENDO || fase == SupernovaOguhSyncPayload.FASE_SELLANDO)) {
+            OguhHudScale scale = OguhHudScale.compute(mc, extractor);
             int nx = Math.floorDiv((int) Math.floor(SupernovaOguhClientManager.getBunkerX()), 8);
             int nz = Math.floorDiv((int) Math.floor(SupernovaOguhClientManager.getBunkerZ()), 8);
             String msg = "VUELVE AL OVERWORLD - PORTAL NETHER X:" + nx + " Z:" + nz;
             int msgW = mc.font.width(msg);
-            int cx = width / 2;
-            int yTop = 58;
+            int cx = scale.virtualW() / 2;
+            int yTop = Math.max(28, scale.getVidasBottomVirtualY(mc) + 6) + 28;
+            extractor.pose().pushMatrix();
+            extractor.pose().scale(scale.scaleFactor(), scale.scaleFactor());
             extractor.fill(cx - msgW / 2 - 6, yTop - 3, cx + msgW / 2 + 6, yTop + 11, 0xB8000000);
             extractor.centeredText(mc.font, msg, cx, yTop, 0xFFFFD166);
+            extractor.pose().popMatrix();
         }
 
         if (enBunker) {

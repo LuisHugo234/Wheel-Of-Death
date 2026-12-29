@@ -75,9 +75,9 @@ public class CalizSangreHudOverlay implements HudElement {
         }
 
         int screenW = extractor.guiWidth();
-        int screenH = extractor.guiHeight();
         long now = System.currentTimeMillis();
         float timeSec = (now % 1_000_000L) * 0.001f;
+        OguhHudScale scale = OguhHudScale.compute(mc, extractor);
 
         boolean evap = CalizSangreClientManager.isEvaporando();
         boolean sellado = CalizSangreClientManager.isSellado();
@@ -96,13 +96,17 @@ public class CalizSangreHudOverlay implements HudElement {
             alertTag = ((now / 260L) % 2L == 0L) ? "§cDRENANDO" : "§4DRENANDO";
         }
 
-        int hotbarRightX = screenW / 2 + 91;
         int offhandOffset = (mc.player.getMainArm() == HumanoidArm.LEFT && !mc.player.getOffhandItem().isEmpty()) ? 28 : 0;
+        float nativeHotbarRightX = screenW / 2.0f + 91.0f + offhandOffset;
+        float virtualHotbarRightX = scale.toVirtualX(nativeHotbarRightX);
         int shakeX = (evap || quebrado) ? (((now / 65L) % 2L == 0L) ? -1 : 1) : 0;
-        int chaliceBaseX = Math.min(screenW - TEX_W - 6, hotbarRightX + 10 + offhandOffset);
+        int chaliceBaseX = Math.min(scale.virtualW() - TEX_W - 6, Math.round(virtualHotbarRightX) + 10);
         int chaliceX = chaliceBaseX + shakeX;
-        int chaliceY = screenH - BASE_OPAQUE_HEIGHT;
+        int chaliceY = scale.virtualH() - BASE_OPAQUE_HEIGHT;
         int chaliceCenterX = chaliceBaseX + TEX_W / 2;
+
+        extractor.pose().pushMatrix();
+        extractor.pose().scale(scale.scaleFactor(), scale.scaleFactor());
 
         float hitPulse = CalizSangreClientManager.getRubyPulse();
         if (((sellado || fillRatio >= 0.80f) && !quebrado) || (hitPulse > 0.12f && !quebrado)) {
@@ -143,6 +147,7 @@ public class CalizSangreHudOverlay implements HudElement {
         if (alertTag != null) {
             extractor.centeredText(mc.font, Component.literal(alertTag), chaliceCenterX, chaliceY - 11, 0xFFFFFFFF);
         }
+        extractor.pose().popMatrix();
     }
 
     private static void drawSoftHalo(GuiGraphicsExtractor extractor, int cx, int cy, int rx, int ry, int rgb, int maxAlpha) {

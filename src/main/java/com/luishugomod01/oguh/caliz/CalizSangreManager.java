@@ -232,7 +232,7 @@ public final class CalizSangreManager {
             }
         } else {
             long idleLimit = modoSolitario ? EVAP_IDLE_SOLO_TICKS : EVAP_IDLE_MULTI_TICKS;
-            if (progresoGlobalCorazones < metaGlobalCorazones && (currentTick - ultimoGolpeValidoTick) >= idleLimit) {
+            if (progresoGlobalCorazones > 0.0f && progresoGlobalCorazones < metaGlobalCorazones && (currentTick - ultimoGolpeValidoTick) >= idleLimit) {
                 if (!evaporando) {
                     evaporando = true;
                     proximoDrenajeTick = currentTick + EVAP_INTERVAL_TICKS;
@@ -242,6 +242,9 @@ public final class CalizSangreManager {
                     proximoDrenajeTick = currentTick + EVAP_INTERVAL_TICKS;
                     float drain = metaGlobalCorazones * EVAP_RATE;
                     progresoGlobalCorazones = Math.max(0.0f, progresoGlobalCorazones - drain);
+                    if (progresoGlobalCorazones <= 0.0f) {
+                        evaporando = false;
+                    }
                     dirtySync = true;
                 }
             } else if (evaporando) {

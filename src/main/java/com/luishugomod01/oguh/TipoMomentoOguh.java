@@ -80,8 +80,8 @@ public enum TipoMomentoOguh {
     CALIZ_SANGRE(
             "caliz_sangre",
             "El Caliz de Sangre",
-            "Inflige dano en corazones a mobs hostiles reales en 3:00 min para llenar el caliz global. Si no se llena, todos pierden 1 corazon maximo.",
-            "El Caliz de Sangre: Durante 3:00 minutos todo el servidor debe cooperar infligiendo dano en corazones a mobs hostiles reales para colmar el caliz compartido (50 corazones en solitario, o 45 x N con minimo personal de 15 en multijugador). Si no se llena a tiempo, todos pierden 1 corazon de vida maxima persistente."
+            "Inflige daño en corazones a mobs hostiles reales en 3:00 min para llenar el caliz global. Si no se llena, todos pierden 1 corazon maximo.",
+            "El Caliz de Sangre: Durante 3:00 minutos todo el servidor debe cooperar infligiendo daño en corazones a mobs hostiles reales para colmar el caliz compartido (50 corazones en solitario, o 45 x N con minimo personal de 15 en multijugador). Si no se llena a tiempo, todos pierden 1 corazon de vida maxima persistente."
     );
 
     private final String id;

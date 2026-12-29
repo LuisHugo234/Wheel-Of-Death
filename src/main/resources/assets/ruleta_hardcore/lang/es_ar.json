@@ -18,5 +18,7 @@
   "entity.ruleta_hardcore.delfin_torpedo": "Delfín Torpedo",
   "entity.ruleta_hardcore.zoglin_demoledor": "Zoglin Demoledor",
   "entity.ruleta_hardcore.phantom_pesadilla": "Phantom de Pesadilla",
-  "entity.ruleta_hardcore.parasito_sculk": "Parásito de Sculk"
+  "entity.ruleta_hardcore.parasito_sculk": "Parásito de Sculk",
+  "key.category.ruleta_hardcore.ruleta_hardcore": "Ruleta Hardcore",
+  "key.ruleta_hardcore.toggle_oguh_aviso": "Ocultar/Mostrar aviso de Momento Oguh"
 }

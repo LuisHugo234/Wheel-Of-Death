@@ -118,15 +118,32 @@ import com.luishugomod01.network.VidasJugadorPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import com.luishugomod01.network.VidasSyncPayload;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
 
 public class Ruleta_HardcoreClient implements ClientModInitializer {
+
+    private static KeyMapping keyToggleAvisoOguh;
+
+    public static String getNombreTeclaAvisoOguh() {
+        return keyToggleAvisoOguh != null ? keyToggleAvisoOguh.getTranslatedKeyMessage().getString() : "O";
+    }
+
     @Override
     public void onInitializeClient() {
+        KeyMapping.Category catRuleta = KeyMapping.Category.register(Ruleta_Hardcore.id("ruleta_hardcore"));
+        keyToggleAvisoOguh = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.ruleta_hardcore.toggle_oguh_aviso",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_O,
+                catRuleta
+        ));
         ModelLayerRegistry.registerModelLayer(MimicModel.LAYER_LOCATION, MimicModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(NigromanteModel.LAYER_LOCATION, NigromanteModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(CreeperFantasmaModel.LAYER_LOCATION, CreeperFantasmaModel::createBodyLayer);
@@ -436,6 +453,13 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhExtraClientManager.tick(client);
             SupernovaOguhClientManager.tick(client);
             CalizSangreClientManager.tick(client);
+            if (keyToggleAvisoOguh != null) {
+                while (keyToggleAvisoOguh.consumeClick()) {
+                    if (OguhChallengeHudOverlay.getEstadoActual() != null && OguhChallengeHudOverlay.getEstadoActual().activo()) {
+                        OguhChallengeHudOverlay.toggleAvisoOculto();
+                    }
+                }
+            }
             ConejismoClientState.tick(client);
             ParasitoSculkClientState.tick(client);
             ParasitoSculkMountTracker.tick(client);

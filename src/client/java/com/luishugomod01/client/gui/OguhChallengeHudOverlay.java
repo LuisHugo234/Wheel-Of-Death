@@ -1,6 +1,7 @@
 package com.luishugomod01.client.gui;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.client.Ruleta_HardcoreClient;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -51,6 +52,15 @@ public class OguhChallengeHudOverlay implements HudElement {
 
     private static MomentoOguhRetoSyncPayload estadoActual = null;
     private static int ultimoSegundoSonido = -1;
+    private static boolean avisoOculto = false;
+
+    public static void toggleAvisoOculto() {
+        avisoOculto = !avisoOculto;
+    }
+
+    public static boolean isAvisoOculto() {
+        return avisoOculto;
+    }
 
     public static void actualizarDesdePayload(MomentoOguhRetoSyncPayload payload) {
         if (payload == null || !payload.activo()) {
@@ -59,6 +69,7 @@ public class OguhChallengeHudOverlay implements HudElement {
         }
         if (estadoActual == null || !payload.retoId().equals(estadoActual.retoId())) {
             ultimoSegundoSonido = -1;
+            avisoOculto = false;
         }
         estadoActual = payload;
 
@@ -76,6 +87,7 @@ public class OguhChallengeHudOverlay implements HudElement {
     public static void reset() {
         estadoActual = null;
         ultimoSegundoSonido = -1;
+        avisoOculto = false;
     }
 
     public static MomentoOguhRetoSyncPayload getEstadoActual() {
@@ -93,27 +105,17 @@ public class OguhChallengeHudOverlay implements HudElement {
             return;
         }
 
-        int width = extractor.guiWidth();
         long now = System.currentTimeMillis();
+        OguhHudScale scale = OguhHudScale.compute(mc, extractor);
+        boolean mostrarDebugF3 = mc.getDebugOverlay() != null && mc.getDebugOverlay().showDebugScreen();
 
-        // Los efectos de pocion vanilla ocupan una fila por tipo (beneficos / daninos) y envuelven por ancho
-        int perRow = Math.max(1, (width - 4) / 25);
-        int nBen = 0;
-        int nBad = 0;
-        for (var effectInst : mc.player.getActiveEffects()) {
-            if (effectInst.showIcon()) {
-                if (effectInst.getEffect().value().isBeneficial()) {
-                    nBen++;
-                } else {
-                    nBad++;
-                }
-            }
+        extractor.pose().pushMatrix();
+        extractor.pose().scale(scale.scaleFactor(), scale.scaleFactor());
+        renderizarRelojSuperior(extractor, mc, scale, data, now);
+        if (!mostrarDebugF3) {
+            renderizarPanelMision(extractor, mc, data, now);
         }
-        int effectRows = (nBen + perRow - 1) / perRow + (nBad + perRow - 1) / perRow;
-        int panelTopY = effectRows > 0 ? 6 + effectRows * 30 : 10;
-
-        renderizarRelojSuperior(extractor, mc, width, data, now);
-        renderizarPanelMision(extractor, mc, width, panelTopY, data, now);
+        extractor.pose().popMatrix();
     }
 
     // ------------------------------------------------------------------------------------------
@@ -196,72 +198,39 @@ public class OguhChallengeHudOverlay implements HudElement {
     private void renderizarRelojSuperior(
             GuiGraphicsExtractor extractor,
             Minecraft mc,
-            int screenWidth,
+            OguhHudScale scale,
             MomentoOguhRetoSyncPayload data,
             long now
     ) {
-        double guiScale = mc.getWindow().getGuiScale();
-        if (guiScale <= 0) guiScale = 1.0;
-
-        int topHeartsY = Math.max(8, (int) Math.round(10.0 / guiScale * 2.0));
-        int maximas = VidasClientState.isSincronizado() ? VidasClientState.getVidasMaximas() : 3;
-        int heartsBlockH = (maximas <= 5)
-                ? Math.max(10, (int) Math.round(34.0 / guiScale))
-                : (Math.max(18, (int) Math.round(48.0 / guiScale)) + 11);
-
-        int centerX = screenWidth / 2;
-        int boxY = topHeartsY + heartsBlockH + 5;
+        int centerX = scale.virtualW() / 2;
+        int boxY = Math.max(28, scale.getVidasBottomVirtualY(mc) + 6);
 
         int seg = Math.max(0, data.segundosRestantes());
         String tiempoTxt = String.format("%02d:%02d", seg / 60, seg % 60);
-        String faseTxt = limpiar(data.faseTexto());
 
         boolean safe = data.cumpliendo();
         boolean urgente = seg < 15 && !safe;
         float pulso = urgente ? 0.5f + 0.5f * Mth.sin(now * 0.012f) : 0.0f;
         int accent = safe ? RGB_SAFE : RGB_DANGER;
 
-        int faseW = mc.font.width(faseTxt);
-        int bannerW = Math.max(200, faseW + 90);
-        int bannerH = 40;
+        int bannerW = 200;
+        int bannerH = 24;
         int bx = centerX - bannerW / 2;
 
         franjaDifuminada(extractor, bx, boxY, bannerW, bannerH, RGB_PANEL, 0xCC, 0x55);
-        // Linea superior fina de acento + leve resplandor bajo ella
         lineaDifuminada(extractor, bx, boxY, bannerW, 1, accent, 0xFF);
         lineaDifuminada(extractor, bx, boxY + 1, bannerW, 2, accent, 0x30);
 
-        // Accion corta, limpia y nitida
-        int faseCol = "ritual_de_silencio".equals(data.retoId())
-                ? 0xFFFFFFFF
-                : (safe ? mix(RGB_MINT, 0xFFFFFF, 0.25f) : 0xFFFFD6DE);
-        textoSombra(extractor, mc, faseTxt, centerX - faseW / 2, boxY + 6, faseCol);
-
-        // Reloj grande y en negrita
-        float clockScale = 1.40f + 0.05f * pulso;
+        float clockScale = 1.40f;
         String clockBold = "\u00A7l" + tiempoTxt;
         int clockW = mc.font.width(clockBold);
-        int clockCol = urgente ? (0xFF000000 | mix(0xFFFFFF, 0xFF2A45, pulso)) : 0xFFFFFFFF;
+        int clockCol = safe ? 0xFF38F278 : (urgente ? (0xFF000000 | mix(0xFFFFFF, 0xFF2A45, pulso)) : 0xFFFFFFFF);
         extractor.pose().pushMatrix();
-        extractor.pose().translate(centerX, boxY + 17);
+        extractor.pose().translate(centerX, boxY + 6);
         extractor.pose().scale(clockScale, clockScale);
         extractor.text(mc.font, Component.literal(clockBold), -clockW / 2 + 1, 1, 0xCC000000, false);
         extractor.text(mc.font, Component.literal(clockBold), -clockW / 2, 0, clockCol, true);
         extractor.pose().popMatrix();
-
-        // Barra de progreso de 2px que se vacia con el tiempo restante
-        float ratio = data.segundosTotalesFase() > 0
-                ? Mth.clamp((float) seg / (float) data.segundosTotalesFase(), 0.0f, 1.0f)
-                : 0.0f;
-        int barW = 104;
-        int barX = centerX - barW / 2;
-        int barY = boxY + bannerH - 6;
-        extractor.fill(barX, barY, barX + barW, barY + 2, 0x44FFFFFF & 0x44FFFFFF);
-        int fillW = Math.round(barW * ratio);
-        if (fillW > 0) {
-            int barRgb = urgente ? mix(RGB_DANGER, 0xFF4058, pulso) : (safe ? RGB_MINT : RGB_CORAL);
-            extractor.fill(barX, barY, barX + fillW, barY + 2, argb(0xF0, barRgb));
-        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -270,36 +239,55 @@ public class OguhChallengeHudOverlay implements HudElement {
     private void renderizarPanelMision(
             GuiGraphicsExtractor extractor,
             Minecraft mc,
-            int screenWidth,
-            int topY,
             MomentoOguhRetoSyncPayload data,
             long now
     ) {
+        int leftX = 10;
+        int topY = 10;
+        String tecla = Ruleta_HardcoreClient.getNombreTeclaAvisoOguh();
+
+        if (avisoOculto) {
+            Component hintHidden = Component.empty()
+                    .append(estilo("Presiona [", 0xC8CCD4, false))
+                    .append(estilo(tecla, 0xE8D08A, false))
+                    .append(estilo("] para ver aviso", 0xC8CCD4, false));
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(leftX, topY);
+            extractor.pose().scale(0.75f, 0.75f);
+            extractor.text(mc.font, hintHidden, 0, 0, 0xCCFFFFFF, true);
+            extractor.pose().popMatrix();
+            return;
+        }
+
         boolean safe = data.cumpliendo();
-        int accent = safe ? RGB_SAFE : RGB_DANGER;
         boolean hayTarjeta = data.mostrarTarjetaJugador() && !data.objetivoNombre().isEmpty();
 
-        int maxTextW = 176;
-        int pad = 8;
-        int barW = 3;
-        int iconSize = 20;
-        int lineH = 11;
+        float headerScale = 0.88f;
+        float bodyScale = 0.82f;
+        float hintScale = 0.78f;
+        int iconSize = 18;
+        int wrapVirtualW = 260;
+        int wrapRawW = Math.round(wrapVirtualW / bodyScale);
+        int bodyLineH = 9;
 
         Component etiqueta = etiquetaMomento();
         Component titulo = estilo(limpiar(data.titulo()), 0xFFFFFF, true);
-        List<FormattedCharSequence> reglaLineas = mc.font.split(resaltar(data.regla()), maxTextW);
+        List<FormattedCharSequence> reglaLineas = mc.font.split(resaltar(data.regla()), wrapRawW);
 
         String estadoRaw = limpiar(data.estadoJugador()).trim();
-        if (!estadoRaw.isEmpty() && (Character.isLetterOrDigit(estadoRaw.charAt(0))
-                || estadoRaw.charAt(0) == '\u00A1' || estadoRaw.charAt(0) == '\u00BF')) {
-            estadoRaw = (safe ? "\u2713 " : "\u25B2 ") + estadoRaw;
+        List<FormattedCharSequence> estadoLineas = List.of();
+        if (!estadoRaw.isEmpty()) {
+            if (Character.isLetterOrDigit(estadoRaw.charAt(0))
+                    || estadoRaw.charAt(0) == '\u00A1' || estadoRaw.charAt(0) == '\u00BF') {
+                estadoRaw = (safe ? "\u2713 " : "\u25B2 ") + estadoRaw;
+            }
+            int estadoRgb = safe ? RGB_MINT : 0xFF8A9B;
+            estadoLineas = mc.font.split(estilo(estadoRaw, estadoRgb, safe), wrapRawW);
         }
-        int estadoRgb = safe ? RGB_MINT : 0xFF8A9B;
-        List<FormattedCharSequence> estadoLineas = mc.font.split(estilo(estadoRaw, estadoRgb, safe), maxTextW - 4);
 
-        // Tarjeta del jugador objetivo (integrada)
         Component tarjetaSup = null;
         Component tarjetaCoords = null;
+        int headSize = 16;
         if (hayTarjeta) {
             double dx = mc.player.getX() - (data.objetivoX() + 0.5);
             double dy = mc.player.getY() - data.objetivoY();
@@ -313,118 +301,109 @@ public class OguhChallengeHudOverlay implements HudElement {
                     .append(estilo("  \u2022  ", 0x8A8F98, false))
                     .append(estilo(dist + "m", 0xFFFFFF, true));
         }
-        int headSize = 22;
 
-        int contentW = Math.max(mc.font.width(etiqueta), mc.font.width(titulo)) + iconSize + 8;
-        contentW = Math.max(contentW, 150);
-        for (FormattedCharSequence l : reglaLineas) contentW = Math.max(contentW, mc.font.width(l));
-        for (FormattedCharSequence l : estadoLineas) contentW = Math.max(contentW, mc.font.width(l) + 4);
+        int totalH = iconSize + 4 + reglaLineas.size() * bodyLineH;
         if (hayTarjeta) {
-            contentW = Math.max(contentW, headSize + 8 + Math.max(mc.font.width(tarjetaSup), mc.font.width(tarjetaCoords)));
+            totalH += 3 + headSize;
+        }
+        if (!estadoLineas.isEmpty()) {
+            totalH += 3 + estadoLineas.size() * bodyLineH;
+        }
+        totalH += 4 + 8;
+
+        int veilW = 240;
+        int veilSteps = 12;
+        for (int s = 0; s < veilSteps; s++) {
+            float u = (float) s / veilSteps;
+            float fade = 1.0f - u;
+            int a = Math.round(0x36 * fade * fade);
+            if (a <= 1) {
+                continue;
+            }
+            int x0 = leftX - 4 + Math.round(u * veilW);
+            int x1 = leftX - 4 + Math.round(((float) (s + 1) / veilSteps) * veilW);
+            extractor.fill(x0, topY - 3, x1, topY + totalH + 2, argb(a, 0x09060D));
         }
 
-        int boxW = barW + pad * 2 + contentW;
-        int headerH = iconSize;
-        int descH = reglaLineas.size() * lineH;
-        int cardH = hayTarjeta ? headSize : 0;
-        int statusH = estadoLineas.size() * lineH + 8;
-
-        int boxH = pad + headerH + 6 + 1 + 6 + descH + 6
-                + (hayTarjeta ? (1 + 6 + cardH + 6) : 0)
-                + statusH;
-
-        int boxX = Math.max(8, screenWidth - boxW - 8);
-        int right = boxX + boxW;
-
-        // Fondo: degradado vertical suave (#0E0A14 ~84%)
-        extractor.fillGradient(boxX, topY, right, topY + boxH, argb(0xD6, RGB_PANEL), argb(0xDE, 0x08060D));
-        // Barra de acento izquierda de 3px
-        extractor.fill(boxX, topY, boxX + barW, topY + boxH, argb(0xFF, accent));
-        // Acentos de esquina (en lugar de marco cerrado)
-        int cc = argb(0xCC, mix(accent, 0xFFFFFF, 0.25f));
-        extractor.fill(right - 6, topY, right, topY + 1, cc);
-        extractor.fill(right - 1, topY, right, topY + 6, cc);
-        extractor.fill(right - 6, topY + boxH - 1, right, topY + boxH, cc);
-        extractor.fill(right - 1, topY + boxH - 6, right, topY + boxH, cc);
-
-        int cl = boxX + barW + pad;
-        int cr = right - pad;
-        int cw = cr - cl;
-        int y = topY + pad;
-
-        // Encabezado: icono de Oguh + etiqueta + nombre del reto
-        float glow = 0.55f + 0.45f * Mth.sin(now * 0.004f);
-        int glowRgb = mix(RGB_CORAL, RGB_MAGENTA, 0.5f);
-        extractor.fillGradient(cl - 2, y - 2, cl + iconSize + 2, y + iconSize + 2,
-                argb(Math.round(0x38 * glow), glowRgb), argb(Math.round(0x14 * glow), glowRgb));
         extractor.pose().pushMatrix();
-        extractor.pose().translate(cl, y);
+        extractor.pose().translate(leftX, topY);
         float is = iconSize / (float) OGUH_SHEET_FRAME;
         extractor.pose().scale(is, is);
         extractor.blit(RenderPipelines.GUI_TEXTURED, TEX_OGUH_ICON, 0, 0, 0.0f, 0.0f,
                 OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_H, 0xFFFFFFFF);
         extractor.pose().popMatrix();
-        // Marco con esquinas del icono
-        int ic = argb(0xDD, glowRgb);
-        int ix0 = cl - 2, iy0 = y - 2, ix1 = cl + iconSize + 2, iy1 = y + iconSize + 2;
-        extractor.fill(ix0, iy0, ix0 + 4, iy0 + 1, ic);
-        extractor.fill(ix0, iy0, ix0 + 1, iy0 + 4, ic);
-        extractor.fill(ix1 - 4, iy0, ix1, iy0 + 1, ic);
-        extractor.fill(ix1 - 1, iy0, ix1, iy0 + 4, ic);
-        extractor.fill(ix0, iy1 - 1, ix0 + 4, iy1, ic);
-        extractor.fill(ix0, iy1 - 4, ix0 + 1, iy1, ic);
-        extractor.fill(ix1 - 4, iy1 - 1, ix1, iy1, ic);
-        extractor.fill(ix1 - 1, iy1 - 4, ix1, iy1, ic);
 
-        int tx = cl + iconSize + 8;
-        extractor.text(mc.font, etiqueta, tx, y + 1, 0xFFFFFFFF, true);
-        extractor.text(mc.font, titulo, tx, y + 11, 0xFFFFFFFF, true);
-        y += headerH + 6;
+        int tx = leftX + iconSize + 5;
+        extractor.pose().pushMatrix();
+        extractor.pose().translate(tx, topY + 1);
+        extractor.pose().scale(headerScale, headerScale);
+        extractor.text(mc.font, etiqueta, 0, 0, 0xFFFFFFFF, true);
+        extractor.pose().popMatrix();
 
-        // Divisor
-        extractor.fill(cl, y, cr, y + 1, 0x26FFFFFF);
-        y += 1 + 6;
+        extractor.pose().pushMatrix();
+        extractor.pose().translate(tx, topY + 10);
+        extractor.pose().scale(headerScale, headerScale);
+        extractor.text(mc.font, titulo, 0, 0, 0xFFFFFFFF, true);
+        extractor.pose().popMatrix();
 
-        // Descripcion escaneable
+        int y = topY + iconSize + 4;
         for (FormattedCharSequence line : reglaLineas) {
-            extractor.text(mc.font, line, cl, y, 0xFFFFFFFF, true);
-            y += lineH;
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(leftX, y);
+            extractor.pose().scale(bodyScale, bodyScale);
+            extractor.text(mc.font, line, 0, 0, 0xFFFFFFFF, true);
+            extractor.pose().popMatrix();
+            y += bodyLineH;
         }
-        y += 6;
 
-        // Tarjeta del jugador objetivo
         if (hayTarjeta) {
-            extractor.fill(cl, y, cr, y + 1, 0x26FFFFFF);
-            y += 1 + 6;
-            int borderRgb = mix(RGB_GOLD, RGB_MAGENTA, 0.5f + 0.5f * Mth.sin(now * 0.003f));
-            int hx = cl;
-            int hy = y;
-            extractor.fill(hx - 1, hy - 1, hx + headSize + 1, hy + headSize + 1, argb(0xFF, borderRgb));
-            extractor.fill(hx, hy, hx + headSize, hy + headSize, 0xFF0A0508);
+            y += 3;
             Identifier skinTex = obtenerTexturaSkinJugador(mc, data.objetivoUuid());
             float hs = headSize / 8.0f;
             extractor.pose().pushMatrix();
-            extractor.pose().translate(hx, hy);
+            extractor.pose().translate(leftX, y);
             extractor.pose().scale(hs, hs);
             extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 8.0f, 8.0f, 8, 8, 64, 64, 0xFFFFFFFF);
             extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 40.0f, 8.0f, 8, 8, 64, 64, 0xFFFFFFFF);
             extractor.pose().popMatrix();
-            int ttx = hx + headSize + 8;
-            extractor.text(mc.font, tarjetaSup, ttx, hy + 2, 0xFFFFFFFF, true);
-            extractor.text(mc.font, tarjetaCoords, ttx, hy + headSize - 10, 0xFFFFFFFF, true);
-            y += cardH + 6;
+
+            int ttx = leftX + headSize + 5;
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(ttx, y + 1);
+            extractor.pose().scale(0.80f, 0.80f);
+            extractor.text(mc.font, tarjetaSup, 0, 0, 0xFFFFFFFF, true);
+            extractor.pose().popMatrix();
+
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(ttx, y + 9);
+            extractor.pose().scale(0.80f, 0.80f);
+            extractor.text(mc.font, tarjetaCoords, 0, 0, 0xFFFFFFFF, true);
+            extractor.pose().popMatrix();
+            y += headSize;
         }
 
-        // Banda de estado al pie (fondo tintado, sin borde)
-        boolean pulseDanger = !safe && ((now / 260L) % 2L == 0L);
-        int bandA = safe ? 0x42 : (pulseDanger ? 0x58 : 0x42);
-        int bandRgb = safe ? 0x0F5A33 : 0x7A1030;
-        extractor.fill(boxX + barW, y, right, topY + boxH, argb(bandA, bandRgb));
-        int sy = y + 4;
-        for (FormattedCharSequence sLine : estadoLineas) {
-            extractor.text(mc.font, sLine, cl + 2, sy, 0xFFFFFFFF, true);
-            sy += lineH;
+        if (!estadoLineas.isEmpty()) {
+            y += 3;
+            for (FormattedCharSequence sLine : estadoLineas) {
+                extractor.pose().pushMatrix();
+                extractor.pose().translate(leftX, y);
+                extractor.pose().scale(bodyScale, bodyScale);
+                extractor.text(mc.font, sLine, 0, 0, 0xFFFFFFFF, true);
+                extractor.pose().popMatrix();
+                y += bodyLineH;
+            }
         }
+
+        y += 4;
+        Component hint = Component.empty()
+                .append(estilo("Presiona [", 0xC8CCD4, false))
+                .append(estilo(tecla, 0xE8D08A, false))
+                .append(estilo("] para ocultar aviso", 0xC8CCD4, false));
+        extractor.pose().pushMatrix();
+        extractor.pose().translate(leftX, y);
+        extractor.pose().scale(hintScale, hintScale);
+        extractor.text(mc.font, hint, 0, 0, 0xFFFFFFFF, true);
+        extractor.pose().popMatrix();
     }
 
     private static Identifier obtenerTexturaSkinJugador(Minecraft mc, UUID uuid) {

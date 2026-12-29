@@ -29,7 +29,11 @@ public class OguhSilenceHudOverlay implements HudElement {
         boolean jugadorVivo = mc.player != null && mc.player.isAlive() && !mc.player.isSpectator();
 
         if (OguhExtraClientManager.isSilencioActivo() && localBan == null && jugadorVivo) {
-            renderizarMedidorRuido(extractor, mc, width, now);
+            OguhHudScale scale = OguhHudScale.compute(mc, extractor);
+            extractor.pose().pushMatrix();
+            extractor.pose().scale(scale.scaleFactor(), scale.scaleFactor());
+            renderizarMedidorRuido(extractor, mc, scale, now);
+            extractor.pose().popMatrix();
         }
 
         if (localBan != null) {
@@ -37,19 +41,9 @@ public class OguhSilenceHudOverlay implements HudElement {
         }
     }
 
-    private void renderizarMedidorRuido(GuiGraphicsExtractor extractor, Minecraft mc, int screenWidth, long now) {
-        double guiScale = mc.getWindow().getGuiScale();
-        if (guiScale <= 0) {
-            guiScale = 1.0;
-        }
-        int topHeartsY = Math.max(8, (int) Math.round(10.0 / guiScale * 2.0));
-        int maximas = VidasClientState.isSincronizado() ? VidasClientState.getVidasMaximas() : 3;
-        int heartsBlockH = (maximas <= 5)
-                ? Math.max(10, (int) Math.round(34.0 / guiScale))
-                : (Math.max(18, (int) Math.round(48.0 / guiScale)) + 11);
-
-        int centerX = screenWidth / 2;
-        int boxY = topHeartsY + heartsBlockH + 49;
+    private void renderizarMedidorRuido(GuiGraphicsExtractor extractor, Minecraft mc, OguhHudScale scale, long now) {
+        int centerX = scale.virtualW() / 2;
+        int boxY = Math.max(28, scale.getVidasBottomVirtualY(mc) + 6) + 27;
 
         float pct = OguhExtraClientManager.getSmoothNoisePct();
         boolean haciendo = OguhExtraClientManager.isHaciendoRuido();
