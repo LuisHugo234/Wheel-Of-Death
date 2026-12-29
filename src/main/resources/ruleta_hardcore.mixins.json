@@ -36,7 +36,8 @@
 		"WitherSkullMixin",
 		"EnderDragonMixin",
 		"DragonFireballMixin",
-		"EndCrystalMixin"
+		"EndCrystalMixin",
+		"ServerExplosionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

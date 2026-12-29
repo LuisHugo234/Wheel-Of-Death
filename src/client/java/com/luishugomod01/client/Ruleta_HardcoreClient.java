@@ -10,6 +10,7 @@ import com.luishugomod01.client.gui.MomentoLugoHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.ParasitoSculkMaskOverlay;
+import com.luishugomod01.client.gui.SupernovaOguhHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.gui.SpectatorHudOverlay;
@@ -63,6 +64,7 @@ import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
+import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
@@ -99,6 +101,7 @@ import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -182,6 +185,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("oguh_silence_hud"),
                 new OguhSilenceHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("supernova_oguh_hud"),
+                new SupernovaOguhHudOverlay()
         );
 
         HudElementRegistry.addLast(
@@ -379,6 +387,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> OguhExtraClientManager.manejarDestierro(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(SupernovaOguhSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> SupernovaOguhClientManager.manejarSync(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(SpectatorSyncPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> ControlledSpectatorClientManager.onSync(payload));
         });
@@ -393,6 +405,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             RanaCamaraClientState.tick(client);
             OguhMomentClientManager.tick(client);
             OguhExtraClientManager.tick(client);
+            SupernovaOguhClientManager.tick(client);
             ConejismoClientState.tick(client);
             ParasitoSculkClientState.tick(client);
             ParasitoSculkMountTracker.tick(client);
@@ -457,6 +470,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             SillasLocasClientManager.reset();
             PescaTesorosClientManager.reset();
             OguhExtraClientManager.reset();
+            SupernovaOguhClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();
             ParasitoSculkClientState.reset();

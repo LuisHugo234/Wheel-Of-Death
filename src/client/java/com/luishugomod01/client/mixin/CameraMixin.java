@@ -12,6 +12,7 @@ import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
+import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
@@ -72,7 +73,11 @@ public abstract class CameraMixin {
     private void ruleta$aplicarCamaraCinematicaYShake(float partialTick, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = (mc != null) ? mc.player : null;
-        float shakeYaw = ReviveRitualClientManager.getShakeYawOffset()
+        boolean suppressOguhHeadbuttShake = SupernovaOguhClientManager.shouldSuppressOguhHeadbuttAudio()
+                && ReviveRitualClientManager.getActiveRituals().isEmpty();
+        float reviveShakeYaw = suppressOguhHeadbuttShake ? 0.0f : ReviveRitualClientManager.getShakeYawOffset();
+        float reviveShakePitch = suppressOguhHeadbuttShake ? 0.0f : ReviveRitualClientManager.getShakePitchOffset();
+        float shakeYaw = reviveShakeYaw
                 + TicTacBoomClientManager.getShakeYawOffset()
                 + ConstruirMemoriaClientManager.getShakeYawOffset()
                 + SplashToonClientManager.getShakeYawOffset()
@@ -80,8 +85,9 @@ public abstract class CameraMixin {
                 + LugoDiceClientManager.getShakeYawOffset()
                 + BarridoInfernalClientManager.getShakeYawOffset()
                 + ChoqueEsferasClientManager.getShakeYawOffset()
-                + PescaTesorosClientManager.getShakeYawOffset();
-        float shakePitch = ReviveRitualClientManager.getShakePitchOffset()
+                + PescaTesorosClientManager.getShakeYawOffset()
+                + SupernovaOguhClientManager.getShakeYawOffset();
+        float shakePitch = reviveShakePitch
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
                 + SplashToonClientManager.getShakePitchOffset()
@@ -89,7 +95,8 @@ public abstract class CameraMixin {
                 + LugoDiceClientManager.getShakePitchOffset()
                 + BarridoInfernalClientManager.getShakePitchOffset()
                 + ChoqueEsferasClientManager.getShakePitchOffset()
-                + PescaTesorosClientManager.getShakePitchOffset();
+                + PescaTesorosClientManager.getShakePitchOffset()
+                + SupernovaOguhClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);

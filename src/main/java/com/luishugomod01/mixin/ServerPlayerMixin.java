@@ -3,6 +3,7 @@ package com.luishugomod01.mixin;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.ParasitoSculkEntity;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -17,6 +18,7 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.damagesource.CombatTracker;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -24,8 +26,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import java.util.Set;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -212,6 +217,63 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
                             .withStyle(ChatFormatting.RED)
             );
             cir.setReturnValue(Either.left(Player.BedSleepingProblem.OTHER_PROBLEM));
+        }
+    }
+
+    @Inject(method = "teleportTo(DDD)V", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearTeleportBunkerSimple(double x, double y, double z, CallbackInfo ci) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        if (self.level() instanceof ServerLevel sLvl
+                && BunkerOguhManager.debeBloquearTeletransporte(self, sLvl, x, y, z)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(
+            method = "teleportTo(Lnet/minecraft/server/level/ServerLevel;DDDLjava/util/Set;FFZ)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void ruleta$bloquearTeleportBunkerNivel(
+            ServerLevel level,
+            double x,
+            double y,
+            double z,
+            Set<Relative> relatives,
+            float yRot,
+            float xRot,
+            boolean resetCamera,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        double destX = (relatives != null && relatives.contains(Relative.X)) ? self.getX() + x : x;
+        double destY = (relatives != null && relatives.contains(Relative.Y)) ? self.getY() + y : y;
+        double destZ = (relatives != null && relatives.contains(Relative.Z)) ? self.getZ() + z : z;
+        if (BunkerOguhManager.debeBloquearTeletransporte(self, level, destX, destY, destZ)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(
+            method = "teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/server/level/ServerPlayer;",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void ruleta$bloquearTeleportTransitionBunker(
+            TeleportTransition transition,
+            CallbackInfoReturnable<ServerPlayer> cir
+    ) {
+        if (transition == null) {
+            return;
+        }
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        ServerLevel destLevel = transition.newLevel();
+        Vec3 pos = transition.position();
+        double destX = (transition.relatives().contains(Relative.X)) ? self.getX() + pos.x : pos.x;
+        double destY = (transition.relatives().contains(Relative.Y)) ? self.getY() + pos.y : pos.y;
+        double destZ = (transition.relatives().contains(Relative.Z)) ? self.getZ() + pos.z : pos.z;
+        if (BunkerOguhManager.debeBloquearTeletransporte(self, destLevel, destX, destY, destZ)) {
+            cir.setReturnValue(self);
         }
     }
 }

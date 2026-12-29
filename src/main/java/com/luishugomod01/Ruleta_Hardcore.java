@@ -48,12 +48,14 @@ import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.lugo.MomentoLugoSavedData;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.lugo.PremiosLugoManager;
 import com.luishugomod01.lugo.TipoMomentoLugo;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkKeyPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
@@ -1316,6 +1318,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhMeteoroPayload.TYPE, OguhMeteoroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SupernovaOguhSyncPayload.TYPE, SupernovaOguhSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
@@ -1945,6 +1948,9 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
                 ItemStack held = sp.getItemInHand(hand);
+                if (BunkerOguhManager.debeBloquearItemTeletransporte(sp, held)) {
+                    return InteractionResult.FAIL;
+                }
                 if (MomentoLugoServerManager.isEnJuego() && world instanceof ServerLevel serverLevel) {
                     MomentoLugoServerManager.manejarUsarItem(serverLevel.getServer(), sp, hand, held);
                 }
@@ -2063,6 +2069,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                 return MomentoLugoServerManager.manejarUseBlockEnJuego(serverLevel, sp, hand, hitResult);
             }
             if (!world.isClientSide() && player instanceof ServerPlayer sp) {
+                if (BunkerOguhManager.debeBloquearUsoBloque(world, player, hand, hitResult)) {
+                    return InteractionResult.FAIL;
+                }
                 MomentoOguhServerManager.registrarRuidoUsarBloque(sp, hand, hitResult.getBlockPos(), world.getBlockState(hitResult.getBlockPos()));
             }
             if (CursosActivos.isMegaHoglin() && !player.isCreative() && !player.isSpectator()
@@ -2091,6 +2100,9 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         // ¡Apocalipsis Minecraft !!!! (Nivel 6) y Creepers Escondidos (Nivel 5) al picar bloques
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!world.isClientSide() && BunkerOguhManager.debeBloquearRomperBloque(world, player, pos)) {
+                return false;
+            }
             if (!world.isClientSide() && MomentoLugoServerManager.isEnJuego() && player instanceof ServerPlayer sp
                     && sp.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL
                     && MomentoLugoServerManager.esParticipanteVivo(sp.getUUID())) {
@@ -2653,6 +2665,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long currentTick = server.getTickCount();
             MomentoOguhServerManager.tick(server);
+            BunkerOguhManager.tick(server);
             MomentoLugoServerManager.tick(server);
             ControlledSpectatorServerManager.tick(server);
             if (CursosActivos.isMochilaMaldita() && currentTick % 20 == 0) {
@@ -2932,6 +2945,11 @@ public class Ruleta_Hardcore implements ModInitializer {
                         TICKS_INSOLACION_DESIERTO.remove(player.getUUID());
                         continue;
                     }
+                    if (BunkerOguhManager.estaProtegidoEnBunker(player)) {
+                        int cur = TICKS_INSOLACION_DESIERTO.getOrDefault(player.getUUID(), 0);
+                        TICKS_INSOLACION_DESIERTO.put(player.getUUID(), Math.max(0, cur - 60));
+                        continue;
+                    }
                     ServerLevel sLvl = (ServerLevel) player.level();
                     BlockPos pos = player.blockPosition();
                     boolean enDesierto = sLvl.getBiome(pos).is(Biomes.DESERT);
@@ -2981,6 +2999,14 @@ public class Ruleta_Hardcore implements ModInitializer {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                     if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
                         TICKS_EXPOSICION_NIEVE.remove(player.getUUID());
+                        continue;
+                    }
+                    if (BunkerOguhManager.estaProtegidoEnBunker(player)) {
+                        int cur = TICKS_EXPOSICION_NIEVE.getOrDefault(player.getUUID(), 0);
+                        TICKS_EXPOSICION_NIEVE.put(player.getUUID(), Math.max(0, cur - 100));
+                        if (player.getTicksFrozen() > 0) {
+                            player.setTicksFrozen(0);
+                        }
                         continue;
                     }
                     ServerLevel sLvl = (ServerLevel) player.level();
@@ -8261,6 +8287,10 @@ public class Ruleta_Hardcore implements ModInitializer {
 
     // --- SOMBRA PARPADEANTE (Nivel 5) ---
     public static void teletransportarEndermanAEspalda(Enderman enderman, ServerPlayer player, ServerLevel level) {
+        if (BunkerOguhManager.estaProtegidoEnBunker(player)
+                || BunkerOguhManager.esPosicionProtegidaBunker(level, player.getX(), player.getY(), player.getZ())) {
+            return;
+        }
         Vec3 look = player.getLookAngle();
         Vec3 horizBack = new Vec3(-look.x, 0.0, -look.z);
         if (horizBack.lengthSqr() < 0.001) {
@@ -9409,6 +9439,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         CursosActivos.limpiar();
         CatalogoCastigos.reiniciar();
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
+        BunkerOguhManager.limpiarEstadoEnMemoria();
         MomentoLugoServerManager.limpiarEstadoEnMemoria();
         MomentoLugoSavedData.limpiarMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
@@ -10319,6 +10350,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     .executes(ctx -> ejecutarMomentoOguhEspecifico(ctx.getSource(), tipo.getId())));
         }
 
+        nodo.then(BunkerOguhManager.construirSubcomandoBunker());
         nodo.then(Commands.literal("detener")
                 .executes(ctx -> {
                     MomentoOguhServerManager.detenerYLimpiar(ctx.getSource().getServer(), true);

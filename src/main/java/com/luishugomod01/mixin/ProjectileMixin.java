@@ -4,6 +4,7 @@ import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.CarceleroCadenasEntity;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -38,15 +39,34 @@ public abstract class ProjectileMixin {
     private void ruleta$reflejarOtrosProyectilesADistancia(HitResult hitResult, CallbackInfo ci) {
         Projectile selfProj = (Projectile) (Object) this;
         if (selfProj instanceof ThrownEnderpearl
-                && selfProj.level() instanceof ServerLevel pearlLvl
-                && selfProj.getOwner() instanceof ServerPlayer ownerSp
-                && CarceleroCadenasEntity.estaEncadenado(ownerSp.getUUID())) {
-            pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.1F, 0.8F);
-            pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.5F, 1.4F);
-            ownerSp.sendOverlayMessage(Component.literal("§c⛓ ¡Estás encadenado!"));
-            selfProj.discard();
-            ci.cancel();
-            return;
+                && selfProj.level() instanceof ServerLevel pearlLvl) {
+            if (selfProj.getOwner() instanceof ServerPlayer ownerSp
+                    && CarceleroCadenasEntity.estaEncadenado(ownerSp.getUUID())) {
+                pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 1.1F, 0.8F);
+                pearlLvl.playSound(null, ownerSp.getX(), ownerSp.getY(), ownerSp.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.5F, 1.4F);
+                ownerSp.sendOverlayMessage(Component.literal("§c⛓ ¡Estás encadenado!"));
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
+            if (selfProj.getOwner() instanceof ServerPlayer ownerSp
+                    && BunkerOguhManager.estaProtegidoEnBunker(ownerSp)) {
+                BunkerOguhManager.notificarTeletransporteBloqueado(ownerSp);
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
+            Vec3 hitLoc = hitResult != null ? hitResult.getLocation() : selfProj.position();
+            if (BunkerOguhManager.esPuertaCerrada(pearlLvl)
+                    && (BunkerOguhManager.esPosicionDentroVolumenBunker(pearlLvl, hitLoc.x, hitLoc.y, hitLoc.z, 0.9)
+                        || BunkerOguhManager.esPosicionDentroVolumenBunker(pearlLvl, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 0.9))) {
+                if (selfProj.getOwner() instanceof ServerPlayer ownerSp) {
+                    BunkerOguhManager.notificarCompuertaSellada(ownerSp);
+                }
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
         }
         if (selfProj instanceof Snowball
                 && selfProj.level() instanceof ServerLevel snowLvl
@@ -63,6 +83,21 @@ public abstract class ProjectileMixin {
             if (hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof ServerPlayer vicSp) {
                 MomentoLugoServerManager.manejarImpactoBolaNieveJugador(
                         snowLvl.getServer(), snowLvl, lanzador, vicSp, selfProj.getDeltaMovement());
+                selfProj.discard();
+                ci.cancel();
+                return;
+            }
+        }
+        if (!(selfProj instanceof ThrownEnderpearl)
+                && selfProj.level() instanceof ServerLevel sLvl
+                && BunkerOguhManager.isEventoRefugioActivo()
+                && (BunkerOguhManager.esPosicionDentroVolumenBunker(sLvl, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 0.4)
+                    || (hitResult instanceof EntityHitResult hitEnt && hitEnt.getEntity() instanceof ServerPlayer hitSp
+                        && BunkerOguhManager.estaProtegidoEnBunker(hitSp)))) {
+            Entity owner = selfProj.getOwner();
+            if (!(owner instanceof ServerPlayer ownerSp && BunkerOguhManager.estaProtegidoEnBunker(ownerSp))) {
+                sLvl.sendParticles(ParticleTypes.SMOKE, selfProj.getX(), selfProj.getY(), selfProj.getZ(), 6, 0.12, 0.12, 0.12, 0.02);
+                sLvl.playSound(null, selfProj.getX(), selfProj.getY(), selfProj.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.55f, 1.45f);
                 selfProj.discard();
                 ci.cancel();
                 return;

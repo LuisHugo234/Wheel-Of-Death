@@ -70,6 +70,12 @@ public enum TipoMomentoOguh {
             "Ritual de Silencio",
             "Por 1:45 min Oguh escucha todo: camina agachado (Shift) o sobre lana. Llenar el Ruido al 100% desata el destierro (-1 vida).",
             "Ritual de Silencio: Durante 1:45 minutos Oguh escucha todo el mundo y aparece un medidor de Ruido en el HUD. Correr, saltar, picar bloques, abrir cofres o atacar sube el medidor rápidamente; solo caminar agachado (Shift) o sobre lana te mantiene en silencio. Si llenas el medidor al 100%, se dispara una animación de destierro donde Oguh te arrastra al abismo y pierdes 1 vida al instante."
+    ),
+    SUPERNOVA_OGUH(
+            "supernova_oguh",
+            "Supernova de Oguh",
+            "Llega al Bunker Efimero (coordenadas en HUD, portales sellados) antes de 00:00. La compuerta se sella y la supernova detona durante 15s.",
+            "Supernova de Oguh: Una estrella moribunda crece sobre el mundo durante 3:00 minutos. Corre hacia el Bunker Efimero en una zona natural nueva antes de que la compuerta se selle en 00:00. Durante los 15 segundos de detonacion, solo quienes esten dentro del bunker sobreviviran."
     );
 
     private final String id;

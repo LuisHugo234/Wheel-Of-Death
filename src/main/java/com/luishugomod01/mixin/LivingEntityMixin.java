@@ -3,6 +3,7 @@ package com.luishugomod01.mixin;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.ruleta.CampeonCaosAccessor;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
@@ -127,7 +128,9 @@ public abstract class LivingEntityMixin {
 
         // Santuario Efímero y Destierro (Momento Oguh): Zona Segura total frente a mobs, proyectiles, explosiones o ataques externos
         if (self instanceof ServerPlayer sp
-                && (MomentoOguhServerManager.estaProtegidoEnSantuario(sp) || MomentoOguhServerManager.estaEnDestierroOguh(sp))
+                && (MomentoOguhServerManager.estaProtegidoEnSantuario(sp)
+                    || MomentoOguhServerManager.estaEnDestierroOguh(sp)
+                    || (BunkerOguhManager.isEventoRefugioActivo() && BunkerOguhManager.estaProtegidoEnBunker(sp)))
                 && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             cir.setReturnValue(false);
             return;
@@ -868,7 +871,9 @@ public abstract class LivingEntityMixin {
     private double ruleta$triplicarKnockbackEnEnd(double strength) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self instanceof ServerPlayer sp
-                && (MomentoOguhServerManager.estaProtegidoEnSantuario(sp) || MomentoOguhServerManager.estaEnDestierroOguh(sp))) {
+                && (MomentoOguhServerManager.estaProtegidoEnSantuario(sp)
+                    || MomentoOguhServerManager.estaEnDestierroOguh(sp)
+                    || (BunkerOguhManager.isEventoRefugioActivo() && BunkerOguhManager.estaProtegidoEnBunker(sp)))) {
             return 0.0;
         }
         if (CursosActivos.isAnomaliaGravitacional() && self instanceof ServerPlayer
@@ -898,6 +903,46 @@ public abstract class LivingEntityMixin {
     private void ruleta$bloquearPlaneoCieloHostil(CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self instanceof ServerPlayer sp && Ruleta_Hardcore.tieneElytrasBloqueadasCieloHostil(sp.getUUID())) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(
+            method = "randomTeleport(DDDZLnet/minecraft/tags/TagKey;)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void ruleta$bloquearRandomTeleportTagBunker(
+            double x,
+            double y,
+            double z,
+            boolean showParticles,
+            net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> validBlocks,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if ((Object) this instanceof ServerPlayer sp
+                && sp.level() instanceof ServerLevel sLvl
+                && BunkerOguhManager.debeBloquearTeletransporte(sp, sLvl, x, y, z)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(
+            method = "randomTeleport(DDDZLjava/util/function/Predicate;)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void ruleta$bloquearRandomTeleportPredicateBunker(
+            double x,
+            double y,
+            double z,
+            boolean showParticles,
+            java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> validBlock,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if ((Object) this instanceof ServerPlayer sp
+                && sp.level() instanceof ServerLevel sLvl
+                && BunkerOguhManager.debeBloquearTeletransporte(sp, sLvl, x, y, z)) {
             cir.setReturnValue(false);
         }
     }

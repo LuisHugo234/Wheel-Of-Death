@@ -4,9 +4,11 @@ import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.lugo.SillasLocasClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
+import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.VidasClientState;
 import com.luishugomod01.network.SillasLocasSyncPayload;
+import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -210,6 +212,59 @@ public abstract class FogRendererMixin {
                 fogData.renderDistanceEnd = Math.max(fogData.renderDistanceEnd, minClear + 64.0f);
                 fogData.environmentalStart = Math.max(fogData.environmentalStart, minClear);
                 fogData.environmentalEnd = Math.max(fogData.environmentalEnd, minClear + 96.0f);
+            }
+        }
+
+        if (SupernovaOguhClientManager.isActive()) {
+            if (SupernovaOguhClientManager.isJugadorEnBunker()) {
+                fogData.environmentalStart = Math.max(fogData.environmentalStart, 42.0f);
+                fogData.environmentalEnd = Math.max(fogData.environmentalEnd, 140.0f);
+                fogData.renderDistanceStart = Math.max(fogData.renderDistanceStart, 60.0f);
+                fogData.renderDistanceEnd = Math.max(fogData.renderDistanceEnd, 160.0f);
+                fogData.color.x = 0.055f;
+                fogData.color.y = 0.050f;
+                fogData.color.z = 0.068f;
+            } else {
+                float blend = SupernovaOguhClientManager.getSkyCover01();
+                int fase = SupernovaOguhClientManager.getFase();
+                int remTicks = SupernovaOguhClientManager.getTiempoRestanteTicks();
+                float tr;
+                float tg;
+                float tb;
+                if (fase == SupernovaOguhSyncPayload.FASE_CRECIENDO && remTicks > 1200) {
+                    float u = Mth.clamp((3600.0f - remTicks) / 2400.0f, 0.0f, 1.0f);
+                    tr = Mth.lerp(u, 61.0f / 255.0f, 107.0f / 255.0f);
+                    tg = Mth.lerp(u, 36.0f / 255.0f, 56.0f / 255.0f);
+                    tb = Mth.lerp(u, 77.0f / 255.0f, 71.0f / 255.0f);
+                } else if (fase == SupernovaOguhSyncPayload.FASE_CRECIENDO) {
+                    float u = Mth.clamp((1200.0f - remTicks) / 1040.0f, 0.0f, 1.0f);
+                    tr = Mth.lerp(u, 107.0f / 255.0f, 235.0f / 255.0f);
+                    tg = Mth.lerp(u, 56.0f / 255.0f, 122.0f / 255.0f);
+                    tb = Mth.lerp(u, 71.0f / 255.0f, 36.0f / 255.0f);
+                } else if (fase == SupernovaOguhSyncPayload.FASE_SELLANDO) {
+                    float u = 1.0f - Mth.clamp(remTicks / 160.0f, 0.0f, 1.0f);
+                    tr = 1.0f;
+                    tg = Mth.lerp(u, 214.0f / 255.0f, 242.0f / 255.0f);
+                    tb = Mth.lerp(u, 143.0f / 255.0f, 204.0f / 255.0f);
+                } else if (fase == SupernovaOguhSyncPayload.FASE_DETONACION) {
+                    float detSec = SupernovaOguhClientManager.getDetonationElapsedSec();
+                    float u = Mth.clamp(detSec / 15.0f, 0.0f, 1.0f);
+                    tr = Mth.lerp(u, 1.0f, 224.0f / 255.0f);
+                    tg = Mth.lerp(u, 242.0f / 255.0f, 87.0f / 255.0f);
+                    tb = Mth.lerp(u, 204.0f / 255.0f, 41.0f / 255.0f);
+                } else {
+                    tr = 128.0f / 255.0f;
+                    tg = 56.0f / 255.0f;
+                    tb = 66.0f / 255.0f;
+                }
+                fogData.color.x = Mth.lerp(blend, fogData.color.x, tr);
+                fogData.color.y = Mth.lerp(blend, fogData.color.y, tg);
+                fogData.color.z = Mth.lerp(blend, fogData.color.z, tb);
+                fogData.environmentalStart = Math.max(48.0f, renderDistBlocks * 0.36f);
+                fogData.environmentalEnd = Math.max(225.0f, renderDistBlocks * 1.32f);
+                fogData.renderDistanceStart = Math.max(150.0f, renderDistBlocks * 0.88f);
+                fogData.renderDistanceEnd = Math.max(235.0f, renderDistBlocks * 1.38f);
+                fogData.skyEnd = Math.max(fogData.skyEnd, 240.0f);
             }
         }
     }

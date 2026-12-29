@@ -9,6 +9,8 @@ import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.SupernovaOguhSyncPayload;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -148,6 +150,20 @@ public final class MomentoOguhServerManager {
                                      float yaw, long startTick, long endTick, boolean esPrueba) {}
     private static final Map<UUID, DestierroServidor> DESTIERROS_ACTIVOS = new HashMap<>();
 
+    private static double supernovaStarX = 0.0;
+    private static double supernovaStarY = 230.0;
+    private static double supernovaStarZ = 0.0;
+    private static int supernovaUltimaAlarmaSeg = -1;
+    private static int supernovaUltimaFilaCompuerta = 4;
+    private static boolean supernovaDetonacionSonido = false;
+    private static boolean supernovaReplica1Sonido = false;
+    private static boolean supernovaReplica2Sonido = false;
+    private static boolean supernovaCompuertaReabierta = false;
+    private static boolean supernovaImplosionSonido = false;
+    private static int supernovaUltimaFaseEnviada = -1;
+    private static long ultimoTickServidor = 0L;
+    private static final Set<UUID> SUPERNOVA_EN_BUNKER_PREVIO = new HashSet<>();
+
     private MomentoOguhServerManager() {}
 
     public static boolean isSecuenciaActiva() {
@@ -160,6 +176,13 @@ public final class MomentoOguhServerManager {
 
     public static boolean isPausandoContaminacion() {
         return secuenciaActiva && retoActual == TipoMomentoOguh.MIASMA_ABISAL;
+    }
+
+    public static boolean eventoAlteraCieloActivo() {
+        return secuenciaActiva
+                && retoAbierto
+                && retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
+                && (ultimoTickServidor - tickAperturaGrieta) >= 90L;
     }
 
     public static boolean estaEnDestierroOguh(Entity entity) {
@@ -205,6 +228,7 @@ public final class MomentoOguhServerManager {
         }
 
         long nowTick = srv.getTickCount();
+        ultimoTickServidor = nowTick;
         secuenciaActiva = true;
         retoAbierto = false;
         retoActual = tipo;
@@ -237,15 +261,29 @@ public final class MomentoOguhServerManager {
         ULTIMO_TICK_RUIDO_SUBIO.clear();
         DEBOUNCE_ACCION_RUIDO.clear();
         DESTIERROS_ACTIVOS.clear();
+        supernovaStarX = 0.0;
+        supernovaStarY = 230.0;
+        supernovaStarZ = 0.0;
+        supernovaUltimaAlarmaSeg = -1;
+        supernovaUltimaFilaCompuerta = 4;
+        supernovaDetonacionSonido = false;
+        supernovaReplica1Sonido = false;
+        supernovaReplica2Sonido = false;
+        supernovaCompuertaReabierta = false;
+        supernovaImplosionSonido = false;
+        supernovaUltimaFaseEnviada = -1;
+        SUPERNOVA_EN_BUNKER_PREVIO.clear();
 
         MomentoOguhPayload iniciarVisual = new MomentoOguhPayload("mantener");
         MomentoOguhRetoSyncPayload limpiarHud = MomentoOguhRetoSyncPayload.inactivo();
         OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
+        SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, limpiarHud);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
+            ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, iniciarVisual);
         }
 
@@ -256,9 +294,17 @@ public final class MomentoOguhServerManager {
 
     public static void detenerYLimpiar(MinecraftServer srv, boolean cierreSuave) {
         boolean pausabaContaminacion = isPausandoContaminacion();
+        boolean eraSupernova = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH;
 
         limpiarMobsTemporalesOguh(srv);
         restaurarBloquesSantuario(srv);
+        if (eraSupernova) {
+            BunkerOguhManager.setEventoRefugioActivo(false);
+            if (BunkerOguhManager.esPuertaCerrada(srv.overworld())) {
+                BunkerOguhManager.abrirCompuerta(srv);
+            }
+            BunkerOguhManager.programarExpiracionUnDia(srv);
+        }
 
         secuenciaActiva = false;
         retoAbierto = false;
@@ -283,15 +329,26 @@ public final class MomentoOguhServerManager {
         ULTIMO_TICK_RUIDO_SUBIO.clear();
         DEBOUNCE_ACCION_RUIDO.clear();
         DESTIERROS_ACTIVOS.clear();
+        supernovaUltimaAlarmaSeg = -1;
+        supernovaUltimaFilaCompuerta = 4;
+        supernovaDetonacionSonido = false;
+        supernovaReplica1Sonido = false;
+        supernovaReplica2Sonido = false;
+        supernovaCompuertaReabierta = false;
+        supernovaImplosionSonido = false;
+        supernovaUltimaFaseEnviada = -1;
+        SUPERNOVA_EN_BUNKER_PREVIO.clear();
 
         MomentoOguhRetoSyncPayload inactivo = MomentoOguhRetoSyncPayload.inactivo();
         OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
-        MomentoOguhPayload accionVisual = new MomentoOguhPayload(cierreSuave ? "cerrar" : "reset");
+        SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
+        MomentoOguhPayload accionVisual = new MomentoOguhPayload((cierreSuave && !eraSupernova) ? "cerrar" : "reset");
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, inactivo);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
+            ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, accionVisual);
         }
 
@@ -324,6 +381,15 @@ public final class MomentoOguhServerManager {
         ULTIMO_TICK_RUIDO_SUBIO.clear();
         DEBOUNCE_ACCION_RUIDO.clear();
         DESTIERROS_ACTIVOS.clear();
+        supernovaUltimaAlarmaSeg = -1;
+        supernovaUltimaFilaCompuerta = 4;
+        supernovaDetonacionSonido = false;
+        supernovaReplica1Sonido = false;
+        supernovaReplica2Sonido = false;
+        supernovaCompuertaReabierta = false;
+        supernovaImplosionSonido = false;
+        supernovaUltimaFaseEnviada = -1;
+        SUPERNOVA_EN_BUNKER_PREVIO.clear();
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
@@ -331,6 +397,12 @@ public final class MomentoOguhServerManager {
             return;
         }
         ServerPlayNetworking.send(player, new MomentoOguhPayload("mantener"));
+        if (retoAbierto && retoActual == TipoMomentoOguh.SUPERNOVA_OGUH) {
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null) {
+                ServerPlayNetworking.send(player, construirPayloadSupernova(srv, player, srv.getTickCount()));
+            }
+        }
     }
 
     public static void onPlayerDisconnect(ServerPlayer player, MinecraftServer srv) {
@@ -388,18 +460,31 @@ public final class MomentoOguhServerManager {
     }
 
     public static void onPlayerChangeDimension(ServerPlayer player, ServerLevel origin, ServerLevel destination) {
-        if (!secuenciaActiva || !retoAbierto || retoActual != TipoMomentoOguh.SANTUARIO_EFIMERO) {
+        if (!secuenciaActiva || !retoAbierto) {
+            return;
+        }
+        boolean bloquearSalida = retoActual == TipoMomentoOguh.SANTUARIO_EFIMERO
+                || (retoActual == TipoMomentoOguh.SUPERNOVA_OGUH && !supernovaCompuertaReabierta);
+        if (!bloquearSalida) {
             return;
         }
         // Permitir volver al Overworld si alguien estaba en otra dimensión, pero bloquear huir del Overworld
         if (origin.dimension().equals(Level.OVERWORLD) && !destination.dimension().equals(Level.OVERWORLD)) {
-            Vec3 back = ULTIMA_POS_SEGURA_OVERWORLD.getOrDefault(player.getUUID(), new Vec3(santuarioX, santuarioY + 1.0, santuarioZ));
+            BlockPos fallbackPos = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
+                    ? BunkerOguhManager.getBunkerOrigin(origin.getServer())
+                    : BlockPos.containing(santuarioX, santuarioY, santuarioZ);
+            Vec3 back = ULTIMA_POS_SEGURA_OVERWORLD.getOrDefault(player.getUUID(),
+                    new Vec3(fallbackPos.getX() + 0.5, fallbackPos.getY() + 1.0, fallbackPos.getZ() + 0.5));
+            String msg = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
+                    ? "§cPortales sellados durante la Supernova de Oguh."
+                    : "§c§l⛩ ¡Los portales desde el Overworld están sellados durante el Santuario Efímero!";
             MinecraftServer srv = origin.getServer();
             if (srv != null) {
                 Ruleta_Hardcore.programarTarea(srv.getTickCount() + 1L, () -> {
                     if (player.isAlive() && !player.hasDisconnected()) {
-                        player.teleportTo(origin, back.x, back.y, back.z, Set.of(), player.getYRot(), player.getXRot(), true);
-                        player.sendOverlayMessage(Component.literal("§c§l⛩ ¡Los portales desde el Overworld están sellados durante el Santuario Efímero!"));
+                        BunkerOguhManager.ejecutarConBypassTeletransporte(player.getUUID(), () ->
+                                player.teleportTo(origin, back.x, back.y, back.z, Set.of(), player.getYRot(), player.getXRot(), true));
+                        player.sendOverlayMessage(Component.literal(msg));
                         origin.playSound(null, back.x, back.y, back.z, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 1.0f, 0.7f);
                     }
                 });
@@ -409,6 +494,7 @@ public final class MomentoOguhServerManager {
 
     public static void tick(MinecraftServer srv) {
         long currentTick = srv.getTickCount();
+        ultimoTickServidor = currentTick;
         procesarDestierrosActivos(srv, currentTick);
 
         if (!secuenciaActiva || retoActual == null) {
@@ -447,13 +533,15 @@ public final class MomentoOguhServerManager {
             case CARNE_EXPUESTA -> tickCarneExpuesta(srv, currentTick);
             case LLUVIA_CARMESI -> tickLluviaCarmesi(srv, currentTick);
             case RITUAL_DE_SILENCIO -> tickRitualDeSilencio(srv, currentTick);
+            case SUPERNOVA_OGUH -> tickSupernovaOguh(srv, currentTick);
         }
 
         if (currentTick % 4 == 0) {
             sincronizarHudJugadores(srv, currentTick);
         }
 
-        if (huboSupervivientesEnReto && !hayJugadoresNoEspectadores(srv) && DESTIERROS_ACTIVOS.isEmpty()) {
+        if (retoActual != TipoMomentoOguh.SUPERNOVA_OGUH
+                && huboSupervivientesEnReto && !hayJugadoresNoEspectadores(srv) && DESTIERROS_ACTIVOS.isEmpty()) {
             tickFinReto = Math.min(tickFinReto, currentTick + 102L);
         }
 
@@ -548,6 +636,9 @@ public final class MomentoOguhServerManager {
                     ESTABA_EN_SUELO_RUIDO.put(p.getUUID(), p.onGround());
                     ULTIMO_MOTIVO_RUIDO.put(p.getUUID(), "Silencio inicial");
                 }
+            }
+            case SUPERNOVA_OGUH -> {
+                inicializarSupernovaOguh(srv, vivos, currentTick);
             }
         }
 
@@ -972,6 +1063,10 @@ public final class MomentoOguhServerManager {
         double baseAngle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
         for (int i = 0; i < n; i++) {
             ServerPlayer sp = vivos.get(i);
+            if (BunkerOguhManager.estaProtegidoEnBunker(sp)) {
+                BunkerOguhManager.notificarTeletransporteBloqueado(sp);
+                continue;
+            }
             // Distribuir en ángulos opuestos en el último pulso para garantizar que deban buscarse
             double ang = baseAngle + (Math.PI * 2.0 * i) / Math.max(1, n)
                     + ThreadLocalRandom.current().nextDouble(-0.35, 0.35);
@@ -2089,6 +2184,46 @@ public final class MomentoOguhServerManager {
                                     : "⚠ Medidor de Ruido: " + pct + "% (Shift o lana)");
                 }
             }
+            case SUPERNOVA_OGUH -> {
+                BlockPos bunkerOrigin = BunkerOguhManager.getBunkerOrigin(srv);
+                int bx = bunkerOrigin.getX();
+                int by = bunkerOrigin.getY();
+                int bz = bunkerOrigin.getZ();
+                boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
+                boolean enDetonacion = currentTick >= tickCambioFase && currentTick < (tickCambioFase + duracionFase2Ticks);
+                boolean enDisipacion = currentTick >= (tickCambioFase + duracionFase2Ticks);
+                if (enDisipacion) {
+                    segTot = 3;
+                    segRest = (int) Math.max(0L, ((tickFinReto - currentTick) + 19L) / 20L);
+                    faseTxt = "SUPERNOVA DISIPADA";
+                    cumpliendo = true;
+                    estado = "Compuerta abierta - Bunker libre";
+                } else if (enDetonacion) {
+                    segTot = 15;
+                    segRest = (int) Math.max(0L, ((tickCambioFase + duracionFase2Ticks - currentTick) + 19L) / 20L);
+                    faseTxt = enBunker ? "REFUGIADO - DETONACION" : "DETONACION SUPERNOVA";
+                    cumpliendo = enBunker;
+                    estado = enBunker
+                            ? "DENTRO DEL BUNKER - PROTEGIDO"
+                            : "RADIACION LETAL FUERA DEL BUNKER";
+                } else {
+                    long remTicks = Math.max(0L, tickCambioFase - currentTick);
+                    faseTxt = remTicks <= 160L ? "COMPUERTA SELLANDOSE" : "CORRE AL BUNKER";
+                    cumpliendo = enBunker;
+                    if (!sp.level().dimension().equals(Level.OVERWORLD)) {
+                        if (sp.level().dimension().equals(Level.NETHER)) {
+                            estado = "Vuelve al Overworld! Nether X:" + Math.floorDiv(bx, 8) + " Z:" + Math.floorDiv(bz, 8);
+                        } else {
+                            estado = "Vuelve al Overworld -> X:" + bx + " Y:" + by + " Z:" + bz;
+                        }
+                    } else if (enBunker) {
+                        estado = "DENTRO DEL BUNKER - PROTEGIDO";
+                    } else {
+                        int dist = (int) Math.round(Math.sqrt(sp.distanceToSqr(bx + 0.5, by + 1.0, bz + 0.5)));
+                        estado = "Bunker X:" + bx + " Y:" + by + " Z:" + bz + " (" + dist + "m)";
+                    }
+                }
+            }
         }
 
         return new MomentoOguhRetoSyncPayload(
@@ -2108,6 +2243,343 @@ public final class MomentoOguhServerManager {
                 ox, oy, oz,
                 tieneZona,
                 santuarioX, santuarioY, santuarioZ, SANTUARIO_RADIO
+        );
+    }
+
+    private static void inicializarSupernovaOguh(MinecraftServer srv, List<ServerPlayer> vivos, long currentTick) {
+        ServerLevel overworld = srv.overworld();
+        List<Double> xs = new ArrayList<>();
+        List<Double> zs = new ArrayList<>();
+        List<ServerPlayer> ovPlayers = new ArrayList<>();
+        boolean hayEnNether = false;
+        for (ServerPlayer sp : vivos) {
+            if (sp.level().dimension().equals(Level.OVERWORLD)) {
+                xs.add(sp.getX());
+                zs.add(sp.getZ());
+                ovPlayers.add(sp);
+            } else if (sp.level().dimension().equals(Level.NETHER)) {
+                hayEnNether = true;
+            }
+        }
+        if (!ovPlayers.isEmpty()) {
+            supernovaStarX = BunkerOguhManager.calcularMediana(xs);
+            supernovaStarZ = BunkerOguhManager.calcularMediana(zs);
+        } else {
+            BlockPos spawn = overworld.getRespawnData().pos();
+            supernovaStarX = spawn.getX() + 0.5;
+            supernovaStarZ = spawn.getZ() + 0.5;
+        }
+        supernovaStarY = 230.0;
+        supernovaUltimaAlarmaSeg = -1;
+        supernovaUltimaFilaCompuerta = 4;
+        supernovaDetonacionSonido = false;
+        supernovaReplica1Sonido = false;
+        supernovaReplica2Sonido = false;
+        supernovaCompuertaReabierta = false;
+        supernovaImplosionSonido = false;
+        supernovaUltimaFaseEnviada = -1;
+        SUPERNOVA_EN_BUNKER_PREVIO.clear();
+
+        BlockPos bunkerPos = BunkerOguhManager.generarBunkerNuevo(srv, vivos, true);
+
+        int duracionSeg;
+        if (ovPlayers.isEmpty()) {
+            duracionSeg = 270;
+        } else {
+            List<Double> dists = new ArrayList<>(ovPlayers.size());
+            double bx = bunkerPos.getX() + 0.5;
+            double bz = bunkerPos.getZ() + 0.5;
+            for (ServerPlayer sp : ovPlayers) {
+                dists.add(Math.hypot(sp.getX() - bx, sp.getZ() - bz));
+            }
+            dists.sort(Double::compareTo);
+            int n = dists.size();
+            double refDist = (n <= 4)
+                    ? dists.get(n - 1)
+                    : dists.get(Math.min(n - 1, (int) Math.floor(n * 0.88)));
+            if (refDist <= 650.0) {
+                duracionSeg = 180;
+            } else {
+                double raw = refDist / 4.8D + 25.0D;
+                int rounded15 = ((int) Math.ceil(raw / 15.0D)) * 15;
+                duracionSeg = Math.clamp(rounded15, 180, 300);
+            }
+            if (hayEnNether && duracionSeg < 240) {
+                duracionSeg = 240;
+            }
+        }
+
+        duracionFase1Ticks = duracionSeg * 20;
+        duracionFase2Ticks = 15 * 20;
+        tickCambioFase = currentTick + duracionFase1Ticks;
+        tickFinReto = tickCambioFase + duracionFase2Ticks + 60L;
+
+        int nx = Math.floorDiv(bunkerPos.getX(), 8);
+        int nz = Math.floorDiv(bunkerPos.getZ(), 8);
+        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+            if (sp.level().dimension().equals(Level.NETHER)) {
+                sp.sendSystemMessage(Component.literal(
+                        "§e[Supernova] Vuelve al Overworld! Coordenadas aprox. en Nether -> X:" + nx
+                                + " Z:" + nz + " (Bunker Overworld X:" + bunkerPos.getX()
+                                + " Y:" + bunkerPos.getY() + " Z:" + bunkerPos.getZ() + ")."
+                ));
+            }
+        }
+        sincronizarSupernovaClientes(srv, currentTick);
+    }
+
+    private static void tickSupernovaOguh(MinecraftServer srv, long currentTick) {
+        ServerLevel overworld = srv.overworld();
+        long detonationEndTick = tickCambioFase + duracionFase2Ticks;
+
+        if (!supernovaCompuertaReabierta) {
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                if (sp.level().dimension().equals(Level.OVERWORLD)) {
+                    BlockState at = sp.level().getBlockState(sp.blockPosition());
+                    if (at.is(Blocks.NETHER_PORTAL) || at.is(Blocks.END_PORTAL)) {
+                        sp.setPortalCooldown(80);
+                        Vec3 safe = ULTIMA_POS_SEGURA_OVERWORLD.get(sp.getUUID());
+                        if (safe != null) {
+                            BunkerOguhManager.ejecutarConBypassTeletransporte(sp.getUUID(), () ->
+                                    sp.teleportTo(overworld, safe.x, safe.y, safe.z, Set.of(), sp.getYRot(), sp.getXRot(), true));
+                        }
+                        sp.sendOverlayMessage(Component.literal("§cPortales sellados durante la Supernova de Oguh."));
+                    } else if (currentTick % 10 == 0) {
+                        ULTIMA_POS_SEGURA_OVERWORLD.put(sp.getUUID(), sp.position());
+                    }
+                }
+            }
+        }
+
+        if (currentTick < detonationEndTick) {
+            BlockPos bPos = BunkerOguhManager.getBunkerOrigin(srv);
+            int nx = Math.floorDiv(bPos.getX(), 8);
+            int nz = Math.floorDiv(bPos.getZ(), 8);
+            for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
+                boolean estaba = SUPERNOVA_EN_BUNKER_PREVIO.contains(sp.getUUID());
+                if (enBunker) {
+                    if (!estaba || currentTick % 20 == 0) {
+                        sp.sendOverlayMessage(Component.literal("§aDENTRO DEL BUNKER - PROTEGIDO"));
+                    }
+                    SUPERNOVA_EN_BUNKER_PREVIO.add(sp.getUUID());
+                } else {
+                    if (estaba) {
+                        SUPERNOVA_EN_BUNKER_PREVIO.remove(sp.getUUID());
+                    }
+                    if (currentTick < tickCambioFase && currentTick % 20 == 0
+                            && sp.level().dimension().equals(Level.NETHER)) {
+                        sp.sendOverlayMessage(Component.literal(
+                                "§eVuelve al Overworld! Nether aprox. X:" + nx + " Z:" + nz
+                                        + " | Bunker X:" + bPos.getX() + " Z:" + bPos.getZ()
+                        ));
+                    }
+                }
+            }
+        }
+
+        int faseActual;
+        if (currentTick < tickCambioFase) {
+            long remTicks = tickCambioFase - currentTick;
+            faseActual = remTicks <= 160L
+                    ? SupernovaOguhSyncPayload.FASE_SELLANDO
+                    : SupernovaOguhSyncPayload.FASE_CRECIENDO;
+
+            if (remTicks <= 900L) {
+                if (remTicks >= 200L && currentTick % 120 == 0) {
+                    float prog = 1.0F - Mth.clamp((remTicks - 200L) / 700.0F, 0.0F, 1.0F);
+                    float amethystPitch = Mth.lerp(prog, 0.50F, 0.85F);
+                    for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                        if (sp.level() == overworld) {
+                            float volScale = BunkerOguhManager.estaProtegidoEnBunker(sp) ? 0.45F : 1.0F;
+                            overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 0.80F * volScale, 0.55F);
+                            overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 0.85F * volScale, amethystPitch);
+                            overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.RESPAWN_ANCHOR_AMBIENT, SoundSource.BLOCKS, 0.55F * volScale, 0.50F);
+                        }
+                    }
+                }
+                if (currentTick % 16 == 0) {
+                    for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                        if (sp.level() == overworld && !BunkerOguhManager.estaProtegidoEnBunker(sp)
+                                && overworld.canSeeSky(sp.blockPosition())) {
+                            overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                    SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 0.55F, 0.72F);
+                            double angAsh = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+                            double distAsh = 7.0 + ThreadLocalRandom.current().nextDouble() * 6.0;
+                            overworld.sendParticles(ParticleTypes.ASH,
+                                    sp.getX() + Math.cos(angAsh) * distAsh,
+                                    sp.getY() + 3.5 + ThreadLocalRandom.current().nextDouble() * 2.5,
+                                    sp.getZ() + Math.sin(angAsh) * distAsh,
+                                    4, 1.0, 0.8, 1.0, 0.01);
+                            double angFl = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+                            double distFl = 7.5 + ThreadLocalRandom.current().nextDouble() * 6.0;
+                            overworld.sendParticles(ParticleTypes.FLAME,
+                                    sp.getX() + Math.cos(angFl) * distFl,
+                                    sp.getY() + 3.0 + ThreadLocalRandom.current().nextDouble() * 2.0,
+                                    sp.getZ() + Math.sin(angFl) * distFl,
+                                    2, 0.9, 0.7, 0.9, 0.01);
+                        }
+                    }
+                }
+            }
+
+            if (remTicks <= 160L) {
+                int seg = (int) ((remTicks + 19L) / 20L);
+                if (seg != supernovaUltimaAlarmaSeg && seg > 0) {
+                    supernovaUltimaAlarmaSeg = seg;
+                    BlockPos bOrigin = BunkerOguhManager.getBunkerOrigin(srv);
+                    for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                        overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1.0F, 0.55F + (8 - seg) * 0.06F);
+                    }
+                    overworld.playSound(null, bOrigin, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 2.4F, 0.6F);
+                }
+                if (remTicks <= 40L && !supernovaImplosionSonido) {
+                    supernovaImplosionSonido = true;
+                    for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                        overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 1.6F, 0.55F);
+                        overworld.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 1.6F, 0.45F);
+                    }
+                }
+                int targetFilas = remTicks <= 40L ? 1 : (remTicks <= 80L ? 2 : (remTicks <= 120L ? 3 : 4));
+                if (targetFilas < supernovaUltimaFilaCompuerta) {
+                    supernovaUltimaFilaCompuerta = targetFilas;
+                    BunkerOguhManager.actualizarCompuertaPorFilas(overworld, targetFilas);
+                }
+            }
+        } else if (currentTick < detonationEndTick) {
+            faseActual = SupernovaOguhSyncPayload.FASE_DETONACION;
+            long detElapsed = currentTick - tickCambioFase;
+            if (!supernovaDetonacionSonido) {
+                supernovaDetonacionSonido = true;
+                supernovaUltimaFilaCompuerta = 0;
+                BunkerOguhManager.actualizarCompuertaPorFilas(overworld, 0);
+                reproducirEstruendoSupernova(srv, overworld, 4.0F, 3.8F);
+            } else if (!supernovaReplica1Sonido && detElapsed >= 80L) {
+                supernovaReplica1Sonido = true;
+                reproducirEstruendoSupernova(srv, overworld, 3.6F, 3.5F);
+            } else if (!supernovaReplica2Sonido && detElapsed >= 180L) {
+                supernovaReplica2Sonido = true;
+                reproducirEstruendoSupernova(srv, overworld, 3.5F, 3.5F);
+            }
+
+            if (detElapsed >= 30L && currentTick % 6 == 0) {
+                for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                    if (JUGADORES_YA_CASTIGADOS.contains(sp.getUUID())) {
+                        continue;
+                    }
+                    if (!BunkerOguhManager.estaProtegidoEnBunker(sp)) {
+                        ServerLevel sLvl = (ServerLevel) sp.level();
+                        sp.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, false, false, false));
+                        double angDet = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
+                        double distDet = 5.5 + ThreadLocalRandom.current().nextDouble() * 2.0;
+                        double pxDet = sp.getX() + Math.cos(angDet) * distDet;
+                        double pzDet = sp.getZ() + Math.sin(angDet) * distDet;
+                        sLvl.sendParticles(ParticleTypes.FLAME, pxDet, sp.getY() + 1.0, pzDet, 18, 0.5, 0.6, 0.5, 0.08);
+                        sLvl.sendParticles(ParticleTypes.EXPLOSION, pxDet, sp.getY() + 1.1, pzDet, 2, 0.5, 0.6, 0.5, 0.02);
+                        aplicarGolpeAbisalConCausa(
+                                sp,
+                                9.0f,
+                                "§cRADIACION SUPERNOVA LETAL - QUEDASTE FUERA DEL BUNKER",
+                                Component.literal(sp.getScoreboardName() + " fue calcinado por la Supernova de Oguh")
+                        );
+                    }
+                }
+            }
+        } else {
+            faseActual = SupernovaOguhSyncPayload.FASE_DISIPANDO;
+            if (!supernovaCompuertaReabierta) {
+                supernovaCompuertaReabierta = true;
+                supernovaUltimaFilaCompuerta = 4;
+                BunkerOguhManager.abrirCompuerta(srv);
+                BunkerOguhManager.programarExpiracionUnDia(srv);
+                BunkerOguhManager.setEventoRefugioActivo(false);
+                MomentoOguhPayload resetVisual = new MomentoOguhPayload("reset");
+                for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                    ServerPlayNetworking.send(sp, resetVisual);
+                }
+                srv.getPlayerList().broadcastSystemMessage(
+                        Component.literal("§eLa supernova se ha disipado. La compuerta del bunker esta abierta."),
+                        false
+                );
+            }
+        }
+
+        if (faseActual != supernovaUltimaFaseEnviada || currentTick % 4 == 0) {
+            supernovaUltimaFaseEnviada = faseActual;
+            sincronizarSupernovaClientes(srv, currentTick);
+        }
+    }
+
+    private static void reproducirEstruendoSupernova(MinecraftServer srv, ServerLevel overworld, float volExp, float volBoom) {
+        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+            boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
+            float scale = enBunker ? 0.55F : 1.0F;
+            float pitchScale = enBunker ? 0.65F : 0.82F;
+            ServerLevel sLvl = (ServerLevel) sp.level();
+            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, Math.max(3.5F * scale, volExp * scale), pitchScale);
+            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                    SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, Math.max(3.5F * scale, volExp * scale), pitchScale * 0.9F);
+            sLvl.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                    SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, Math.max(3.5F * scale, volBoom * scale), pitchScale * 0.8F);
+        }
+    }
+
+    private static void sincronizarSupernovaClientes(MinecraftServer srv, long currentTick) {
+        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(sp, construirPayloadSupernova(srv, sp, currentTick));
+        }
+    }
+
+    private static SupernovaOguhSyncPayload construirPayloadSupernova(MinecraftServer srv, ServerPlayer sp, long currentTick) {
+        long detonationEndTick = tickCambioFase + duracionFase2Ticks;
+        int fase;
+        int remTicks;
+        int totTicks;
+        float intensidad;
+        if (currentTick < tickCambioFase) {
+            remTicks = (int) Math.max(0L, tickCambioFase - currentTick);
+            totTicks = Math.max(1, duracionFase1Ticks);
+            fase = remTicks <= 160L
+                    ? SupernovaOguhSyncPayload.FASE_SELLANDO
+                    : SupernovaOguhSyncPayload.FASE_CRECIENDO;
+            intensidad = Mth.clamp(1.0F - ((float) remTicks / (float) totTicks), 0.0F, 1.0F);
+        } else if (currentTick < detonationEndTick) {
+            remTicks = (int) Math.max(0L, detonationEndTick - currentTick);
+            totTicks = Math.max(1, duracionFase2Ticks);
+            fase = SupernovaOguhSyncPayload.FASE_DETONACION;
+            intensidad = 1.0F;
+        } else {
+            remTicks = (int) Math.max(0L, tickFinReto - currentTick);
+            totTicks = 60;
+            fase = SupernovaOguhSyncPayload.FASE_DISIPANDO;
+            intensidad = Mth.clamp((float) remTicks / 60.0F, 0.0F, 1.0F);
+        }
+
+        Vec3 beaconPos = BunkerOguhManager.getBunkerBeaconPos(srv);
+        boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
+        boolean cerrada = BunkerOguhManager.esPuertaCerrada(srv.overworld());
+        return new SupernovaOguhSyncPayload(
+                true,
+                Level.OVERWORLD.identifier().toString(),
+                supernovaStarX,
+                supernovaStarY,
+                supernovaStarZ,
+                beaconPos.x,
+                beaconPos.y,
+                beaconPos.z,
+                fase,
+                remTicks,
+                totTicks,
+                intensidad,
+                enBunker,
+                cerrada
         );
     }
 
@@ -2150,7 +2622,9 @@ public final class MomentoOguhServerManager {
         }
         ServerLevel sLvl = (ServerLevel) sp.level();
         sp.sendOverlayMessage(Component.literal(mensajeOverlay));
-        sLvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, sp.getX(), sp.getY() + 1.0, sp.getZ(), 6, 0.25, 0.35, 0.25, 0.1);
+        if (retoActual != TipoMomentoOguh.SUPERNOVA_OGUH) {
+            sLvl.sendParticles(ParticleTypes.DAMAGE_INDICATOR, sp.getX(), sp.getY() + 1.0, sp.getZ(), 6, 0.25, 0.35, 0.25, 0.1);
+        }
         if (causaMuerte != null && sp instanceof VidasJugadorAccessor accessor && sp.getHealth() - dano <= 0.0f) {
             accessor.ruleta$setMensajeMuerteOverride(causaMuerte);
         }
@@ -2159,6 +2633,9 @@ public final class MomentoOguhServerManager {
     }
 
     private static void enviarCabezazoClientes(MinecraftServer srv) {
+        if (eventoAlteraCieloActivo()) {
+            return;
+        }
         MomentoOguhPayload p = new MomentoOguhPayload("cabezazo");
         for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(sp, p);

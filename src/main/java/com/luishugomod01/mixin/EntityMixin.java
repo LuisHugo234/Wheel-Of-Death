@@ -2,6 +2,7 @@ package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +33,14 @@ public abstract class EntityMixin {
         if ((Object) this instanceof Player p
                 && p.isInvisible()
                 && p.level().dimension().equals(MomentoLugoServerManager.DIM_MOMENTO_LUGO)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "canUsePortal", at = @At("HEAD"), cancellable = true)
+    private void ruleta$bloquearPortalEnBunker(boolean allowPassengers, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof ServerPlayer sp && BunkerOguhManager.estaProtegidoEnBunker(sp)) {
+            BunkerOguhManager.notificarTeletransporteBloqueado(sp);
             cir.setReturnValue(false);
         }
     }

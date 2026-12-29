@@ -1,6 +1,7 @@
 package com.luishugomod01.mixin;
 
 import com.luishugomod01.Ruleta_Hardcore;
+import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -183,6 +184,12 @@ public abstract class AbstractArrowMixin {
                 double px = player.getX();
                 double py = player.getY();
                 double pz = player.getZ();
+
+                if (BunkerOguhManager.estaProtegidoEnBunker(player)
+                        || BunkerOguhManager.esPosicionProtegidaBunker(serverLevel, sx, sy, sz)) {
+                    BunkerOguhManager.notificarTeletransporteBloqueado(player);
+                    return;
+                }
 
                 skeleton.stopRiding();
                 player.stopRiding();

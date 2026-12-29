@@ -19,6 +19,7 @@
 		"PlayerSquashRendererMixin",
 		"PlayerLugoDiceModelMixin",
 		"SoundManagerMixin",
+		"OguhAudioSuppressMixin",
 		"IronGolemRenderStateMixin",
 		"IronGolemRendererMixin",
 		"IronGolemModelMixin",
