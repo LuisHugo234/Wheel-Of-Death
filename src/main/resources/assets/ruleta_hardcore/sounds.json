@@ -58,5 +58,15 @@
         "stream": true
       }
     ]
+  },
+  "oguh_completado": {
+    "category": "master",
+    "subtitle": "Objetivo de Oguh completado",
+    "sounds": [
+      {
+        "name": "ruleta_hardcore:oguh_completado",
+        "volume": 1.0
+      }
+    ]
   }
 }

@@ -4,6 +4,7 @@ import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
+import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.ruleta.CampeonCaosAccessor;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
@@ -100,6 +101,9 @@ public abstract class LivingEntityMixin {
 
     @Unique
     private long ruleta$lastDirectPlayerHitTick = Long.MIN_VALUE;
+
+    @Unique
+    private float ruleta$calizHpAntes = -1.0f;
 
     @Unique
     private static boolean ruleta$esMuerteAmbientalOPasiva(DamageSource damageSource) {
@@ -944,6 +948,25 @@ public abstract class LivingEntityMixin {
                 && sp.level() instanceof ServerLevel sLvl
                 && BunkerOguhManager.debeBloquearTeletransporte(sp, sLvl, x, y, z)) {
             cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "actuallyHurt", at = @At("HEAD"))
+    private void ruleta$capturarHpCalizAntes(ServerLevel level, DamageSource damageSource, float amount, CallbackInfo ci) {
+        if (CalizSangreManager.isActive()) {
+            this.ruleta$calizHpAntes = ((LivingEntity) (Object) this).getHealth();
+        } else {
+            this.ruleta$calizHpAntes = -1.0f;
+        }
+    }
+
+    @Inject(method = "actuallyHurt", at = @At("RETURN"))
+    private void ruleta$registrarDanoCalizDespues(ServerLevel level, DamageSource damageSource, float amount, CallbackInfo ci) {
+        if (this.ruleta$calizHpAntes > 0.0f) {
+            float before = this.ruleta$calizHpAntes;
+            this.ruleta$calizHpAntes = -1.0f;
+            LivingEntity self = (LivingEntity) (Object) this;
+            CalizSangreManager.registrarDanoValido(self, damageSource, before, self.getHealth());
         }
     }
 }

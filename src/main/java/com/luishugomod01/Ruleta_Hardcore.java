@@ -48,6 +48,9 @@ import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.CalizSangreOrbePayload;
+import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.lugo.MomentoLugoSavedData;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
@@ -56,6 +59,7 @@ import com.luishugomod01.lugo.TipoMomentoLugo;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
+import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkKeyPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
@@ -84,6 +88,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -361,6 +366,12 @@ public class Ruleta_Hardcore implements ModInitializer {
             BuiltInRegistries.SOUND_EVENT,
             Identifier.fromNamespaceAndPath(MOD_ID, "momento_lugo_anuncio"),
             SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD_ID, "momento_lugo_anuncio"))
+    );
+
+    public static final SoundEvent SONIDO_OGUH_COMPLETADO = Registry.register(
+            BuiltInRegistries.SOUND_EVENT,
+            Identifier.fromNamespaceAndPath(MOD_ID, "oguh_completado"),
+            SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD_ID, "oguh_completado"))
     );
 
     public static final ResourceKey<EntityType<?>> HOMBRE_ROCA_KEY = ResourceKey.create(
@@ -1319,6 +1330,9 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SupernovaOguhSyncPayload.TYPE, SupernovaOguhSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CalizSangreSyncPayload.TYPE, CalizSangreSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CalizSangreOrbePayload.TYPE, CalizSangreOrbePayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OguhCompletadoFeedbackPayload.TYPE, OguhCompletadoFeedbackPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);
@@ -1840,6 +1854,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
                         sincronizarLunaSangreClientes(srv);
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
+                        CalizSangreManager.limpiarCorazonesTodos(srv);
                         MomentoLugoServerManager.detenerYRestaurarSeguro(srv);
                         for (ServerLevel lvl : srv.getAllLevels()) {
                             lvl.getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, srv);
@@ -2164,6 +2179,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
         });
 
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> CalizSangreManager.aplicarModificadorVida(newPlayer));
+
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (entity instanceof ServerPlayer victima && MomentoLugoServerManager.estaEnMomentoLugo(victima.getUUID())) {
                 if (source.getEntity() instanceof ServerPlayer atacante
@@ -2416,6 +2433,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     0
             ));
             MomentoOguhServerManager.onPlayerJoin(player);
+            CalizSangreManager.aplicarModificadorVida(player);
             MomentoLugoServerManager.onPlayerJoin(player, server);
 
             if (player instanceof VidasJugadorAccessor accessor) {
@@ -9440,6 +9458,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         CatalogoCastigos.reiniciar();
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
         BunkerOguhManager.limpiarEstadoEnMemoria();
+        CalizSangreManager.limpiarEstadoEnMemoria();
         MomentoLugoServerManager.limpiarEstadoEnMemoria();
         MomentoLugoSavedData.limpiarMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
@@ -10346,8 +10365,12 @@ public class Ruleta_Hardcore implements ModInitializer {
                 .executes(ctx -> ejecutarMomentoOguhAleatorio(ctx.getSource()));
 
         for (TipoMomentoOguh tipo : TipoMomentoOguh.values()) {
-            nodo.then(Commands.literal(tipo.getId())
-                    .executes(ctx -> ejecutarMomentoOguhEspecifico(ctx.getSource(), tipo.getId())));
+            var tipoNode = Commands.literal(tipo.getId())
+                    .executes(ctx -> ejecutarMomentoOguhEspecifico(ctx.getSource(), tipo.getId()));
+            if (tipo == TipoMomentoOguh.CALIZ_SANGRE) {
+                tipoNode.then(CalizSangreManager.construirSubcomandoLimpiarCorazones());
+            }
+            nodo.then(tipoNode);
         }
 
         nodo.then(BunkerOguhManager.construirSubcomandoBunker());

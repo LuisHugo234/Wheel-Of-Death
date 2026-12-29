@@ -4,6 +4,7 @@ import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.entity.ParasitoSculkEntity;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
+import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -162,6 +163,7 @@ public abstract class ServerPlayerMixin implements VidasJugadorAccessor {
             Ruleta_Hardcore.sincronizarVidasJugador(self);
             Ruleta_Hardcore.aplicarMochilaMaldita(self);
             Ruleta_Hardcore.reiniciarDescansoJugador(self);
+            CalizSangreManager.aplicarModificadorVida(self);
         }
     }
 

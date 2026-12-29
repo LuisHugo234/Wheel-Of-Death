@@ -9,6 +9,7 @@ import com.luishugomod01.client.lugo.LugoDiceWorldRenderer;
 import com.luishugomod01.client.lugo.PaginasMortalesWorldRenderer;
 import com.luishugomod01.client.lugo.SplashToonWorldRenderer;
 import com.luishugomod01.client.lugo.TicTacBoomWorldRenderer;
+import com.luishugomod01.client.oguh.CalizSangreWorldRenderer;
 import com.luishugomod01.client.oguh.OguhExtraWorldRenderer;
 import com.luishugomod01.client.oguh.OguhMomentWorldRenderer;
 import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
@@ -45,6 +46,7 @@ public abstract class LevelRendererMixin {
             OguhMomentWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         }
         OguhExtraWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        CalizSangreWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         SupernovaOguhWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         GroundShockwaveWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         ReflectShieldWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);

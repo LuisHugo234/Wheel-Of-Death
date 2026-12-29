@@ -7,6 +7,7 @@ import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
+import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.GlobalPos;
@@ -406,6 +407,7 @@ public final class ControlledSpectatorServerManager {
         sp.removeAllEffects();
         sp.setDeltaMovement(Vec3.ZERO);
         sp.fallDistance = 0.0f;
+        CalizSangreManager.aplicarModificadorVida(sp);
         sp.setHealth(sp.getMaxHealth());
         sp.getFoodData().setFoodLevel(20);
         sp.getFoodData().setSaturation(5.0f);
@@ -478,9 +480,7 @@ public final class ControlledSpectatorServerManager {
             ESTADOS.put(uuid, perm);
             sp.setGameMode(GameType.SPECTATOR);
             sp.setCamera(sp);
-            List<ServerPlayer> vivos = entry.mode == MODE_LUGO
-                    ? obtenerObjetivosLugo(srv, uuid)
-                    : obtenerObjetivosVivos(srv, uuid);
+            List<ServerPlayer> vivos = obtenerObjetivosVivos(srv, uuid);
             ServerPlayer target = vivos.isEmpty() ? null : vivos.getFirst();
             perm.targetUuid = target != null ? target.getUUID() : null;
             sincronizarPosicionYSync(sp, perm, target, vivos.size(), srv, true);

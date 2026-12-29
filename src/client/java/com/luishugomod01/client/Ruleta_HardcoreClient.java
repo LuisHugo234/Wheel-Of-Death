@@ -3,11 +3,13 @@ package com.luishugomod01.client;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.gui.AdminConfigScreen;
+import com.luishugomod01.client.gui.CalizSangreHudOverlay;
 import com.luishugomod01.client.gui.ConejismoHudOverlay;
 import com.luishugomod01.client.gui.EventCinematicOverlay;
 import com.luishugomod01.client.gui.FantasmaMuerteHudOverlay;
 import com.luishugomod01.client.gui.MomentoLugoHudOverlay;
 import com.luishugomod01.client.gui.OguhChallengeHudOverlay;
+import com.luishugomod01.client.gui.OguhCompletadoHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.ParasitoSculkMaskOverlay;
 import com.luishugomod01.client.gui.SupernovaOguhHudOverlay;
@@ -62,6 +64,8 @@ import com.luishugomod01.client.lugo.PaginasMortalesClientManager;
 import com.luishugomod01.client.lugo.MomentoLugoClientState;
 import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
+import com.luishugomod01.client.oguh.CalizSangreClientManager;
+import com.luishugomod01.client.oguh.OguhCompletadoClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
@@ -101,6 +105,9 @@ import com.luishugomod01.network.MuerteFantasmaPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.CalizSangreOrbePayload;
+import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
@@ -190,6 +197,16 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("supernova_oguh_hud"),
                 new SupernovaOguhHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("caliz_sangre_hud"),
+                new CalizSangreHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("oguh_completado_hud"),
+                new OguhCompletadoHudOverlay()
         );
 
         HudElementRegistry.addLast(
@@ -391,6 +408,18 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> SupernovaOguhClientManager.manejarSync(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(CalizSangreSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> CalizSangreClientManager.manejarSync(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(CalizSangreOrbePayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> CalizSangreClientManager.manejarOrbe(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(OguhCompletadoFeedbackPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> OguhCompletadoClientManager.manejarFeedback(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(SpectatorSyncPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> ControlledSpectatorClientManager.onSync(payload));
         });
@@ -406,6 +435,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhMomentClientManager.tick(client);
             OguhExtraClientManager.tick(client);
             SupernovaOguhClientManager.tick(client);
+            CalizSangreClientManager.tick(client);
             ConejismoClientState.tick(client);
             ParasitoSculkClientState.tick(client);
             ParasitoSculkMountTracker.tick(client);
@@ -471,6 +501,8 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             PescaTesorosClientManager.reset();
             OguhExtraClientManager.reset();
             SupernovaOguhClientManager.reset();
+            CalizSangreClientManager.reset();
+            OguhCompletadoClientManager.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();
             ParasitoSculkClientState.reset();

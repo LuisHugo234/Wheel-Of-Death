@@ -76,6 +76,12 @@ public enum TipoMomentoOguh {
             "Supernova de Oguh",
             "Llega al Bunker Efimero (coordenadas en HUD, portales sellados) antes de 00:00. La compuerta se sella y la supernova detona durante 15s.",
             "Supernova de Oguh: Una estrella moribunda crece sobre el mundo durante 3:00 minutos. Corre hacia el Bunker Efimero en una zona natural nueva antes de que la compuerta se selle en 00:00. Durante los 15 segundos de detonacion, solo quienes esten dentro del bunker sobreviviran."
+    ),
+    CALIZ_SANGRE(
+            "caliz_sangre",
+            "El Caliz de Sangre",
+            "Inflige dano en corazones a mobs hostiles reales en 3:00 min para llenar el caliz global. Si no se llena, todos pierden 1 corazon maximo.",
+            "El Caliz de Sangre: Durante 3:00 minutos todo el servidor debe cooperar infligiendo dano en corazones a mobs hostiles reales para colmar el caliz compartido (50 corazones en solitario, o 45 x N con minimo personal de 15 en multijugador). Si no se llena a tiempo, todos pierden 1 corazon de vida maxima persistente."
     );
 
     private final String id;

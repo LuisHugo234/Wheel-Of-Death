@@ -9,8 +9,10 @@ import com.luishugomod01.network.MomentoOguhRetoSyncPayload;
 import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
+import com.luishugomod01.network.CalizSangreSyncPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
+import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -279,11 +281,13 @@ public final class MomentoOguhServerManager {
         OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
+        CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, limpiarHud);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, limpiarSupernova);
+            ServerPlayNetworking.send(p, limpiarCaliz);
             ServerPlayNetworking.send(p, iniciarVisual);
         }
 
@@ -295,9 +299,13 @@ public final class MomentoOguhServerManager {
     public static void detenerYLimpiar(MinecraftServer srv, boolean cierreSuave) {
         boolean pausabaContaminacion = isPausandoContaminacion();
         boolean eraSupernova = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH;
+        boolean eraCaliz = retoActual == TipoMomentoOguh.CALIZ_SANGRE;
 
         limpiarMobsTemporalesOguh(srv);
         restaurarBloquesSantuario(srv);
+        if (eraCaliz) {
+            CalizSangreManager.detener(srv);
+        }
         if (eraSupernova) {
             BunkerOguhManager.setEventoRefugioActivo(false);
             if (BunkerOguhManager.esPuertaCerrada(srv.overworld())) {
@@ -343,12 +351,14 @@ public final class MomentoOguhServerManager {
         OguhMeteoroPayload limpiarMeteoros = OguhMeteoroPayload.limpiar();
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
+        CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
         MomentoOguhPayload accionVisual = new MomentoOguhPayload((cierreSuave && !eraSupernova) ? "cerrar" : "reset");
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, inactivo);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, limpiarSupernova);
+            ServerPlayNetworking.send(p, limpiarCaliz);
             ServerPlayNetworking.send(p, accionVisual);
         }
 
@@ -358,6 +368,7 @@ public final class MomentoOguhServerManager {
     }
 
     public static void limpiarEstadoEnMemoria() {
+        CalizSangreManager.limpiarEstadoEnMemoria();
         secuenciaActiva = false;
         retoAbierto = false;
         retoActual = null;
@@ -402,6 +413,9 @@ public final class MomentoOguhServerManager {
             if (srv != null) {
                 ServerPlayNetworking.send(player, construirPayloadSupernova(srv, player, srv.getTickCount()));
             }
+        }
+        if (retoAbierto && retoActual == TipoMomentoOguh.CALIZ_SANGRE) {
+            CalizSangreManager.sincronizarJugador(player);
         }
     }
 
@@ -534,6 +548,11 @@ public final class MomentoOguhServerManager {
             case LLUVIA_CARMESI -> tickLluviaCarmesi(srv, currentTick);
             case RITUAL_DE_SILENCIO -> tickRitualDeSilencio(srv, currentTick);
             case SUPERNOVA_OGUH -> tickSupernovaOguh(srv, currentTick);
+            case CALIZ_SANGRE -> {
+                boolean terminarCaliz = CalizSangreManager.tick(srv, currentTick);
+                tickCambioFase = CalizSangreManager.getTickFin();
+                tickFinReto = terminarCaliz ? currentTick : CalizSangreManager.getTickFin() + 40L;
+            }
         }
 
         if (currentTick % 4 == 0) {
@@ -639,6 +658,13 @@ public final class MomentoOguhServerManager {
             }
             case SUPERNOVA_OGUH -> {
                 inicializarSupernovaOguh(srv, vivos, currentTick);
+            }
+            case CALIZ_SANGRE -> {
+                duracionFase1Ticks = CalizSangreManager.DURATION_TICKS;
+                duracionFase2Ticks = 0;
+                tickCambioFase = currentTick + duracionFase1Ticks;
+                tickFinReto = tickCambioFase + 200L;
+                CalizSangreManager.iniciar(srv, vivos, currentTick);
             }
         }
 
@@ -2223,6 +2249,26 @@ public final class MomentoOguhServerManager {
                         estado = "Bunker X:" + bx + " Y:" + by + " Z:" + bz + " (" + dist + "m)";
                     }
                 }
+            }
+            case CALIZ_SANGRE -> {
+                segTot = CalizSangreManager.DURATION_TICKS / 20;
+                segRest = CalizSangreManager.getSegundosRestantes(currentTick);
+                float aporte = CalizSangreManager.getAporteJugador(sp.getUUID());
+                float minPers = CalizSangreManager.getMinimoPersonal();
+                boolean selladoCaliz = CalizSangreManager.isSellado();
+                boolean quebradoCaliz = CalizSangreManager.isQuebrado();
+                boolean cumplePers = aporte >= minPers - 0.001f;
+                if (quebradoCaliz) {
+                    faseTxt = "CALIZ QUEBRADO";
+                    cumpliendo = false;
+                } else if (selladoCaliz) {
+                    faseTxt = cumplePers ? "CALIZ SELLADO" : "DEUDA PERSONAL";
+                    cumpliendo = cumplePers;
+                } else {
+                    faseTxt = CalizSangreManager.isEvaporando() ? "DRENANDO SANGRE" : "LLENA EL CALIZ";
+                    cumpliendo = cumplePers;
+                }
+                estado = "";
             }
         }
 
