@@ -3,6 +3,8 @@ package com.luishugomod01.client.mixin;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
+import com.luishugomod01.client.oguh.OguhMomentWorldRenderer;
+import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -114,6 +116,10 @@ public abstract class SkyRendererMixin {
     @Shadow
     @Final
     private GpuBuffer moonBuffer;
+
+    @Shadow
+    @Final
+    private RenderTarget renderTarget;
 
     @Shadow
     private Matrix4f applyCelestialBodyTransform(PoseStack poseStack, float height, float size) {
@@ -254,6 +260,9 @@ public abstract class SkyRendererMixin {
             if (cover > 0.0005f) {
                 ruleta$prepareOguhDynamicSkyBuffers(now, cover);
             }
+            if (!SupernovaOguhClientManager.shouldOverrideSky()) {
+                OguhMomentWorldRenderer.prepareSkyPass();
+            }
         }
         if (this.ruleta$unitTexturedQuadBuffer == null) {
             ruleta$getOrCreateUnitTexturedQuadBuffer();
@@ -272,6 +281,17 @@ public abstract class SkyRendererMixin {
         }
         if (this.ruleta$eclipseBlackDiscBuffer == null) {
             ruleta$getOrCreateEclipseBlackDiscBuffer();
+        }
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void ruleta$renderizarCalaveraOguhConZBuffer(
+            GpuBufferSlice fogBuffer,
+            SkyRenderState state,
+            CallbackInfo ci
+    ) {
+        if (OguhMomentClientManager.isActive() && !SupernovaOguhClientManager.shouldOverrideSky()) {
+            OguhMomentWorldRenderer.renderSkullPass(this.renderTarget);
         }
     }
 
@@ -456,6 +476,9 @@ public abstract class SkyRendererMixin {
     ) {
         if (this.ruleta$oguhActiveSlot >= 0) {
             ruleta$renderizarVorticeTormentaEstáticoOguh(renderPass);
+        }
+        if (OguhMomentClientManager.isActive() && !SupernovaOguhClientManager.shouldOverrideSky()) {
+            OguhMomentWorldRenderer.renderInSkyPass(renderPass);
         }
     }
 
@@ -844,6 +867,7 @@ public abstract class SkyRendererMixin {
             }
         }
         this.ruleta$oguhActiveSlot = -1;
+        OguhMomentWorldRenderer.closeSkyResources();
         this.ruleta$bloodNebulaTexture = null;
         this.ruleta$bloodRunesTexture = null;
         this.ruleta$eclipseRaysTexture = null;

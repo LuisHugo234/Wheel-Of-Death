@@ -1,25 +1,43 @@
 package com.luishugomod01.client.oguh;
 
 import com.luishugomod01.Ruleta_Hardcore;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 import java.io.DataInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Random;
 
 /**
@@ -33,8 +51,6 @@ import java.util.Random;
  */
 public final class OguhMomentWorldRenderer {
 
-    private static final int FULL_BRIGHT = 15728880;
-
     private static final Identifier TEX_SKULL =
             Ruleta_Hardcore.id("textures/entity/oguh_calavera.png");
     private static final Identifier TEX_SKULL_GLOW =
@@ -46,8 +62,86 @@ public final class OguhMomentWorldRenderer {
 
     private static final String MESH_RESOURCE_PATH = "/assets/ruleta_hardcore/vfx/oguh_mesh.bin";
 
+    private static final DepthStencilState SKY_NO_DEPTH_WRITE =
+            new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+
+    private static final RenderPipeline PIPELINE_SKY_ADDITIVE_COLOR = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.LIGHTNING_SNIPPET)
+                    .withLocation(Ruleta_Hardcore.id("pipeline/oguh_sky_additive_color"))
+                    .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+                    .withDepthStencilState(SKY_NO_DEPTH_WRITE)
+                    .withCull(false)
+                    .build()
+    );
+
+    private static final RenderPipeline PIPELINE_SKY_OPAQUE_TEX = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                    .withLocation(Ruleta_Hardcore.id("pipeline/oguh_sky_opaque_tex"))
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader("core/position_tex_color")
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withDepthStencilState(SKY_NO_DEPTH_WRITE)
+                    .withCull(false)
+                    .build()
+    );
+
+    private static final RenderPipeline PIPELINE_SKY_ADDITIVE_TEX = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                    .withLocation(Ruleta_Hardcore.id("pipeline/oguh_sky_additive_tex"))
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader("core/position_tex_color")
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withDepthStencilState(SKY_NO_DEPTH_WRITE)
+                    .withCull(false)
+                    .build()
+    );
+
+    private static final DepthStencilState SKULL_DEPTH_WRITE =
+            new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
+    private static final DepthStencilState SKULL_DEPTH_TEST_ONLY =
+            new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
+
+    private static final RenderPipeline PIPELINE_SKULL_BASE = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                    .withLocation(Ruleta_Hardcore.id("pipeline/oguh_skull_base"))
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader("core/position_tex_color")
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withDepthStencilState(SKULL_DEPTH_WRITE)
+                    .withShaderDefine("ALPHA_CUTOUT", 0.1f)
+                    .withCull(true)
+                    .build()
+    );
+
+    private static final RenderPipeline PIPELINE_SKULL_GLOW = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                    .withLocation(Ruleta_Hardcore.id("pipeline/oguh_skull_glow"))
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader("core/position_tex_color")
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withDepthStencilState(SKULL_DEPTH_TEST_ONLY)
+                    .withCull(false)
+                    .build()
+    );
+
+    private static final Vector3f LIGHT_DIR_0 = new Vector3f(0.2f, 1.0f, -0.7f).normalize();
+    private static final Vector3f LIGHT_DIR_1 = new Vector3f(-0.2f, 1.0f, 0.7f).normalize();
+
     private static final int RIFT_SEGMENTS = 96;
     private static final float Y_PORTAL_PLANE = 26.0f;
+    private static final float SKY_HORIZON_RADIUS = 84.0f;
     /** Desplazamiento del borde hacia la camara para evitar Z-fighting con el relleno morado. */
     private static final float RIBBON_FRONT_OFFSET = 0.04f;
     private static final float RIFT_HALF_LENGTH = 32.5f;
@@ -100,7 +194,137 @@ public final class OguhMomentWorldRenderer {
     private static float[] skullGlowQuads;
     private static boolean meshAttempted = false;
 
+    private static AbstractTexture texSkull;
+    private static AbstractTexture texSkullGlow;
+    private static AbstractTexture texStarryVoid;
+    private static AbstractTexture texSparkOrb;
+
+    private static final GpuBuffer[] shockwaveBuffers = new GpuBuffer[2];
+    private static final GpuBuffer[] sparksBuffers = new GpuBuffer[2];
+    private static final GpuBuffer[] voidBuffers = new GpuBuffer[2];
+    private static final GpuBuffer[] skullBaseBuffers = new GpuBuffer[2];
+    private static final GpuBuffer[] skullGlowBuffers = new GpuBuffer[2];
+    private static final GpuBuffer[] borderBuffers = new GpuBuffer[2];
+
+    private static int bufferFlip = 0;
+    private static int activeSlot = -1;
+    private static float activeRiftYawDeg = 0.0f;
+
+    private static int shockwaveQuadCount = 0;
+    private static int sparksQuadCount = 0;
+    private static int voidQuadCount = 0;
+    private static int skullBaseQuadCount = 0;
+    private static int skullGlowQuadCount = 0;
+    private static int borderQuadCount = 0;
+
+    private static final class ClippedQuad {
+        final float x0, y0, z0, u0, v0;
+        final float x1, y1, z1, u1, v1;
+        final float x2, y2, z2, u2, v2;
+        final float x3, y3, z3, u3, v3;
+        final int argb;
+        final float distSq;
+
+        ClippedQuad(
+                float x0, float y0, float z0, float u0, float v0,
+                float x1, float y1, float z1, float u1, float v1,
+                float x2, float y2, float z2, float u2, float v2,
+                float x3, float y3, float z3, float u3, float v3,
+                int argb
+        ) {
+            this.x0 = x0; this.y0 = y0; this.z0 = z0; this.u0 = u0; this.v0 = v0;
+            this.x1 = x1; this.y1 = y1; this.z1 = z1; this.u1 = u1; this.v1 = v1;
+            this.x2 = x2; this.y2 = y2; this.z2 = z2; this.u2 = u2; this.v2 = v2;
+            this.x3 = x3; this.y3 = y3; this.z3 = z3; this.u3 = u3; this.v3 = v3;
+            this.argb = argb;
+            float cx = (x0 + x1 + x2 + x3) * 0.25f;
+            float cy = (y0 + y1 + y2 + y3) * 0.25f;
+            float cz = (z0 + z1 + z2 + z3) * 0.25f;
+            this.distSq = cx * cx + cy * cy + cz * cz;
+        }
+    }
+
+    private static final class ColorQuadBatch {
+        float[] data = new float[1024 * 28];
+        int quadCount = 0;
+
+        void clear() {
+            this.quadCount = 0;
+        }
+
+        void addQuad(
+                float x0, float y0, float z0, float r0, float g0, float b0, float a0,
+                float x1, float y1, float z1, float r1, float g1, float b1, float a1,
+                float x2, float y2, float z2, float r2, float g2, float b2, float a2,
+                float x3, float y3, float z3, float r3, float g3, float b3, float a3
+        ) {
+            int off = this.quadCount * 28;
+            if (off + 28 > this.data.length) {
+                float[] grown = new float[this.data.length * 2];
+                System.arraycopy(this.data, 0, grown, 0, off);
+                this.data = grown;
+            }
+            float[] d = this.data;
+            d[off] = x0; d[off + 1] = y0; d[off + 2] = z0; d[off + 3] = r0; d[off + 4] = g0; d[off + 5] = b0; d[off + 6] = a0;
+            d[off + 7] = x1; d[off + 8] = y1; d[off + 9] = z1; d[off + 10] = r1; d[off + 11] = g1; d[off + 12] = b1; d[off + 13] = a1;
+            d[off + 14] = x2; d[off + 15] = y2; d[off + 16] = z2; d[off + 17] = r2; d[off + 18] = g2; d[off + 19] = b2; d[off + 20] = a2;
+            d[off + 21] = x3; d[off + 22] = y3; d[off + 23] = z3; d[off + 24] = r3; d[off + 25] = g3; d[off + 26] = b3; d[off + 27] = a3;
+            this.quadCount++;
+        }
+
+        GpuBuffer upload(String label) {
+            if (this.quadCount <= 0) {
+                return null;
+            }
+            int vertexSize = DefaultVertexFormat.POSITION_COLOR.getVertexSize();
+            try (ByteBufferBuilder byteBuilder = ByteBufferBuilder.exactlySized(this.quadCount * 4 * vertexSize)) {
+                BufferBuilder builder = new BufferBuilder(byteBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                float[] d = this.data;
+                for (int i = 0; i < this.quadCount; i++) {
+                    int o = i * 28;
+                    builder.addVertex(d[o], d[o + 1], d[o + 2]).setColor(d[o + 3], d[o + 4], d[o + 5], d[o + 6]);
+                    builder.addVertex(d[o + 7], d[o + 8], d[o + 9]).setColor(d[o + 10], d[o + 11], d[o + 12], d[o + 13]);
+                    builder.addVertex(d[o + 14], d[o + 15], d[o + 16]).setColor(d[o + 17], d[o + 18], d[o + 19], d[o + 20]);
+                    builder.addVertex(d[o + 21], d[o + 22], d[o + 23]).setColor(d[o + 24], d[o + 25], d[o + 26], d[o + 27]);
+                }
+                try (MeshData meshData = builder.buildOrThrow()) {
+                    return RenderSystem.getDevice().createBuffer(() -> label, 32, meshData.vertexBuffer());
+                }
+            }
+        }
+    }
+
+    private static final ColorQuadBatch SCRATCH_SHOCKWAVE = new ColorQuadBatch();
+    private static final ColorQuadBatch SCRATCH_BORDERS = new ColorQuadBatch();
+    private static final List<ClippedQuad> SCRATCH_SPARKS = new ArrayList<>(128);
+    private static final List<ClippedQuad> SCRATCH_VOID = new ArrayList<>(128);
+    private static final List<ClippedQuad> SCRATCH_SKULL_BASE = new ArrayList<>(1024);
+    private static final List<ClippedQuad> SCRATCH_SKULL_GLOW = new ArrayList<>(512);
+
     private OguhMomentWorldRenderer() {}
+
+    private static void ensureTexturesLoaded() {
+        if (texSkull != null && texSkullGlow != null && texStarryVoid != null && texSparkOrb != null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getTextureManager() == null) {
+            return;
+        }
+        TextureManager tm = mc.getTextureManager();
+        if (texSkull == null) {
+            texSkull = tm.getTexture(TEX_SKULL);
+        }
+        if (texSkullGlow == null) {
+            texSkullGlow = tm.getTexture(TEX_SKULL_GLOW);
+        }
+        if (texStarryVoid == null) {
+            texStarryVoid = tm.getTexture(TEX_STARRY_VOID);
+        }
+        if (texSparkOrb == null) {
+            texSparkOrb = tm.getTexture(TEX_SPARK_ORB);
+        }
+    }
 
     private static void ensureMeshLoaded() {
         if (meshAttempted) {
@@ -138,6 +362,49 @@ public final class OguhMomentWorldRenderer {
             data[i] = in.readFloat();
         }
         return data;
+    }
+
+    private static void closeSlot(int slot) {
+        if (shockwaveBuffers[slot] != null) {
+            shockwaveBuffers[slot].close();
+            shockwaveBuffers[slot] = null;
+        }
+        if (sparksBuffers[slot] != null) {
+            sparksBuffers[slot].close();
+            sparksBuffers[slot] = null;
+        }
+        if (voidBuffers[slot] != null) {
+            voidBuffers[slot].close();
+            voidBuffers[slot] = null;
+        }
+        if (skullBaseBuffers[slot] != null) {
+            skullBaseBuffers[slot].close();
+            skullBaseBuffers[slot] = null;
+        }
+        if (skullGlowBuffers[slot] != null) {
+            skullGlowBuffers[slot].close();
+            skullGlowBuffers[slot] = null;
+        }
+        if (borderBuffers[slot] != null) {
+            borderBuffers[slot].close();
+            borderBuffers[slot] = null;
+        }
+    }
+
+    public static void closeSkyResources() {
+        closeSlot(0);
+        closeSlot(1);
+        activeSlot = -1;
+        shockwaveQuadCount = 0;
+        sparksQuadCount = 0;
+        voidQuadCount = 0;
+        skullBaseQuadCount = 0;
+        skullGlowQuadCount = 0;
+        borderQuadCount = 0;
+        texSkull = null;
+        texSkullGlow = null;
+        texStarryVoid = null;
+        texSparkOrb = null;
     }
 
     /** Perfil compartido de coordenadas exactas de la grieta en Y = Y_PORTAL_PLANE para este frame. */
@@ -213,12 +480,20 @@ public final class OguhMomentWorldRenderer {
         }
     }
 
-    public static void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
-        if (!OguhMomentClientManager.isActive()) {
+    public static void prepareSkyPass() {
+        activeSlot = -1;
+        shockwaveQuadCount = 0;
+        sparksQuadCount = 0;
+        voidQuadCount = 0;
+        skullBaseQuadCount = 0;
+        skullGlowQuadCount = 0;
+        borderQuadCount = 0;
+
+        if (!OguhMomentClientManager.isActive() || SupernovaOguhClientManager.shouldOverrideSky()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.level == null) {
+        if (mc == null || mc.level == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
             return;
         }
 
@@ -231,82 +506,237 @@ public final class OguhMomentWorldRenderer {
             return;
         }
 
+        ensureTexturesLoaded();
         ensureMeshLoaded();
 
         RiftProfile profile = new RiftProfile(crackProgress, openProgress);
-        float riftYawDeg = OguhMomentClientManager.getFixedRiftYawDeg();
+        activeRiftYawDeg = OguhMomentClientManager.getFixedRiftYawDeg();
         long seqElapsed = OguhMomentClientManager.getSequenceElapsedMs(now);
         float flash = OguhMomentClientManager.getLatestCabezazoFlash(now);
 
-        poseStack.pushPose();
-        poseStack.rotateDegrees(Axis.YP, -riftYawDeg + 180.0f);
+        SCRATCH_SHOCKWAVE.clear();
+        SCRATCH_SPARKS.clear();
+        SCRATCH_VOID.clear();
+        SCRATCH_SKULL_BASE.clear();
+        SCRATCH_SKULL_GLOW.clear();
+        SCRATCH_BORDERS.clear();
 
-        // 1. Onda única roja difusa y corona radial de fragmentos DETRÁS de la grieta y la calavera
         if (!bursts.isEmpty()) {
-            float renderBlocks = mc.options.getEffectiveRenderDistance() * 16.0f;
-            float horizonR = Math.max(120.0f, renderBlocks * 0.92f);
-            submitCabezazoShockwavesAndSparks(poseStack, collector, now, bursts, horizonR, profile);
+            buildCabezazoShockwavesAndSparks(now, bursts, SKY_HORIZON_RADIUS, profile);
         }
 
-        // 2. Relleno morado estrellado usando las MISMAS coordenadas de vértices del borde (con ligero solapamiento bajo el núcleo)
         if (openProgress > 0.010f && profile.activeHalfLen > 0.25f) {
-            submitCosmicSpaceInterior(poseStack, collector, profile, seqElapsed);
+            buildCosmicSpaceInterior(profile);
         }
 
-        // 3. Oguh centrado cómodamente y recortado con exactitud matemática al polígono interior de la grieta
         if (openProgress > 0.035f && profile.activeHalfLen > 1.0f && skullBaseQuads != null) {
-            submitClippedColossalOguh(poseStack, collector, now, profile, seqElapsed, flash);
+            buildClippedColossalOguh(now, profile, seqElapsed, flash);
         }
 
-        // 4. Cinta continua de vértices compartidos y puntas afinadas a cero en resplandor rojo carmesí/magenta
         if (crackProgress > 0.004f && profile.activeHalfLen > 0.15f) {
-            submitContinuousRiftBorders(poseStack, collector, profile, crackProgress, openProgress, seqElapsed,
+            buildContinuousRiftBorders(profile, crackProgress, openProgress, seqElapsed,
                     Math.max(flash, OguhMomentClientManager.getRiftTension(now)));
         }
 
-        poseStack.popPose();
+        int slot = (bufferFlip++) & 1;
+        closeSlot(slot);
+
+        shockwaveBuffers[slot] = SCRATCH_SHOCKWAVE.upload("Oguh Sky Shockwave VBO");
+        shockwaveQuadCount = SCRATCH_SHOCKWAVE.quadCount;
+
+        sparksBuffers[slot] = uploadTexturedQuads(SCRATCH_SPARKS, "Oguh Sky Sparks VBO");
+        sparksQuadCount = SCRATCH_SPARKS.size();
+
+        voidBuffers[slot] = uploadTexturedQuads(SCRATCH_VOID, "Oguh Sky Starry Void VBO");
+        voidQuadCount = SCRATCH_VOID.size();
+
+        skullBaseBuffers[slot] = uploadTexturedQuads(SCRATCH_SKULL_BASE, "Oguh Sky Skull Base VBO");
+        skullBaseQuadCount = SCRATCH_SKULL_BASE.size();
+
+        skullGlowBuffers[slot] = uploadTexturedQuads(SCRATCH_SKULL_GLOW, "Oguh Sky Skull Glow VBO");
+        skullGlowQuadCount = SCRATCH_SKULL_GLOW.size();
+
+        borderBuffers[slot] = SCRATCH_BORDERS.upload("Oguh Sky Rift Borders VBO");
+        borderQuadCount = SCRATCH_BORDERS.quadCount;
+
+        activeSlot = slot;
     }
 
-    private static void submitCosmicSpaceInterior(
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
-            RiftProfile profile,
-            long seqElapsed
+    public static void renderInSkyPass(RenderPass renderPass) {
+        int slot = activeSlot;
+        if (slot < 0 || renderPass == null) {
+            return;
+        }
+        if (!OguhMomentClientManager.isActive() || SupernovaOguhClientManager.shouldOverrideSky()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+
+        Matrix4f riftMat = new Matrix4f(RenderSystem.getModelViewMatrixCopy())
+                .rotateY((float) Math.toRadians(-activeRiftYawDeg + 180.0f));
+        GpuBufferSlice transformSlice = RenderSystem.getDynamicUniforms().writeTransform(
+                riftMat,
+                new Vector4f(1.0f, 1.0f, 1.0f, 1.0f)
+        );
+        RenderSystem.AutoStorageIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+
+        renderPass.pushDebugGroup(() -> "Oguh Moment Celestial Rift");
+
+        if (shockwaveBuffers[slot] != null && shockwaveQuadCount > 0) {
+            drawColorBuffer(renderPass, PIPELINE_SKY_ADDITIVE_COLOR, transformSlice, quadIndices, shockwaveBuffers[slot], shockwaveQuadCount);
+        }
+
+        if (sparksBuffers[slot] != null && sparksQuadCount > 0 && texSparkOrb != null) {
+            drawTexturedBuffer(renderPass, PIPELINE_SKY_ADDITIVE_TEX, transformSlice, quadIndices, sparksBuffers[slot], sparksQuadCount, texSparkOrb);
+        }
+
+        if (voidBuffers[slot] != null && voidQuadCount > 0 && texStarryVoid != null) {
+            drawTexturedBuffer(renderPass, PIPELINE_SKY_OPAQUE_TEX, transformSlice, quadIndices, voidBuffers[slot], voidQuadCount, texStarryVoid);
+        }
+
+        renderPass.popDebugGroup();
+    }
+
+    public static void renderSkullPass(RenderTarget target) {
+        int slot = activeSlot;
+        if (slot < 0 || target == null || !target.hasDepth()) {
+            return;
+        }
+        if (!OguhMomentClientManager.isActive() || SupernovaOguhClientManager.shouldOverrideSky()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || !mc.level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+
+        boolean hasBase = skullBaseBuffers[slot] != null && skullBaseQuadCount > 0 && texSkull != null;
+        boolean hasGlow = skullGlowBuffers[slot] != null && skullGlowQuadCount > 0 && texSkullGlow != null;
+        boolean hasBorder = borderBuffers[slot] != null && borderQuadCount > 0;
+        if (!hasBase && !hasGlow && !hasBorder) {
+            return;
+        }
+
+        Matrix4f riftMat = new Matrix4f(RenderSystem.getModelViewMatrixCopy())
+                .rotateY((float) Math.toRadians(-activeRiftYawDeg + 180.0f));
+        GpuBufferSlice transformSlice = RenderSystem.getDynamicUniforms().writeTransform(
+                riftMat,
+                new Vector4f(1.0f, 1.0f, 1.0f, 1.0f)
+        );
+        RenderSystem.AutoStorageIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        try (RenderPass skullPass = encoder.createRenderPass(
+                () -> "Oguh Moment Skull",
+                target.getColorTextureView(),
+                Optional.empty(),
+                target.getDepthTextureView(),
+                OptionalDouble.of(0.0)
+        )) {
+            skullPass.pushDebugGroup(() -> "Oguh Moment Skull Z-Buffer");
+            if (hasBase) {
+                drawTexturedBuffer(skullPass, PIPELINE_SKULL_BASE, transformSlice, quadIndices, skullBaseBuffers[slot], skullBaseQuadCount, texSkull);
+            }
+            if (hasGlow) {
+                drawTexturedBuffer(skullPass, PIPELINE_SKULL_GLOW, transformSlice, quadIndices, skullGlowBuffers[slot], skullGlowQuadCount, texSkullGlow);
+            }
+            if (hasBorder) {
+                drawColorBuffer(skullPass, PIPELINE_SKY_ADDITIVE_COLOR, transformSlice, quadIndices, borderBuffers[slot], borderQuadCount);
+            }
+            skullPass.popDebugGroup();
+        }
+        encoder.clearDepthTexture(target.getDepthTexture(), 0.0);
+    }
+
+    private static void drawColorBuffer(
+            RenderPass renderPass,
+            RenderPipeline pipeline,
+            GpuBufferSlice transformSlice,
+            RenderSystem.AutoStorageIndexBuffer quadIndices,
+            GpuBuffer vbo,
+            int quadCount
     ) {
-        // Pase único opaco y auto-iluminado (beaconBeam con translucent=false -> executeSolid, sin minecraft_mix_light):
-        // se dibuja ANTES de RenderTypes.lightning() con brillo uniforme en cualquier ángulo de cámara,
-        // eliminando al 100% cualquier contorno negro o escalón de Z-buffer bajo el halo aditivo del borde.
+        int indexCount = quadCount * 6;
+        GpuBuffer idxBuf = quadIndices.getBuffer(indexCount);
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        RenderSystem.bindDefaultUniforms(renderPass);
+        renderPass.setUniform("DynamicTransforms", transformSlice);
+        renderPass.setVertexBuffer(0, vbo.slice());
+        renderPass.setIndexBuffer(idxBuf, quadIndices.type());
+        renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
+    }
+
+    private static void drawTexturedBuffer(
+            RenderPass renderPass,
+            RenderPipeline pipeline,
+            GpuBufferSlice transformSlice,
+            RenderSystem.AutoStorageIndexBuffer quadIndices,
+            GpuBuffer vbo,
+            int quadCount,
+            AbstractTexture texture
+    ) {
+        int indexCount = quadCount * 6;
+        GpuBuffer idxBuf = quadIndices.getBuffer(indexCount);
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        RenderSystem.bindDefaultUniforms(renderPass);
+        renderPass.setUniform("DynamicTransforms", transformSlice);
+        renderPass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
+        renderPass.setVertexBuffer(0, vbo.slice());
+        renderPass.setIndexBuffer(idxBuf, quadIndices.type());
+        renderPass.drawIndexed(indexCount, 1, 0, 0, 0);
+    }
+
+    private static GpuBuffer uploadTexturedQuads(List<ClippedQuad> quads, String label) {
+        int count = quads.size();
+        if (count <= 0) {
+            return null;
+        }
+        int vertexSize = DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize();
+        try (ByteBufferBuilder byteBuilder = ByteBufferBuilder.exactlySized(count * 4 * vertexSize)) {
+            BufferBuilder builder = new BufferBuilder(byteBuilder, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            for (int i = 0; i < count; i++) {
+                ClippedQuad q = quads.get(i);
+                builder.addVertex(q.x0, q.y0, q.z0).setUv(q.u0, q.v0).setColor(q.argb);
+                builder.addVertex(q.x1, q.y1, q.z1).setUv(q.u1, q.v1).setColor(q.argb);
+                builder.addVertex(q.x2, q.y2, q.z2).setUv(q.u2, q.v2).setColor(q.argb);
+                builder.addVertex(q.x3, q.y3, q.z3).setUv(q.u3, q.v3).setColor(q.argb);
+            }
+            try (MeshData meshData = builder.buildOrThrow()) {
+                return RenderSystem.getDevice().createBuffer(() -> label, 32, meshData.vertexBuffer());
+            }
+        }
+    }
+
+    private static void buildCosmicSpaceInterior(RiftProfile profile) {
         float yBase = 40.4f;
         float scaleBase = yBase / Y_PORTAL_PLANE;
         int baseTint = ARGB.color(255, 255, 255, 255);
 
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.beaconBeam(TEX_STARRY_VOID, false), (pose, vc) -> {
-            for (int i = 0; i < RIFT_SEGMENTS; i++) {
-                float ov0 = 0.05f * profile.tipTaper[i];
-                float ov1 = 0.05f * profile.tipTaper[i + 1];
-                float x0 = profile.xs[i] * scaleBase;
-                float x1 = profile.xs[i + 1] * scaleBase;
-                float zTop0 = (profile.zTops[i] - ov0) * scaleBase;
-                float zBot0 = (profile.zBots[i] + ov0) * scaleBase;
-                float zTop1 = (profile.zTops[i + 1] - ov1) * scaleBase;
-                float zBot1 = (profile.zBots[i + 1] + ov1) * scaleBase;
-                if (zBot0 <= zTop0 && zBot1 <= zTop1) continue;
+        for (int i = 0; i < RIFT_SEGMENTS; i++) {
+            float ov0 = 0.05f * profile.tipTaper[i];
+            float ov1 = 0.05f * profile.tipTaper[i + 1];
+            float x0 = profile.xs[i] * scaleBase;
+            float x1 = profile.xs[i + 1] * scaleBase;
+            float zTop0 = (profile.zTops[i] - ov0) * scaleBase;
+            float zBot0 = (profile.zBots[i] + ov0) * scaleBase;
+            float zTop1 = (profile.zTops[i + 1] - ov1) * scaleBase;
+            float zBot1 = (profile.zBots[i + 1] + ov1) * scaleBase;
+            if (zBot0 <= zTop0 && zBot1 <= zTop1) continue;
 
-                emitUnlitCosmicQuadDoubleSided(vc, pose,
-                        x0, yBase, zTop0, x0 * 0.038f, zTop0 * 0.038f,
-                        x1, yBase, zTop1, x1 * 0.038f, zTop1 * 0.038f,
-                        x1, yBase, zBot1, x1 * 0.038f, zBot1 * 0.038f,
-                        x0, yBase, zBot0, x0 * 0.038f, zBot0 * 0.038f,
-                        baseTint);
-            }
-        });
-        poseStack.popPose();
+            SCRATCH_VOID.add(new ClippedQuad(
+                    x0, yBase, zTop0, x0 * 0.038f, zTop0 * 0.038f,
+                    x1, yBase, zTop1, x1 * 0.038f, zTop1 * 0.038f,
+                    x1, yBase, zBot1, x1 * 0.038f, zBot1 * 0.038f,
+                    x0, yBase, zBot0, x0 * 0.038f, zBot0 * 0.038f,
+                    baseTint
+            ));
+        }
     }
 
-    private static void submitClippedColossalOguh(
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
+    private static void buildClippedColossalOguh(
             long now,
             RiftProfile profile,
             long seqElapsed,
@@ -336,12 +766,11 @@ public final class OguhMomentWorldRenderer {
         int glowAlpha = Math.clamp(Math.round((0.92f + 0.08f * Mth.sin(seqElapsed * 0.009f) + posLunge * 0.25f + flash * 0.20f) * 255.0f), 0, 255);
         int glowTint = ARGB.color(glowAlpha, 255, 240, 244);
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.entitySolid(TEX_SKULL),
-                (pose, vc) -> emitExactPolygonClippedQuads(vc, pose, skullBaseQuads, localModelMat, localNormalMat, profile, baseTint));
+        Matrix3f poseNormalMat = new Matrix3f().rotateY((float) Math.toRadians(-activeRiftYawDeg + 180.0f));
 
+        collectExactPolygonClippedQuads(SCRATCH_SKULL_BASE, skullBaseQuads, localModelMat, localNormalMat, poseNormalMat, profile, baseTint, true);
         if (skullGlowQuads != null) {
-            collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_SKULL_GLOW),
-                    (pose, vc) -> emitExactPolygonClippedQuads(vc, pose, skullGlowQuads, localModelMat, localNormalMat, profile, glowTint));
+            collectExactPolygonClippedQuads(SCRATCH_SKULL_GLOW, skullGlowQuads, localModelMat, localNormalMat, poseNormalMat, profile, glowTint, false);
         }
     }
 
@@ -349,14 +778,15 @@ public final class OguhMomentWorldRenderer {
      * Recorte exacto en espacio homogéneo 3D contra cada trapecio interior [xs[s]..xs[s+1], zTops..zBots]
      * de la grieta: ningún píxel puede sobresalir jamás fuera del polígono de la abertura.
      */
-    private static void emitExactPolygonClippedQuads(
-            VertexConsumer vc,
-            PoseStack.Pose riftPose,
+    private static void collectExactPolygonClippedQuads(
+            List<ClippedQuad> outQuads,
             float[] data,
             Matrix4f modelMat,
             Matrix3f normalMat,
+            Matrix3f poseNormalMat,
             RiftProfile profile,
-            int argb
+            int argb,
+            boolean applyDirectionalShade
     ) {
         float halfLen = profile.activeHalfLen;
         if (halfLen <= 0.1f) {
@@ -366,6 +796,7 @@ public final class OguhMomentWorldRenderer {
 
         Vector3f tmpPos = new Vector3f();
         Vector3f tmpNrm = new Vector3f();
+        Vector3f tmpWorldNrm = new Vector3f();
 
         float[] baseQuad = new float[4 * 5];
         float[] polyA = new float[16 * 5];
@@ -381,6 +812,18 @@ public final class OguhMomentWorldRenderer {
                 nx /= nLen;
                 ny /= nLen;
                 nz /= nLen;
+            }
+
+            int quadArgb = argb;
+            if (applyDirectionalShade) {
+                tmpWorldNrm.set(nx, ny, nz).mul(poseNormalMat);
+                float light0 = Math.max(0.0f, LIGHT_DIR_0.dot(tmpWorldNrm));
+                float light1 = Math.max(0.0f, LIGHT_DIR_1.dot(tmpWorldNrm));
+                float shade = Math.min(1.0f, (light0 + light1) * 0.6f + 0.4f);
+                int r = Math.clamp(Math.round(ARGB.red(argb) * shade), 0, 255);
+                int g = Math.clamp(Math.round(ARGB.green(argb) * shade), 0, 255);
+                int b = Math.clamp(Math.round(ARGB.blue(argb) * shade), 0, 255);
+                quadArgb = ARGB.color(ARGB.alpha(argb), r, g, b);
             }
 
             float minPx = Float.POSITIVE_INFINITY;
@@ -442,10 +885,7 @@ public final class OguhMomentWorldRenderer {
             // Vía rápida: 100% contenido dentro de la abertura sin tocar ningún borde
             if (minPx >= -halfLen + 0.05f && maxPx <= halfLen - 0.05f
                     && minPz >= strictMaxTop + SKULL_CLIP_INSET + 0.03f && maxPz <= strictMinBot - SKULL_CLIP_INSET - 0.03f) {
-                emitSingleVertex5(vc, riftPose, baseQuad, 0, argb, nx, ny, nz);
-                emitSingleVertex5(vc, riftPose, baseQuad, 5, argb, nx, ny, nz);
-                emitSingleVertex5(vc, riftPose, baseQuad, 10, argb, nx, ny, nz);
-                emitSingleVertex5(vc, riftPose, baseQuad, 15, argb, nx, ny, nz);
+                outQuads.add(makeQuad5(baseQuad, 0, 5, 10, 15, quadArgb));
                 continue;
             }
 
@@ -492,23 +932,40 @@ public final class OguhMomentWorldRenderer {
                 if (count < 3) continue;
 
                 if (count == 4) {
-                    emitSingleVertex5(vc, riftPose, polyA, 0, argb, nx, ny, nz);
-                    emitSingleVertex5(vc, riftPose, polyA, 5, argb, nx, ny, nz);
-                    emitSingleVertex5(vc, riftPose, polyA, 10, argb, nx, ny, nz);
-                    emitSingleVertex5(vc, riftPose, polyA, 15, argb, nx, ny, nz);
+                    outQuads.add(makeQuad5(polyA, 0, 5, 10, 15, quadArgb));
                 } else {
                     for (int t = 1; t < count - 1; t++) {
                         int i0 = 0;
                         int i1 = t * 5;
                         int i2 = (t + 1) * 5;
-                        emitSingleVertex5(vc, riftPose, polyA, i0, argb, nx, ny, nz);
-                        emitSingleVertex5(vc, riftPose, polyA, i1, argb, nx, ny, nz);
-                        emitSingleVertex5(vc, riftPose, polyA, i2, argb, nx, ny, nz);
-                        emitSingleVertex5Nudged(vc, riftPose, polyA, i2, i0, argb, nx, ny, nz);
+                        outQuads.add(makeTriangleAsQuad5(polyA, i0, i1, i2, quadArgb));
                     }
                 }
             }
         }
+    }
+
+    private static ClippedQuad makeQuad5(float[] buf, int o0, int o1, int o2, int o3, int argb) {
+        return new ClippedQuad(
+                buf[o0], buf[o0 + 1], buf[o0 + 2], buf[o0 + 3], buf[o0 + 4],
+                buf[o1], buf[o1 + 1], buf[o1 + 2], buf[o1 + 3], buf[o1 + 4],
+                buf[o2], buf[o2 + 1], buf[o2 + 2], buf[o2 + 3], buf[o2 + 4],
+                buf[o3], buf[o3 + 1], buf[o3 + 2], buf[o3 + 3], buf[o3 + 4],
+                argb
+        );
+    }
+
+    private static ClippedQuad makeTriangleAsQuad5(float[] buf, int o0, int o1, int o2, int argb) {
+        float x3 = Mth.lerp(1.0E-4f, buf[o2], buf[o0]);
+        float y3 = Mth.lerp(1.0E-4f, buf[o2 + 1], buf[o0 + 1]);
+        float z3 = Mth.lerp(1.0E-4f, buf[o2 + 2], buf[o0 + 2]);
+        return new ClippedQuad(
+                buf[o0], buf[o0 + 1], buf[o0 + 2], buf[o0 + 3], buf[o0 + 4],
+                buf[o1], buf[o1 + 1], buf[o1 + 2], buf[o1 + 3], buf[o1 + 4],
+                buf[o2], buf[o2 + 1], buf[o2 + 2], buf[o2 + 3], buf[o2 + 4],
+                x3, y3, z3, buf[o2 + 3], buf[o2 + 4],
+                argb
+        );
     }
 
     /** Recorta un polígono 3D (x, y, z, u, v) contra el semiespacio homogéneo ax * x + ay * y + az * z >= 0. */
@@ -552,50 +1009,12 @@ public final class OguhMomentWorldRenderer {
         return outCount;
     }
 
-    private static void emitSingleVertex5(
-            VertexConsumer vc,
-            PoseStack.Pose pose,
-            float[] buf,
-            int off,
-            int argb,
-            float nx, float ny, float nz
-    ) {
-        vc.addVertex(pose, buf[off], buf[off + 1], buf[off + 2])
-                .setColor(argb)
-                .setUv(buf[off + 3], buf[off + 4])
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(FULL_BRIGHT)
-                .setNormal(pose, nx, ny, nz);
-    }
-
-    private static void emitSingleVertex5Nudged(
-            VertexConsumer vc,
-            PoseStack.Pose pose,
-            float[] buf,
-            int off,
-            int towardOff,
-            int argb,
-            float nx, float ny, float nz
-    ) {
-        float x = Mth.lerp(1.0E-4f, buf[off], buf[towardOff]);
-        float y = Mth.lerp(1.0E-4f, buf[off + 1], buf[towardOff + 1]);
-        float z = Mth.lerp(1.0E-4f, buf[off + 2], buf[towardOff + 2]);
-        vc.addVertex(pose, x, y, z)
-                .setColor(argb)
-                .setUv(buf[off + 3], buf[off + 4])
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(FULL_BRIGHT)
-                .setNormal(pose, nx, ny, nz);
-    }
-
     /**
      * Contorno brillante generado como una tira continua (ribbon) de vértices compartidos,
      * normales promediadas sin pliegues, grosor afinado a cero exacto en ambas puntas
      * y paleta rojo carmesí/magenta integrada con el espiral.
      */
-    private static void submitContinuousRiftBorders(
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
+    private static void buildContinuousRiftBorders(
             RiftProfile profile,
             float crackProgress,
             float openProgress,
@@ -615,59 +1034,54 @@ public final class OguhMomentWorldRenderer {
             }
         }
 
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
-            Matrix4f mat = pose.pose();
+        drawSharedVertexCrimsonRibbon(SCRATCH_BORDERS, profile.xs, zTopsR, profile.tipTaper,
+                Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET, ribbonWidth, pulse, profile.zTops, profile.zBots);
 
-            drawSharedVertexCrimsonRibbon(vc, mat, profile.xs, zTopsR, profile.tipTaper,
-                    Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET, ribbonWidth, pulse, profile.zTops, profile.zBots, true);
+        if (openProgress > 0.010f) {
+            drawSharedVertexCrimsonRibbon(SCRATCH_BORDERS, profile.xs, zBotsR, profile.tipTaper,
+                    Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET, ribbonWidth, pulse, profile.zTops, profile.zBots);
+        }
 
-            if (openProgress > 0.010f) {
-                drawSharedVertexCrimsonRibbon(vc, mat, profile.xs, zBotsR, profile.tipTaper,
-                        Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET, ribbonWidth, pulse, profile.zTops, profile.zBots, false);
+        // Chispas sutiles a lo largo de la fisura mientras se propaga / tensa (antes de abrirse)
+        if (openProgress < 0.06f && crackProgress < 0.9995f + 0.001f && crackProgress > 0.02f) {
+            Random srnd = new Random((seqElapsed / 70L) * 7919L + 13L);
+            float yS = Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET - 0.01f;
+            for (int sp = 0; sp < 9; sp++) {
+                float frac = (sp < 5) ? (0.82f + 0.18f * srnd.nextFloat()) : srnd.nextFloat();
+                float sign = srnd.nextBoolean() ? 1.0f : -1.0f;
+                float sx = sign * frac * profile.activeHalfLen;
+                int idx = Mth.clamp(Math.round((sx + profile.activeHalfLen) / (2.0f * profile.activeHalfLen) * RIFT_SEGMENTS), 0, RIFT_SEGMENTS);
+                float sz = zTopsR[idx] + (srnd.nextFloat() - 0.5f) * 0.25f;
+                float sSize = 0.18f + 0.30f * srnd.nextFloat();
+                float a = (0.35f + 0.45f * srnd.nextFloat()) * Mth.clamp(1.0f - openProgress * 16.0f, 0.0f, 1.0f) * profile.tipTaper[idx] + 0.1f;
+                a = Mth.clamp(a, 0.0f, 0.8f);
+                SCRATCH_BORDERS.addQuad(
+                        sx - sSize, yS, sz, 1.0f, 0.75f, 0.95f, a,
+                        sx, yS, sz - sSize * 2.2f, 0.95f, 0.30f, 0.85f, 0.0f,
+                        sx + sSize, yS, sz, 1.0f, 0.75f, 0.95f, a,
+                        sx, yS, sz + sSize * 2.2f, 0.95f, 0.30f, 0.85f, 0.0f
+                );
             }
-
-            // Chispas sutiles a lo largo de la fisura mientras se propaga / tensa (antes de abrirse)
-            if (openProgress < 0.06f && crackProgress < 0.9995f + 0.001f && crackProgress > 0.02f) {
-                Random srnd = new Random((seqElapsed / 70L) * 7919L + 13L);
-                float yS = Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET - 0.01f;
-                for (int sp = 0; sp < 9; sp++) {
-                    float frac = (sp < 5) ? (0.82f + 0.18f * srnd.nextFloat()) : srnd.nextFloat();
-                    float sign = srnd.nextBoolean() ? 1.0f : -1.0f;
-                    float sx = sign * frac * profile.activeHalfLen;
-                    int idx = Mth.clamp(Math.round((sx + profile.activeHalfLen) / (2.0f * profile.activeHalfLen) * RIFT_SEGMENTS), 0, RIFT_SEGMENTS);
-                    float sz = zTopsR[idx] + (srnd.nextFloat() - 0.5f) * 0.25f;
-                    float sSize = 0.18f + 0.30f * srnd.nextFloat();
-                    float a = (0.35f + 0.45f * srnd.nextFloat()) * Mth.clamp(1.0f - openProgress * 16.0f, 0.0f, 1.0f) * profile.tipTaper[idx] + 0.1f;
-                    a = Mth.clamp(a, 0.0f, 0.8f);
-                    emit3DQuadGradient(vc, mat,
-                            sx - sSize, yS, sz, 1.0f, 0.75f, 0.95f, a,
-                            sx, yS, sz - sSize * 2.2f, 0.95f, 0.30f, 0.85f, 0.0f,
-                            sx + sSize, yS, sz, 1.0f, 0.75f, 0.95f, a,
-                            sx, yS, sz + sSize * 2.2f, 0.95f, 0.30f, 0.85f, 0.0f);
+        }
+        float branchVis = Mth.clamp(crackProgress, 0.0f, 1.0f) * Mth.clamp(1.0f - openProgress * 1.65f, 0.0f, 1.0f);
+        if (branchVis > 0.03f) {
+            float[] branchFracs = {0.28f, 0.41f, 0.50f, 0.61f, 0.73f};
+            float[] branchAngles = {-0.68f, 0.62f, -0.54f, 0.72f, -0.58f};
+            float[] bTaper = {0.95f, 0.78f, 0.55f, 0.28f, 0.0f};
+            for (int b = 0; b < branchFracs.length; b++) {
+                int idx = Math.round(branchFracs[b] * RIFT_SEGMENTS);
+                float[] bxs = new float[5];
+                float[] bzs = new float[5];
+                bxs[0] = profile.xs[idx];
+                bzs[0] = profile.zTops[idx];
+                float ang = branchAngles[b];
+                for (int s = 1; s < 5; s++) {
+                    bxs[s] = bxs[s - 1] + Mth.cos(ang) * 1.45f;
+                    bzs[s] = bzs[s - 1] + Mth.sin(ang) * 1.45f + ((s % 2 == 0) ? 0.24f : -0.20f);
                 }
+                drawSharedVertexCrimsonRibbon(SCRATCH_BORDERS, bxs, bzs, bTaper, Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET + 0.01f, 0.42f, branchVis * 0.75f, null, null);
             }
-            float branchVis = Mth.clamp(crackProgress, 0.0f, 1.0f) * Mth.clamp(1.0f - openProgress * 1.65f, 0.0f, 1.0f);
-            if (branchVis > 0.03f) {
-                float[] branchFracs = {0.28f, 0.41f, 0.50f, 0.61f, 0.73f};
-                float[] branchAngles = {-0.68f, 0.62f, -0.54f, 0.72f, -0.58f};
-                float[] bTaper = {0.95f, 0.78f, 0.55f, 0.28f, 0.0f};
-                for (int b = 0; b < branchFracs.length; b++) {
-                    int idx = Math.round(branchFracs[b] * RIFT_SEGMENTS);
-                    float[] bxs = new float[5];
-                    float[] bzs = new float[5];
-                    bxs[0] = profile.xs[idx];
-                    bzs[0] = profile.zTops[idx];
-                    float ang = branchAngles[b];
-                    for (int s = 1; s < 5; s++) {
-                        bxs[s] = bxs[s - 1] + Mth.cos(ang) * 1.45f;
-                        bzs[s] = bzs[s - 1] + Mth.sin(ang) * 1.45f + ((s % 2 == 0) ? 0.24f : -0.20f);
-                    }
-                    drawSharedVertexCrimsonRibbon(vc, mat, bxs, bzs, bTaper, Y_PORTAL_PLANE - RIBBON_FRONT_OFFSET + 0.01f, 0.42f, branchVis * 0.75f, null, null, true);
-                }
-            }
-        });
-        poseStack.popPose();
+        }
     }
 
     /**
@@ -677,8 +1091,7 @@ public final class OguhMomentWorldRenderer {
      * - Coloración rojo carmesí / magenta profunda integrada con las nubes del espiral (sin blanco/rosa neón).
      */
     private static void drawSharedVertexCrimsonRibbon(
-            VertexConsumer vc,
-            Matrix4f mat,
+            ColorQuadBatch batch,
             float[] xs,
             float[] zs,
             float[] taper,
@@ -686,8 +1099,7 @@ public final class OguhMomentWorldRenderer {
             float maxHalfWidth,
             float intensity,
             float[] zTopsRef,
-            float[] zBotsRef,
-            boolean isTop
+            float[] zBotsRef
     ) {
         int n = xs.length;
         if (n < 2 || intensity <= 0.004f) return;
@@ -757,11 +1169,12 @@ public final class OguhMomentWorldRenderer {
                 float z1A = zs[i + 1] + nzArr[i + 1] * offA;
 
                 // Vértices exactos compartidos en orden secuencial perimetral (0A -> 0B -> 1B -> 1A)
-                emit3DQuadGradient(vc, mat,
+                batch.addQuad(
                         x0A, y, z0A, rA, gA, bA, a0A,
                         x0B, y, z0B, rB, gB, bB, a0B,
                         x1B, y, z1B, rB, gB, bB, a1B,
-                        x1A, y, z1A, rA, gA, bA, a1A);
+                        x1A, y, z1A, rA, gA, bA, a1A
+                );
             }
         }
     }
@@ -807,9 +1220,7 @@ public final class OguhMomentWorldRenderer {
      * Onda expansiva única, ancha y difuminada de energía rojo brillante (cero líneas blancas duras ni doble anillo)
      * + corona radial prominente de fragmentos rojos en forma de gota/rombo alargado orientados hacia afuera.
      */
-    private static void submitCabezazoShockwavesAndSparks(
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
+    private static void buildCabezazoShockwavesAndSparks(
             long now,
             List<OguhMomentClientManager.CabezazoBurst> bursts,
             float horizonR,
@@ -817,89 +1228,77 @@ public final class OguhMomentWorldRenderer {
     ) {
         int segs = 128;
 
-        // 1. Único anillo ancho y muy difuminado de energía rojo brillante detrás de la grieta y la calavera
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vc) -> {
-            Matrix4f mat = pose.pose();
+        for (OguhMomentClientManager.CabezazoBurst burst : bursts) {
+            long dt = now - burst.impactStartMs;
+            if (dt < 0L || dt >= 2650L) continue;
 
-            for (OguhMomentClientManager.CabezazoBurst burst : bursts) {
-                long dt = now - burst.impactStartMs;
-                if (dt < 0L || dt >= 2650L) continue;
+            float rt = (float) dt / 2650.0f;
+            float decel = 1.0f - (float) Math.pow(1.0f - rt, 3.05);
+            float centerPhi = (float) Math.toRadians(Mth.lerp(decel, 8.0f, 105.0f));
 
-                float rt = (float) dt / 2650.0f;
-                float decel = 1.0f - (float) Math.pow(1.0f - rt, 3.05);
-                float centerPhi = (float) Math.toRadians(Mth.lerp(decel, 8.0f, 105.0f));
+            float farT = Mth.clamp((rt - 0.42f) / 0.58f, 0.0f, 1.0f);
+            float ringFade = 1.0f - (farT * farT * (3.0f - 2.0f * farT));
 
-                float farT = Mth.clamp((rt - 0.42f) / 0.58f, 0.0f, 1.0f);
-                float ringFade = 1.0f - (farT * farT * (3.0f - 2.0f * farT));
+            float halfWidthRad = (float) Math.toRadians(Mth.lerp(rt, 7.8f, 13.5f));
+            emitSingleWideDiffusedRedWave(SCRATCH_SHOCKWAVE, horizonR, segs, centerPhi, halfWidthRad, ringFade, profile);
+        }
 
-                float halfWidthRad = (float) Math.toRadians(Mth.lerp(rt, 7.8f, 13.5f));
-                emitSingleWideDiffusedRedWave(vc, mat, horizonR, segs, centerPhi, halfWidthRad, ringFade, profile);
-            }
-        });
-        poseStack.popPose();
+        for (OguhMomentClientManager.CabezazoBurst burst : bursts) {
+            long dt = now - burst.impactStartMs;
+            if (dt < 0L || dt >= 3650L) continue;
 
-        // 2. Corona radial prominente de fragmentos de energía rojo brillante en forma de gota/rombo alargado
-        poseStack.pushPose();
-        collector.submitCustomGeometry(poseStack, RenderTypes.eyes(TEX_SPARK_ORB), (pose, vc) -> {
-            for (OguhMomentClientManager.CabezazoBurst burst : bursts) {
-                long dt = now - burst.impactStartMs;
-                if (dt < 0L || dt >= 3650L) continue;
+            Random srnd = new Random(burst.seed);
+            int shardCount = 96;
 
-                Random srnd = new Random(burst.seed);
-                int shardCount = 96;
-
-                for (int i = 0; i < shardCount; i++) {
-                    long delayMs = srnd.nextInt(140);
-                    float lifeMs = 2250.0f + srnd.nextFloat() * 1350.0f;
-                    float localDt = (float) (dt - delayMs);
-                    if (localDt <= 0.0f || localDt >= lifeMs) {
-                        srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat();
-                        continue;
-                    }
-
-                    float pt = localDt / lifeMs;
-                    float azimuth = (float) (i * Math.PI * 2.0 / shardCount) + (srnd.nextFloat() - 0.5f) * 0.28f;
-                    float speedRoll = srnd.nextFloat();
-                    float speedFactor = 0.52f + speedRoll * 0.98f;
-                    float sizeRoll = srnd.nextFloat();
-                    float opacityRoll = 0.62f + 0.38f * srnd.nextFloat();
-                    float stretchRoll = srnd.nextFloat();
-
-                    float startDeg = 7.8f + (i % 4) * 1.1f;
-                    float maxDeg = Math.min(102.0f, 48.0f + speedFactor * 48.0f);
-                    float moveEase = 1.0f - (float) Math.pow(1.0f - pt, 2.55 + speedRoll * 0.75);
-                    float phi = (float) Math.toRadians(Mth.lerp(moveEase, startDeg, maxDeg));
-
-                    float r = computeSkyWaveRadius(phi, horizonR) + 0.45f;
-                    float cx = r * Mth.sin(phi) * Mth.cos(azimuth);
-                    float cy = r * Mth.cos(phi);
-                    float cz = r * Mth.sin(phi) * Mth.sin(azimuth);
-
-                    float riftClear = computeRiftClearanceFade(cx, cy, cz, profile);
-                    if (riftClear <= 0.015f) continue;
-
-                    float inFade = Mth.clamp(pt / 0.07f, 0.0f, 1.0f);
-                    float farPt = Mth.clamp((pt - 0.38f) / 0.62f, 0.0f, 1.0f);
-                    float outFade = 1.0f - (farPt * farPt * (3.0f - 2.0f * farPt));
-                    float pulse = 0.88f + 0.12f * Mth.sin(dt * 0.017f + i * 1.9f);
-                    float alpha = Mth.clamp(inFade * outFade * opacityRoll * pulse * riftClear, 0.0f, 1.0f);
-                    if (alpha <= 0.015f) continue;
-
-                    // Fragmentos mucho más visibles con silueta de gota/rombo alargado orientados radialmente hacia afuera
-                    float angularWidth = (0.0135f + sizeRoll * 0.0175f) * (1.0f - pt * 0.22f);
-                    float stretch = 2.35f + stretchRoll * 1.35f + (1.0f - pt) * speedRoll * 0.90f;
-                    float halfWid = r * angularWidth;
-                    float halfLen = halfWid * stretch;
-
-                    int gTint = Math.clamp(Math.round(35.0f + sizeRoll * 75.0f), 0, 255);
-                    int bTint = Math.clamp(Math.round(45.0f + sizeRoll * 65.0f), 0, 255);
-
-                    emitRadiallyElongatedShardBillboard(vc, pose, cx, cy, cz, azimuth, phi, halfLen, halfWid, alpha, gTint, bTint);
+            for (int i = 0; i < shardCount; i++) {
+                long delayMs = srnd.nextInt(140);
+                float lifeMs = 2250.0f + srnd.nextFloat() * 1350.0f;
+                float localDt = (float) (dt - delayMs);
+                if (localDt <= 0.0f || localDt >= lifeMs) {
+                    srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat(); srnd.nextFloat();
+                    continue;
                 }
+
+                float pt = localDt / lifeMs;
+                float azimuth = (float) (i * Math.PI * 2.0 / shardCount) + (srnd.nextFloat() - 0.5f) * 0.28f;
+                float speedRoll = srnd.nextFloat();
+                float speedFactor = 0.52f + speedRoll * 0.98f;
+                float sizeRoll = srnd.nextFloat();
+                float opacityRoll = 0.62f + 0.38f * srnd.nextFloat();
+                float stretchRoll = srnd.nextFloat();
+
+                float startDeg = 7.8f + (i % 4) * 1.1f;
+                float maxDeg = Math.min(102.0f, 48.0f + speedFactor * 48.0f);
+                float moveEase = 1.0f - (float) Math.pow(1.0f - pt, 2.55 + speedRoll * 0.75);
+                float phi = (float) Math.toRadians(Mth.lerp(moveEase, startDeg, maxDeg));
+
+                float r = computeSkyWaveRadius(phi, horizonR) + 0.45f;
+                float cx = r * Mth.sin(phi) * Mth.cos(azimuth);
+                float cy = r * Mth.cos(phi);
+                float cz = r * Mth.sin(phi) * Mth.sin(azimuth);
+
+                float riftClear = computeRiftClearanceFade(cx, cy, cz, profile);
+                if (riftClear <= 0.015f) continue;
+
+                float inFade = Mth.clamp(pt / 0.07f, 0.0f, 1.0f);
+                float farPt = Mth.clamp((pt - 0.38f) / 0.62f, 0.0f, 1.0f);
+                float outFade = 1.0f - (farPt * farPt * (3.0f - 2.0f * farPt));
+                float pulse = 0.88f + 0.12f * Mth.sin(dt * 0.017f + i * 1.9f);
+                float alpha = Mth.clamp(inFade * outFade * opacityRoll * pulse * riftClear, 0.0f, 1.0f);
+                if (alpha <= 0.015f) continue;
+
+                // Fragmentos mucho más visibles con silueta de gota/rombo alargado orientados radialmente hacia afuera
+                float angularWidth = (0.0135f + sizeRoll * 0.0175f) * (1.0f - pt * 0.22f);
+                float stretch = 2.35f + stretchRoll * 1.35f + (1.0f - pt) * speedRoll * 0.90f;
+                float halfWid = r * angularWidth;
+                float halfLen = halfWid * stretch;
+
+                int gTint = Math.clamp(Math.round(35.0f + sizeRoll * 75.0f), 0, 255);
+                int bTint = Math.clamp(Math.round(45.0f + sizeRoll * 65.0f), 0, 255);
+
+                emitRadiallyElongatedShardBillboard(SCRATCH_SPARKS, cx, cy, cz, azimuth, phi, halfLen, halfWid, alpha, gTint, bTint);
             }
-        });
-        poseStack.popPose();
+        }
     }
 
     /**
@@ -907,8 +1306,7 @@ public final class OguhMomentWorldRenderer {
      * en rojo sangre / rojo brillante puro (sin núcleo blanco duro ni anillos secundarios).
      */
     private static void emitSingleWideDiffusedRedWave(
-            VertexConsumer vc,
-            Matrix4f mat,
+            ColorQuadBatch batch,
             float horizonR,
             int segs,
             float centerPhi,
@@ -955,18 +1353,18 @@ public final class OguhMomentWorldRenderer {
                     continue;
                 }
 
-                emit3DQuadGradient(vc, mat,
+                batch.addQuad(
                         x00, y0, z00, stopR[k], stopG[k], stopB[k], a00,
                         x01, y1, z01, stopR[k + 1], stopG[k + 1], stopB[k + 1], a01,
                         x11, y1, z11, stopR[k + 1], stopG[k + 1], stopB[k + 1], a11,
-                        x10, y0, z10, stopR[k], stopG[k], stopB[k], a10);
+                        x10, y0, z10, stopR[k], stopG[k], stopB[k], a10
+                );
             }
         }
     }
 
     private static void emitRadiallyElongatedShardBillboard(
-            VertexConsumer vc,
-            PoseStack.Pose pose,
+            List<ClippedQuad> outQuads,
             float cx, float cy, float cz,
             float azimuth,
             float phi,
@@ -1008,71 +1406,12 @@ public final class OguhMomentWorldRenderer {
 
         int argb = ARGB.color(Math.clamp(Math.round(alpha * 255.0f), 0, 255), 255, gTint, bTint);
 
-        emitTexturedQuadDoubleSided(vc, pose,
+        outQuads.add(new ClippedQuad(
                 cx - rx - tx, cy - ry - ty, cz - rz - tz, 0.0f, 1.0f,
                 cx + rx - tx, cy + ry - ty, cz + rz - tz, 1.0f, 1.0f,
                 cx + rx + tx, cy + ry + ty, cz + rz + tz, 1.0f, 0.0f,
                 cx - rx + tx, cy - ry + ty, cz - rz + tz, 0.0f, 0.0f,
-                argb, fx, fy, fz);
-    }
-
-    private static void emit3DQuadGradient(
-            VertexConsumer vc,
-            Matrix4f mat,
-            float x0, float y0, float z0, float r0, float g0, float b0, float a0,
-            float x1, float y1, float z1, float r1, float g1, float b1, float a1,
-            float x2, float y2, float z2, float r2, float g2, float b2, float a2,
-            float x3, float y3, float z3, float r3, float g3, float b3, float a3
-    ) {
-        vc.addVertex(mat, x0, y0, z0).setColor(r0, g0, b0, a0);
-        vc.addVertex(mat, x1, y1, z1).setColor(r1, g1, b1, a1);
-        vc.addVertex(mat, x2, y2, z2).setColor(r2, g2, b2, a2);
-        vc.addVertex(mat, x3, y3, z3).setColor(r3, g3, b3, a3);
-
-        vc.addVertex(mat, x3, y3, z3).setColor(r3, g3, b3, a3);
-        vc.addVertex(mat, x2, y2, z2).setColor(r2, g2, b2, a2);
-        vc.addVertex(mat, x1, y1, z1).setColor(r1, g1, b1, a1);
-        vc.addVertex(mat, x0, y0, z0).setColor(r0, g0, b0, a0);
-    }
-
-    private static void emitUnlitCosmicQuadDoubleSided(
-            VertexConsumer vc,
-            PoseStack.Pose pose,
-            float x0, float y0, float z0, float u0, float v0,
-            float x1, float y1, float z1, float u1, float v1,
-            float x2, float y2, float z2, float u2, float v2,
-            float x3, float y3, float z3, float u3, float v3,
-            int argb
-    ) {
-        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setLight(FULL_BRIGHT);
-
-        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setLight(FULL_BRIGHT);
-        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setLight(FULL_BRIGHT);
-    }
-
-    private static void emitTexturedQuadDoubleSided(
-            VertexConsumer vc,
-            PoseStack.Pose pose,
-            float x0, float y0, float z0, float u0, float v0,
-            float x1, float y1, float z1, float u1, float v1,
-            float x2, float y2, float z2, float u2, float v2,
-            float x3, float y3, float z3, float u3, float v3,
-            int argb,
-            float nx, float ny, float nz
-    ) {
-        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-
-        vc.addVertex(pose, x3, y3, z3).setColor(argb).setUv(u3, v3).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x2, y2, z2).setColor(argb).setUv(u2, v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x1, y1, z1).setColor(argb).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
-        vc.addVertex(pose, x0, y0, z0).setColor(argb).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, nx, ny, nz);
+                argb
+        ));
     }
 }
