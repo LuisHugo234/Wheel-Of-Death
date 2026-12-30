@@ -136,7 +136,7 @@ public final class OguhMomentWorldRenderer {
                     .build()
     );
 
-    private static final Vector3f LIGHT_DIR_0 = new Vector3f(0.2f, 1.0f, -0.7f).normalize();
+    private static final Vector3f LIGHT_DIR_0 = new Vector3f(0.2f, -1.0f, -0.7f).normalize();
     private static final Vector3f LIGHT_DIR_1 = new Vector3f(-0.2f, 1.0f, 0.7f).normalize();
 
     private static final int RIFT_SEGMENTS = 96;
@@ -819,7 +819,7 @@ public final class OguhMomentWorldRenderer {
                 tmpWorldNrm.set(nx, ny, nz).mul(poseNormalMat);
                 float light0 = Math.max(0.0f, LIGHT_DIR_0.dot(tmpWorldNrm));
                 float light1 = Math.max(0.0f, LIGHT_DIR_1.dot(tmpWorldNrm));
-                float shade = Math.min(1.0f, (light0 + light1) * 0.6f + 0.4f);
+                float shade = Mth.clamp(0.78f + (light0 + light1) * 0.22f, 0.78f, 1.0f);
                 int r = Math.clamp(Math.round(ARGB.red(argb) * shade), 0, 255);
                 int g = Math.clamp(Math.round(ARGB.green(argb) * shade), 0, 255);
                 int b = Math.clamp(Math.round(ARGB.blue(argb) * shade), 0, 255);
