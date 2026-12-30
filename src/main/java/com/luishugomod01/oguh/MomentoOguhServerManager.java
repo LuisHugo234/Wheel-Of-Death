@@ -10,11 +10,13 @@ import com.luishugomod01.network.OguhDestierroPayload;
 import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.network.ForjaOguhSyncPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.TornadosAbismoSyncPayload;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.oguh.diamante.FiebreDiamanteManager;
+import com.luishugomod01.oguh.forja.ForjaOguhManager;
 import com.luishugomod01.oguh.tornados.TornadosAbismoManager;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
@@ -286,6 +288,7 @@ public final class MomentoOguhServerManager {
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
         CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
         TornadosAbismoSyncPayload limpiarTornados = TornadosAbismoSyncPayload.inactivo();
+        ForjaOguhSyncPayload limpiarForja = ForjaOguhSyncPayload.inactivo();
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, limpiarHud);
             ServerPlayNetworking.send(p, limpiarMeteoros);
@@ -293,6 +296,7 @@ public final class MomentoOguhServerManager {
             ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, limpiarCaliz);
             ServerPlayNetworking.send(p, limpiarTornados);
+            ServerPlayNetworking.send(p, limpiarForja);
             ServerPlayNetworking.send(p, iniciarVisual);
         }
 
@@ -307,6 +311,7 @@ public final class MomentoOguhServerManager {
         boolean eraCaliz = retoActual == TipoMomentoOguh.CALIZ_SANGRE;
         boolean eraTornados = retoActual == TipoMomentoOguh.TORNADOS_ABISMO;
         boolean eraFiebreDiamante = retoActual == TipoMomentoOguh.FIEBRE_DIAMANTE;
+        boolean eraForjaOguh = retoActual == TipoMomentoOguh.FORJA_OGUH;
 
         limpiarMobsTemporalesOguh(srv);
         restaurarBloquesSantuario(srv);
@@ -318,6 +323,9 @@ public final class MomentoOguhServerManager {
         }
         if (eraFiebreDiamante) {
             FiebreDiamanteManager.detener();
+        }
+        if (eraForjaOguh) {
+            ForjaOguhManager.detener(srv);
         }
         if (eraSupernova) {
             BunkerOguhManager.setEventoRefugioActivo(false);
@@ -366,6 +374,7 @@ public final class MomentoOguhServerManager {
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
         CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
         TornadosAbismoSyncPayload limpiarTornados = TornadosAbismoSyncPayload.inactivo();
+        ForjaOguhSyncPayload limpiarForja = ForjaOguhSyncPayload.inactivo();
         MomentoOguhPayload accionVisual = new MomentoOguhPayload((cierreSuave && !eraSupernova && !eraTornados) ? "cerrar" : "reset");
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, inactivo);
@@ -374,6 +383,7 @@ public final class MomentoOguhServerManager {
             ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, limpiarCaliz);
             ServerPlayNetworking.send(p, limpiarTornados);
+            ServerPlayNetworking.send(p, limpiarForja);
             ServerPlayNetworking.send(p, accionVisual);
         }
 
@@ -386,6 +396,7 @@ public final class MomentoOguhServerManager {
         CalizSangreManager.limpiarEstadoEnMemoria();
         TornadosAbismoManager.limpiarEstadoEnMemoria();
         FiebreDiamanteManager.limpiarEstadoEnMemoria();
+        ForjaOguhManager.limpiarEstadoEnMemoria();
         secuenciaActiva = false;
         retoAbierto = false;
         retoActual = null;
@@ -436,6 +447,9 @@ public final class MomentoOguhServerManager {
         }
         if (retoAbierto && retoActual == TipoMomentoOguh.TORNADOS_ABISMO) {
             TornadosAbismoManager.sincronizarJugador(player);
+        }
+        if (retoAbierto && retoActual == TipoMomentoOguh.FORJA_OGUH) {
+            ForjaOguhManager.onPlayerJoin(player.level().getServer(), player);
         }
     }
 
@@ -589,6 +603,11 @@ public final class MomentoOguhServerManager {
                 tickCambioFase = FiebreDiamanteManager.getTickFin();
                 tickFinReto = terminarFiebre ? currentTick : FiebreDiamanteManager.getTickFin();
             }
+            case FORJA_OGUH -> {
+                boolean terminarForja = ForjaOguhManager.tick(srv, currentTick);
+                tickCambioFase = ForjaOguhManager.getTickFin();
+                tickFinReto = terminarForja ? currentTick : ForjaOguhManager.getTickFin();
+            }
         }
 
         if (currentTick % 4 == 0) {
@@ -717,9 +736,19 @@ public final class MomentoOguhServerManager {
                 tickFinReto = tickCambioFase;
                 FiebreDiamanteManager.iniciar(srv, vivos, currentTick);
             }
+            case FORJA_OGUH -> {
+                duracionFase1Ticks = ForjaOguhManager.DURATION_TICKS;
+                duracionFase2Ticks = 0;
+                tickCambioFase = currentTick + duracionFase1Ticks;
+                tickFinReto = tickCambioFase;
+                ForjaOguhManager.iniciar(srv, vivos, currentTick);
+            }
         }
 
         enviarAnuncioNarrativoOguh(srv, retoActual);
+        if (retoActual == TipoMomentoOguh.FORJA_OGUH) {
+            ForjaOguhManager.enviarAvisosPrivadosIniciales(srv);
+        }
         sincronizarHudJugadores(srv, currentTick);
     }
 
@@ -729,11 +758,14 @@ public final class MomentoOguhServerManager {
         }
         MutableComponent header = Component.literal("☠ MOMENTO OGUH")
                 .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xD938FF)));
+        String descripcionAnuncio = reto == TipoMomentoOguh.FORJA_OGUH
+                ? ForjaOguhManager.getDescripcionHud()
+                : reto.getDescripcionHud();
         MutableComponent body = Component.literal("¡El Momento Oguh ha descendido sobre el mundo! Las fuerzas del abismo han desatado el reto ")
                 .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2)))
                 .append(Component.literal(reto.getNombreVisible())
                         .withStyle(s -> s.withBold(true).withColor(TextColor.fromRgb(0xFF6B8B))))
-                .append(Component.literal(". " + reto.getDescripcionHud() + " ¡Resistan la prueba hasta el final!")
+                .append(Component.literal(". " + descripcionAnuncio + " ¡Resistan la prueba hasta el final!")
                         .withStyle(s -> s.withColor(TextColor.fromRgb(0xF2F2F2))));
         srv.getPlayerList().broadcastSystemMessage(Component.empty(), false);
         srv.getPlayerList().broadcastSystemMessage(header, false);
@@ -2381,13 +2413,26 @@ public final class MomentoOguhServerManager {
                         ? "A salvo: diamante natural picado"
                         : "Pendiente: pica 1 mena de diamante natural";
             }
+            case FORJA_OGUH -> {
+                boolean salvado = ForjaOguhManager.esJugadorSalvado(sp.getUUID());
+                boolean cierre = ForjaOguhManager.isCierreAnticipado();
+                segRest = (int) Math.max(0L, ((ForjaOguhManager.getTickFin() - currentTick) + 19L) / 20L);
+                segTot = Math.max(1, ForjaOguhManager.DURATION_TICKS / 20);
+                faseTxt = cierre ? "RETO SUPERADO" : (salvado ? "A SALVO" : "CRAFTEA EL OBJETIVO");
+                cumpliendo = salvado;
+                estado = ForjaOguhManager.getEstadoHud(sp.getUUID());
+            }
         }
+
+        String descripcionHud = retoActual == TipoMomentoOguh.FORJA_OGUH
+                ? ForjaOguhManager.getDescripcionHud()
+                : retoActual.getDescripcionHud();
 
         return new MomentoOguhRetoSyncPayload(
                 true,
                 retoActual.getId(),
                 retoActual.getNombreVisible(),
-                retoActual.getDescripcionHud(),
+                descripcionHud,
                 faseTxt,
                 segRest,
                 segTot,

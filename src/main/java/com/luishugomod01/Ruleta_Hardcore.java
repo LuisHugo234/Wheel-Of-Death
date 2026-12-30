@@ -50,6 +50,7 @@ import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.CalizSangreOrbePayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.network.ForjaOguhSyncPayload;
 import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.TornadosAbismoSyncPayload;
@@ -1337,6 +1338,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(CalizSangreSyncPayload.TYPE, CalizSangreSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CalizSangreOrbePayload.TYPE, CalizSangreOrbePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhCompletadoFeedbackPayload.TYPE, OguhCompletadoFeedbackPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ForjaOguhSyncPayload.TYPE, ForjaOguhSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorSyncPayload.TYPE, SpectatorSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ConejismoInvertSyncPayload.TYPE, ConejismoInvertSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ParasitoSculkSyncPayload.TYPE, ParasitoSculkSyncPayload.STREAM_CODEC);

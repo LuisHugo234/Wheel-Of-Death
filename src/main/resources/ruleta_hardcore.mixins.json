@@ -39,7 +39,8 @@
 		"EndCrystalMixin",
 		"ServerExplosionMixin",
 		"BlockItemMixin",
-		"PistonBaseBlockMixin"
+		"PistonBaseBlockMixin",
+		"ResultSlotMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

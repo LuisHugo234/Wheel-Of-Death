@@ -94,6 +94,12 @@ public enum TipoMomentoOguh {
             "Fiebre del Diamante",
             "Pica 1 mena natural de diamante antes de 00:00. Quien no lo logre pierde 1 vida.",
             "Fiebre del Diamante: Tienes 5:00 minutos para bajar a minar al menos 1 mena natural de diamante. Las menas colocadas por jugadores no cuentan. Quien no lo logre antes de 00:00 pierde 1 vida."
+    ),
+    FORJA_OGUH(
+            "forja_oguh",
+            "Forja de Oguh",
+            "Craftea tu objetivo antes de 00:00. Quien no lo logre pierde 1 vida.",
+            "Forja de Oguh: Tienes 5:00 minutos para craftear desde cero el objeto elegido por Oguh antes de 00:00. Sacarlo de cofres, recogerlo del suelo, comerciar o renombrar items no cuenta. Quien no lo craftee a tiempo pierde 1 vida."
     );
 
     private final String id;

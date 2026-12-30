@@ -20,6 +20,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.UUID;
@@ -88,6 +89,7 @@ public class OguhChallengeHudOverlay implements HudElement {
         estadoActual = null;
         ultimoSegundoSonido = -1;
         avisoOculto = false;
+        ForjaOguhClientState.reset();
     }
 
     public static MomentoOguhRetoSyncPayload getEstadoActual() {
@@ -264,6 +266,7 @@ public class OguhChallengeHudOverlay implements HudElement {
 
         boolean safe = data.cumpliendo();
         boolean hayTarjeta = data.mostrarTarjetaJugador() && !data.objetivoNombre().isEmpty();
+        boolean hayForjaIcono = "forja_oguh".equals(data.retoId()) && ForjaOguhClientState.hasItem();
 
         float headerScale = 0.88f;
         float bodyScale = 0.82f;
@@ -279,7 +282,7 @@ public class OguhChallengeHudOverlay implements HudElement {
 
         String estadoRaw = limpiar(data.estadoJugador()).trim();
         List<FormattedCharSequence> estadoLineas = List.of();
-        if (!estadoRaw.isEmpty()) {
+        if (!hayForjaIcono && !estadoRaw.isEmpty()) {
             if (Character.isLetterOrDigit(estadoRaw.charAt(0))
                     || estadoRaw.charAt(0) == '\u00A1' || estadoRaw.charAt(0) == '\u00BF') {
                 estadoRaw = (safe ? "\u2713 " : "\u25B2 ") + estadoRaw;
@@ -309,7 +312,9 @@ public class OguhChallengeHudOverlay implements HudElement {
         if (hayTarjeta) {
             totalH += 3 + headSize;
         }
-        if (!estadoLineas.isEmpty()) {
+        if (hayForjaIcono) {
+            totalH += 5 + 20;
+        } else if (!estadoLineas.isEmpty()) {
             totalH += 3 + estadoLineas.size() * bodyLineH;
         }
         totalH += 4 + 8;
@@ -395,7 +400,33 @@ public class OguhChallengeHudOverlay implements HudElement {
             y += headSize;
         }
 
-        if (!estadoLineas.isEmpty()) {
+        if (hayForjaIcono) {
+            y += 5;
+            ItemStack itemStack = ForjaOguhClientState.getItemStack();
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(leftX, y);
+            extractor.pose().scale(1.25f, 1.25f);
+            extractor.fakeItem(itemStack, 0, 0);
+            extractor.pose().popMatrix();
+
+            int itx = leftX + 24;
+            Component nombreItem = itemStack.getHoverName().copy()
+                    .withStyle(Style.EMPTY.withColor(0xFFF7E0).withBold(true));
+            Component estadoForja = estilo(safe ? "\u2713 A salvo" : "\u25B2 Pendiente", safe ? RGB_MINT : 0xFFB366, safe);
+
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(itx, y + 2);
+            extractor.pose().scale(0.86f, 0.86f);
+            extractor.text(mc.font, nombreItem, 0, 0, tintColor, true);
+            extractor.pose().popMatrix();
+
+            extractor.pose().pushMatrix();
+            extractor.pose().translate(itx, y + 11);
+            extractor.pose().scale(0.78f, 0.78f);
+            extractor.text(mc.font, estadoForja, 0, 0, tintColor, true);
+            extractor.pose().popMatrix();
+            y += 20;
+        } else if (!estadoLineas.isEmpty()) {
             y += 3;
             for (FormattedCharSequence sLine : estadoLineas) {
                 extractor.pose().pushMatrix();

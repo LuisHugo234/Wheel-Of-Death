@@ -109,6 +109,8 @@ import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.CalizSangreOrbePayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.client.gui.ForjaOguhClientState;
+import com.luishugomod01.network.ForjaOguhSyncPayload;
 import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.TornadosAbismoSyncPayload;
@@ -449,6 +451,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> OguhCompletadoClientManager.manejarFeedback(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(ForjaOguhSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> ForjaOguhClientState.actualizar(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(SpectatorSyncPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> ControlledSpectatorClientManager.onSync(payload));
         });
@@ -541,6 +547,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             TornadosAbismoClientManager.reset();
             CalizSangreClientManager.reset();
             OguhCompletadoClientManager.reset();
+            ForjaOguhClientState.reset();
             ControlledSpectatorClientManager.reset();
             ConejismoClientState.reset();
             ParasitoSculkClientState.reset();
