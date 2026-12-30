@@ -14,6 +14,7 @@ import com.luishugomod01.client.oguh.OguhExtraWorldRenderer;
 import com.luishugomod01.client.oguh.OguhMomentWorldRenderer;
 import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
 import com.luishugomod01.client.oguh.SupernovaOguhWorldRenderer;
+import com.luishugomod01.client.oguh.TornadosAbismoWorldRenderer;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualWorldRenderer;
 import com.luishugomod01.client.vfx.GroundShockwaveWorldRenderer;
@@ -48,6 +49,7 @@ public abstract class LevelRendererMixin {
         OguhExtraWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         CalizSangreWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         SupernovaOguhWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
+        TornadosAbismoWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         GroundShockwaveWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         ReflectShieldWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);
         TicTacBoomWorldRenderer.submit(poseStack, collector, levelRenderState.cameraRenderState);

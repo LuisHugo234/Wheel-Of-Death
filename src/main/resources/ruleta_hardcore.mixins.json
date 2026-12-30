@@ -37,7 +37,9 @@
 		"EnderDragonMixin",
 		"DragonFireballMixin",
 		"EndCrystalMixin",
-		"ServerExplosionMixin"
+		"ServerExplosionMixin",
+		"BlockItemMixin",
+		"PistonBaseBlockMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -3,6 +3,7 @@ package com.luishugomod01.oguh.bunker;
 import com.luishugomod01.entity.FrogzillaEntity;
 import com.luishugomod01.entity.HombreRocaEntity;
 import com.luishugomod01.entity.MimicEntity;
+import com.luishugomod01.oguh.OguhCompletadoFeedback;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -62,6 +63,7 @@ public final class BunkerOguhManager {
 
     private static final ConcurrentHashMap<UUID, Integer> TELEPORT_BYPASS_DEPTH = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<UUID, Long> ULTIMO_AVISO_TP_BLOQUEADO = new ConcurrentHashMap<>();
+    private static final Set<UUID> ANUNCIADOS_LLEGADA_BUNKER = ConcurrentHashMap.newKeySet();
 
     private static volatile boolean eventoRefugioActivo = false;
     private static int filasAbiertasActuales = TOTAL_FILAS_COMPUERTA;
@@ -75,6 +77,7 @@ public final class BunkerOguhManager {
     public static void limpiarEstadoEnMemoria() {
         TELEPORT_BYPASS_DEPTH.clear();
         ULTIMO_AVISO_TP_BLOQUEADO.clear();
+        ANUNCIADOS_LLEGADA_BUNKER.clear();
         eventoRefugioActivo = false;
         filasAbiertasActuales = TOTAL_FILAS_COMPUERTA;
     }
@@ -85,6 +88,30 @@ public final class BunkerOguhManager {
 
     public static void setEventoRefugioActivo(boolean activo) {
         eventoRefugioActivo = activo;
+        if (!activo) {
+            ANUNCIADOS_LLEGADA_BUNKER.clear();
+        }
+    }
+
+    public static boolean registrarLlegadaBunkerEvento(MinecraftServer srv, ServerPlayer sp) {
+        if (srv == null || sp == null || !eventoRefugioActivo) {
+            return false;
+        }
+        if (!sp.isAlive() || sp.isSpectator() || sp.isCreative() || sp.hasDisconnected()) {
+            return false;
+        }
+        if (!estaProtegidoEnBunker(sp)) {
+            return false;
+        }
+        if (ANUNCIADOS_LLEGADA_BUNKER.add(sp.getUUID())) {
+            OguhCompletadoFeedback.notificarCompletado(sp);
+            srv.getPlayerList().broadcastSystemMessage(
+                    Component.literal("§e" + sp.getScoreboardName() + " §fha llegado al bunker y esta §aa salvo."),
+                    false
+            );
+            return true;
+        }
+        return false;
     }
 
     public static boolean isBunkerActivo(MinecraftServer srv) {
@@ -352,6 +379,7 @@ public final class BunkerOguhManager {
         construirBunkerYGuardarSnapshot(overworld, data, origin, facing);
 
         eventoRefugioActivo = activarProteccionEvento;
+        ANUNCIADOS_LLEGADA_BUNKER.clear();
         filasAbiertasActuales = TOTAL_FILAS_COMPUERTA;
         return origin;
     }
@@ -1251,6 +1279,7 @@ public final class BunkerOguhManager {
         BunkerOguhSavedData data = BunkerOguhSavedData.get(overworld);
         if (!data.isActive()) {
             eventoRefugioActivo = false;
+            ANUNCIADOS_LLEGADA_BUNKER.clear();
             return;
         }
 
@@ -1265,6 +1294,7 @@ public final class BunkerOguhManager {
         List<BunkerOguhSavedData.BlockSnapshot> snapshots = new ArrayList<>(data.getSnapshots());
         data.clear();
         eventoRefugioActivo = false;
+        ANUNCIADOS_LLEGADA_BUNKER.clear();
         filasAbiertasActuales = TOTAL_FILAS_COMPUERTA;
 
         for (BunkerOguhSavedData.BlockSnapshot snap : snapshots) {

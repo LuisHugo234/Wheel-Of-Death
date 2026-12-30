@@ -82,6 +82,18 @@ public enum TipoMomentoOguh {
             "El Caliz de Sangre",
             "Inflige daño en corazones a mobs hostiles reales en 3:00 min para llenar el caliz global. Si no se llena, todos pierden 1 corazon maximo.",
             "El Caliz de Sangre: Durante 3:00 minutos todo el servidor debe cooperar infligiendo daño en corazones a mobs hostiles reales para colmar el caliz compartido (50 corazones en solitario, o 45 x N con minimo personal de 15 en multijugador). Si no se llena a tiempo, todos pierden 1 corazon de vida maxima persistente."
+    ),
+    TORNADOS_ABISMO(
+            "tornados_abismo",
+            "Tornados del Abismo",
+            "Refugiate en el Bunker Efimero esquivando los tornados antes de 00:00. Quien quede fuera pierde 1 vida.",
+            "Tornados del Abismo: Tornados colosales del abismo recorren el Overworld con succion espiral y relampagos mientras corres hacia el Bunker Efimero antes de 00:00. Al sellarse la compuerta, el Mega-Ciclon castiga con -1 vida a quien quede fuera."
+    ),
+    FIEBRE_DIAMANTE(
+            "fiebre_diamante",
+            "Fiebre del Diamante",
+            "Pica 1 mena natural de diamante antes de 00:00. Quien no lo logre pierde 1 vida.",
+            "Fiebre del Diamante: Tienes 5:00 minutos para bajar a minar al menos 1 mena natural de diamante. Las menas colocadas por jugadores no cuentan. Quien no lo logre antes de 00:00 pierde 1 vida."
     );
 
     private final String id;

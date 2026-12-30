@@ -13,6 +13,7 @@ import com.luishugomod01.client.lugo.SplashToonClientManager;
 import com.luishugomod01.client.lugo.TicTacBoomClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
+import com.luishugomod01.client.oguh.TornadosAbismoClientManager;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.vidas.ConejismoClientState;
 import com.luishugomod01.client.vidas.ControlledSpectatorClientManager;
@@ -86,7 +87,8 @@ public abstract class CameraMixin {
                 + BarridoInfernalClientManager.getShakeYawOffset()
                 + ChoqueEsferasClientManager.getShakeYawOffset()
                 + PescaTesorosClientManager.getShakeYawOffset()
-                + SupernovaOguhClientManager.getShakeYawOffset();
+                + SupernovaOguhClientManager.getShakeYawOffset()
+                + TornadosAbismoClientManager.getShakeYawOffset();
         float shakePitch = reviveShakePitch
                 + TicTacBoomClientManager.getShakePitchOffset()
                 + ConstruirMemoriaClientManager.getShakePitchOffset()
@@ -96,7 +98,8 @@ public abstract class CameraMixin {
                 + BarridoInfernalClientManager.getShakePitchOffset()
                 + ChoqueEsferasClientManager.getShakePitchOffset()
                 + PescaTesorosClientManager.getShakePitchOffset()
-                + SupernovaOguhClientManager.getShakePitchOffset();
+                + SupernovaOguhClientManager.getShakePitchOffset()
+                + TornadosAbismoClientManager.getShakePitchOffset();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);

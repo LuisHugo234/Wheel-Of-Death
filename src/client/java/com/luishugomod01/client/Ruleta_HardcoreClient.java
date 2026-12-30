@@ -13,6 +13,7 @@ import com.luishugomod01.client.gui.OguhCompletadoHudOverlay;
 import com.luishugomod01.client.gui.OguhSilenceHudOverlay;
 import com.luishugomod01.client.gui.ParasitoSculkMaskOverlay;
 import com.luishugomod01.client.gui.SupernovaOguhHudOverlay;
+import com.luishugomod01.client.gui.TornadosAbismoHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
 import com.luishugomod01.client.gui.SpectatorHudOverlay;
@@ -69,6 +70,7 @@ import com.luishugomod01.client.oguh.OguhCompletadoClientManager;
 import com.luishugomod01.client.oguh.OguhExtraClientManager;
 import com.luishugomod01.client.oguh.OguhMomentClientManager;
 import com.luishugomod01.client.oguh.SupernovaOguhClientManager;
+import com.luishugomod01.client.oguh.TornadosAbismoClientManager;
 import com.luishugomod01.client.ritual.AngelRevivirModel;
 import com.luishugomod01.client.ritual.ReviveRitualClientManager;
 import com.luishugomod01.client.ritual.RitualRevivirVfxModel;
@@ -109,6 +111,7 @@ import com.luishugomod01.network.CalizSangreOrbePayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
 import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
+import com.luishugomod01.network.TornadosAbismoSyncPayload;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
 import com.luishugomod01.network.RanaCamaraRollPayload;
@@ -132,16 +135,16 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
     private static KeyMapping keyToggleAvisoOguh;
 
     public static String getNombreTeclaAvisoOguh() {
-        return keyToggleAvisoOguh != null ? keyToggleAvisoOguh.getTranslatedKeyMessage().getString() : "O";
+        return keyToggleAvisoOguh != null ? keyToggleAvisoOguh.getTranslatedKeyMessage().getString() : "H";
     }
 
     @Override
     public void onInitializeClient() {
         KeyMapping.Category catRuleta = KeyMapping.Category.register(Ruleta_Hardcore.id("ruleta_hardcore"));
         keyToggleAvisoOguh = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.ruleta_hardcore.toggle_oguh_aviso",
+                "key.ruleta_hardcore.toggle_oguh_aviso_h",
                 InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_O,
+                InputConstants.KEY_H,
                 catRuleta
         ));
         ModelLayerRegistry.registerModelLayer(MimicModel.LAYER_LOCATION, MimicModel::createBodyLayer);
@@ -214,6 +217,11 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("supernova_oguh_hud"),
                 new SupernovaOguhHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("tornados_abismo_hud"),
+                new TornadosAbismoHudOverlay()
         );
 
         HudElementRegistry.addLast(
@@ -425,6 +433,10 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             context.client().execute(() -> SupernovaOguhClientManager.manejarSync(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(TornadosAbismoSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> TornadosAbismoClientManager.manejarSync(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(CalizSangreSyncPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> CalizSangreClientManager.manejarSync(payload));
         });
@@ -452,6 +464,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             OguhMomentClientManager.tick(client);
             OguhExtraClientManager.tick(client);
             SupernovaOguhClientManager.tick(client);
+            TornadosAbismoClientManager.tick(client);
             CalizSangreClientManager.tick(client);
             if (keyToggleAvisoOguh != null) {
                 while (keyToggleAvisoOguh.consumeClick()) {
@@ -525,6 +538,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
             PescaTesorosClientManager.reset();
             OguhExtraClientManager.reset();
             SupernovaOguhClientManager.reset();
+            TornadosAbismoClientManager.reset();
             CalizSangreClientManager.reset();
             OguhCompletadoClientManager.reset();
             ControlledSpectatorClientManager.reset();

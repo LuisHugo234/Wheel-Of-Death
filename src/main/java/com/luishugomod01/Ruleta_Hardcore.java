@@ -52,6 +52,7 @@ import com.luishugomod01.network.CalizSangreOrbePayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
 import com.luishugomod01.network.OguhCompletadoFeedbackPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
+import com.luishugomod01.network.TornadosAbismoSyncPayload;
 import com.luishugomod01.lugo.MomentoLugoSavedData;
 import com.luishugomod01.lugo.MomentoLugoServerManager;
 import com.luishugomod01.lugo.PremiosLugoManager;
@@ -60,6 +61,8 @@ import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.TipoMomentoOguh;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.oguh.caliz.CalizSangreManager;
+import com.luishugomod01.oguh.diamante.FiebreDiamanteManager;
+import com.luishugomod01.oguh.tornados.TornadosAbismoManager;
 import com.luishugomod01.network.OndaSueloPayload;
 import com.luishugomod01.network.ParasitoSculkKeyPayload;
 import com.luishugomod01.network.ParasitoSculkSyncPayload;
@@ -1330,6 +1333,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(OguhSilencioSyncPayload.TYPE, OguhSilencioSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhDestierroPayload.TYPE, OguhDestierroPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SupernovaOguhSyncPayload.TYPE, SupernovaOguhSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TornadosAbismoSyncPayload.TYPE, TornadosAbismoSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CalizSangreSyncPayload.TYPE, CalizSangreSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CalizSangreOrbePayload.TYPE, CalizSangreOrbePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OguhCompletadoFeedbackPayload.TYPE, OguhCompletadoFeedbackPayload.STREAM_CODEC);
@@ -2128,6 +2132,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
+                FiebreDiamanteManager.manejarBloqueRoto(serverLevel, player instanceof ServerPlayer sp ? sp : null, pos, state);
                 if (player instanceof ServerPlayer sp) {
                     MomentoOguhServerManager.registrarRuidoRomperBloque(sp, state);
                     MomentoLugoServerManager.manejarBloqueRoto(serverLevel.getServer(), sp, pos, state);
@@ -9459,6 +9464,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         MomentoOguhServerManager.limpiarEstadoEnMemoria();
         BunkerOguhManager.limpiarEstadoEnMemoria();
         CalizSangreManager.limpiarEstadoEnMemoria();
+        TornadosAbismoManager.limpiarEstadoEnMemoria();
         MomentoLugoServerManager.limpiarEstadoEnMemoria();
         MomentoLugoSavedData.limpiarMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();

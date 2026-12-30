@@ -11,8 +11,11 @@ import com.luishugomod01.network.OguhMeteoroPayload;
 import com.luishugomod01.network.OguhSilencioSyncPayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
 import com.luishugomod01.network.SupernovaOguhSyncPayload;
+import com.luishugomod01.network.TornadosAbismoSyncPayload;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.oguh.caliz.CalizSangreManager;
+import com.luishugomod01.oguh.diamante.FiebreDiamanteManager;
+import com.luishugomod01.oguh.tornados.TornadosAbismoManager;
 import com.luishugomod01.vidas.ControlledSpectatorServerManager;
 import com.luishugomod01.vidas.VidasJugadorAccessor;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -282,12 +285,14 @@ public final class MomentoOguhServerManager {
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
         CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
+        TornadosAbismoSyncPayload limpiarTornados = TornadosAbismoSyncPayload.inactivo();
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, limpiarHud);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, limpiarCaliz);
+            ServerPlayNetworking.send(p, limpiarTornados);
             ServerPlayNetworking.send(p, iniciarVisual);
         }
 
@@ -300,11 +305,19 @@ public final class MomentoOguhServerManager {
         boolean pausabaContaminacion = isPausandoContaminacion();
         boolean eraSupernova = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH;
         boolean eraCaliz = retoActual == TipoMomentoOguh.CALIZ_SANGRE;
+        boolean eraTornados = retoActual == TipoMomentoOguh.TORNADOS_ABISMO;
+        boolean eraFiebreDiamante = retoActual == TipoMomentoOguh.FIEBRE_DIAMANTE;
 
         limpiarMobsTemporalesOguh(srv);
         restaurarBloquesSantuario(srv);
         if (eraCaliz) {
             CalizSangreManager.detener(srv);
+        }
+        if (eraTornados) {
+            TornadosAbismoManager.detener(srv);
+        }
+        if (eraFiebreDiamante) {
+            FiebreDiamanteManager.detener();
         }
         if (eraSupernova) {
             BunkerOguhManager.setEventoRefugioActivo(false);
@@ -352,13 +365,15 @@ public final class MomentoOguhServerManager {
         OguhSilencioSyncPayload limpiarSilencio = OguhSilencioSyncPayload.inactivo();
         SupernovaOguhSyncPayload limpiarSupernova = SupernovaOguhSyncPayload.inactivo();
         CalizSangreSyncPayload limpiarCaliz = CalizSangreSyncPayload.inactivo();
-        MomentoOguhPayload accionVisual = new MomentoOguhPayload((cierreSuave && !eraSupernova) ? "cerrar" : "reset");
+        TornadosAbismoSyncPayload limpiarTornados = TornadosAbismoSyncPayload.inactivo();
+        MomentoOguhPayload accionVisual = new MomentoOguhPayload((cierreSuave && !eraSupernova && !eraTornados) ? "cerrar" : "reset");
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerPlayNetworking.send(p, inactivo);
             ServerPlayNetworking.send(p, limpiarMeteoros);
             ServerPlayNetworking.send(p, limpiarSilencio);
             ServerPlayNetworking.send(p, limpiarSupernova);
             ServerPlayNetworking.send(p, limpiarCaliz);
+            ServerPlayNetworking.send(p, limpiarTornados);
             ServerPlayNetworking.send(p, accionVisual);
         }
 
@@ -369,6 +384,8 @@ public final class MomentoOguhServerManager {
 
     public static void limpiarEstadoEnMemoria() {
         CalizSangreManager.limpiarEstadoEnMemoria();
+        TornadosAbismoManager.limpiarEstadoEnMemoria();
+        FiebreDiamanteManager.limpiarEstadoEnMemoria();
         secuenciaActiva = false;
         retoAbierto = false;
         retoActual = null;
@@ -416,6 +433,9 @@ public final class MomentoOguhServerManager {
         }
         if (retoAbierto && retoActual == TipoMomentoOguh.CALIZ_SANGRE) {
             CalizSangreManager.sincronizarJugador(player);
+        }
+        if (retoAbierto && retoActual == TipoMomentoOguh.TORNADOS_ABISMO) {
+            TornadosAbismoManager.sincronizarJugador(player);
         }
     }
 
@@ -478,13 +498,16 @@ public final class MomentoOguhServerManager {
             return;
         }
         boolean bloquearSalida = retoActual == TipoMomentoOguh.SANTUARIO_EFIMERO
-                || (retoActual == TipoMomentoOguh.SUPERNOVA_OGUH && !supernovaCompuertaReabierta);
+                || (retoActual == TipoMomentoOguh.SUPERNOVA_OGUH && !supernovaCompuertaReabierta)
+                || (retoActual == TipoMomentoOguh.TORNADOS_ABISMO && TornadosAbismoManager.isPortalBloqueado());
         if (!bloquearSalida) {
             return;
         }
         // Permitir volver al Overworld si alguien estaba en otra dimensión, pero bloquear huir del Overworld
         if (origin.dimension().equals(Level.OVERWORLD) && !destination.dimension().equals(Level.OVERWORLD)) {
-            BlockPos fallbackPos = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
+            boolean usaBunker = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
+                    || retoActual == TipoMomentoOguh.TORNADOS_ABISMO;
+            BlockPos fallbackPos = usaBunker
                     ? BunkerOguhManager.getBunkerOrigin(origin.getServer())
                     : BlockPos.containing(santuarioX, santuarioY, santuarioZ);
             Vec3 back = ULTIMA_POS_SEGURA_OVERWORLD.getOrDefault(player.getUUID(),
@@ -492,13 +515,16 @@ public final class MomentoOguhServerManager {
             String msg = retoActual == TipoMomentoOguh.SUPERNOVA_OGUH
                     ? "§cPortales sellados durante la Supernova de Oguh."
                     : "§c§l⛩ ¡Los portales desde el Overworld están sellados durante el Santuario Efímero!";
+            String msgFinal = retoActual == TipoMomentoOguh.TORNADOS_ABISMO
+                    ? "§cPortales sellados durante los Tornados del Abismo."
+                    : msg;
             MinecraftServer srv = origin.getServer();
             if (srv != null) {
                 Ruleta_Hardcore.programarTarea(srv.getTickCount() + 1L, () -> {
                     if (player.isAlive() && !player.hasDisconnected()) {
                         BunkerOguhManager.ejecutarConBypassTeletransporte(player.getUUID(), () ->
                                 player.teleportTo(origin, back.x, back.y, back.z, Set.of(), player.getYRot(), player.getXRot(), true));
-                        player.sendOverlayMessage(Component.literal(msg));
+                        player.sendOverlayMessage(Component.literal(msgFinal));
                         origin.playSound(null, back.x, back.y, back.z, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.HOSTILE, 1.0f, 0.7f);
                     }
                 });
@@ -553,6 +579,16 @@ public final class MomentoOguhServerManager {
                 tickCambioFase = CalizSangreManager.getTickFin();
                 tickFinReto = terminarCaliz ? currentTick : CalizSangreManager.getTickFin() + 40L;
             }
+            case TORNADOS_ABISMO -> {
+                boolean terminarTornados = TornadosAbismoManager.tick(srv, currentTick);
+                tickCambioFase = TornadosAbismoManager.getTickCambioFase();
+                tickFinReto = terminarTornados ? currentTick : TornadosAbismoManager.getTickFin();
+            }
+            case FIEBRE_DIAMANTE -> {
+                boolean terminarFiebre = FiebreDiamanteManager.tick(srv, currentTick);
+                tickCambioFase = FiebreDiamanteManager.getTickFin();
+                tickFinReto = terminarFiebre ? currentTick : FiebreDiamanteManager.getTickFin();
+            }
         }
 
         if (currentTick % 4 == 0) {
@@ -560,6 +596,7 @@ public final class MomentoOguhServerManager {
         }
 
         if (retoActual != TipoMomentoOguh.SUPERNOVA_OGUH
+                && retoActual != TipoMomentoOguh.TORNADOS_ABISMO
                 && huboSupervivientesEnReto && !hayJugadoresNoEspectadores(srv) && DESTIERROS_ACTIVOS.isEmpty()) {
             tickFinReto = Math.min(tickFinReto, currentTick + 102L);
         }
@@ -665,6 +702,20 @@ public final class MomentoOguhServerManager {
                 tickCambioFase = currentTick + duracionFase1Ticks;
                 tickFinReto = tickCambioFase + 200L;
                 CalizSangreManager.iniciar(srv, vivos, currentTick);
+            }
+            case TORNADOS_ABISMO -> {
+                TornadosAbismoManager.iniciar(srv, vivos, currentTick);
+                duracionFase1Ticks = TornadosAbismoManager.getDuracionFase1Ticks();
+                duracionFase2Ticks = TornadosAbismoManager.getDuracionMegaCiclonTicks();
+                tickCambioFase = TornadosAbismoManager.getTickCambioFase();
+                tickFinReto = TornadosAbismoManager.getTickFin();
+            }
+            case FIEBRE_DIAMANTE -> {
+                duracionFase1Ticks = FiebreDiamanteManager.DURATION_TICKS;
+                duracionFase2Ticks = 0;
+                tickCambioFase = currentTick + duracionFase1Ticks;
+                tickFinReto = tickCambioFase;
+                FiebreDiamanteManager.iniciar(srv, vivos, currentTick);
             }
         }
 
@@ -2031,6 +2082,16 @@ public final class MomentoOguhServerManager {
         }
     }
 
+    public static void sincronizarHudJugadorInmediato(MinecraftServer srv, ServerPlayer sp) {
+        if (!secuenciaActiva || !retoAbierto || retoActual == null || srv == null || sp == null) {
+            return;
+        }
+        if (sp.hasDisconnected() || sp.connection == null) {
+            return;
+        }
+        ServerPlayNetworking.send(sp, construirPayloadParaJugador(srv, sp, srv.getTickCount()));
+    }
+
     private static MomentoOguhRetoSyncPayload construirPayloadParaJugador(MinecraftServer srv, ServerPlayer sp, long currentTick) {
         boolean enFase1 = currentTick < tickCambioFase;
         int segRest = (int) Math.max(0L, ((enFase1 ? (tickCambioFase - currentTick) : (tickFinReto - currentTick)) + 19L) / 20L);
@@ -2270,6 +2331,56 @@ public final class MomentoOguhServerManager {
                 }
                 estado = "";
             }
+            case TORNADOS_ABISMO -> {
+                BlockPos bunkerOrigin = BunkerOguhManager.getBunkerOrigin(srv);
+                int bx = bunkerOrigin.getX();
+                int bz = bunkerOrigin.getZ();
+                boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
+                boolean enMega = currentTick >= tickCambioFase && currentTick < (tickCambioFase + duracionFase2Ticks);
+                boolean disipando = currentTick >= (tickCambioFase + duracionFase2Ticks);
+                if (disipando) {
+                    segTot = 1;
+                    segRest = 0;
+                    faseTxt = "TORMENTA DISIPADA";
+                    cumpliendo = true;
+                    estado = "Compuerta abierta - Bunker libre";
+                } else if (enMega) {
+                    segTot = Math.max(1, duracionFase2Ticks / 20);
+                    segRest = 0;
+                    faseTxt = enBunker ? "REFUGIADO - MEGA-CICLON" : "MEGA-CICLON";
+                    cumpliendo = enBunker;
+                    estado = enBunker
+                            ? "DENTRO DEL BUNKER - PROTEGIDO"
+                            : "QUEDASTE FUERA DEL BUNKER";
+                } else {
+                    long remTicks = Math.max(0L, tickCambioFase - currentTick);
+                    faseTxt = remTicks <= 160L ? "COMPUERTA SELLANDOSE" : "CORRE AL BUNKER";
+                    cumpliendo = enBunker;
+                    if (!sp.level().dimension().equals(Level.OVERWORLD)) {
+                        if (sp.level().dimension().equals(Level.NETHER)) {
+                            estado = "Vuelve al Overworld! Nether X:" + Math.floorDiv(bx, 8) + " Z:" + Math.floorDiv(bz, 8);
+                        } else {
+                            estado = "Bunker: X " + bx + " Z " + bz;
+                        }
+                    } else if (enBunker) {
+                        estado = "DENTRO DEL BUNKER - PROTEGIDO";
+                    } else {
+                        int dist = (int) Math.round(Math.hypot(sp.getX() - (bx + 0.5), sp.getZ() - (bz + 0.5)));
+                        estado = "Bunker: X " + bx + " Z " + bz + " (" + dist + "m)";
+                    }
+                }
+            }
+            case FIEBRE_DIAMANTE -> {
+                boolean salvado = FiebreDiamanteManager.esJugadorSalvado(sp.getUUID());
+                boolean cierre = FiebreDiamanteManager.isCierreAnticipado();
+                segRest = (int) Math.max(0L, ((FiebreDiamanteManager.getTickFin() - currentTick) + 19L) / 20L);
+                segTot = Math.max(1, FiebreDiamanteManager.DURATION_TICKS / 20);
+                faseTxt = cierre ? "RETO SUPERADO" : (salvado ? "A SALVO" : "PICA 1 DIAMANTE");
+                cumpliendo = salvado;
+                estado = salvado
+                        ? "A salvo: diamante natural picado"
+                        : "Pendiente: pica 1 mena de diamante natural";
+            }
         }
 
         return new MomentoOguhRetoSyncPayload(
@@ -2405,6 +2516,9 @@ public final class MomentoOguhServerManager {
                 boolean enBunker = BunkerOguhManager.estaProtegidoEnBunker(sp);
                 boolean estaba = SUPERNOVA_EN_BUNKER_PREVIO.contains(sp.getUUID());
                 if (enBunker) {
+                    if (currentTick < tickCambioFase) {
+                        BunkerOguhManager.registrarLlegadaBunkerEvento(srv, sp);
+                    }
                     if (!estaba || currentTick % 20 == 0) {
                         sp.sendOverlayMessage(Component.literal("§aDENTRO DEL BUNKER - PROTEGIDO"));
                     }
@@ -2656,6 +2770,16 @@ public final class MomentoOguhServerManager {
         out.append(Component.literal("\n"));
         out.append(Component.literal("                                        ").withStyle(sep));
         return out;
+    }
+
+    public static void aplicarCastigoFatalOguh(ServerPlayer sp, String mensajeOverlay, Component causaMuerte) {
+        if (sp == null || !sp.isAlive() || sp.isCreative() || sp.isSpectator() || sp.hasDisconnected()) {
+            return;
+        }
+        if (!JUGADORES_YA_CASTIGADOS.add(sp.getUUID())) {
+            return;
+        }
+        aplicarGolpeAbisalConCausa(sp, 1.0E6f, mensajeOverlay, causaMuerte);
     }
 
     private static void aplicarGolpeAbisalOguh(ServerPlayer sp, float dano, String mensajeOverlay) {

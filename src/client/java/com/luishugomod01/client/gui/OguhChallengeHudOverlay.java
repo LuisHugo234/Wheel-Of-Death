@@ -107,14 +107,12 @@ public class OguhChallengeHudOverlay implements HudElement {
 
         long now = System.currentTimeMillis();
         OguhHudScale scale = OguhHudScale.compute(mc, extractor);
-        boolean mostrarDebugF3 = mc.getDebugOverlay() != null && mc.getDebugOverlay().showDebugScreen();
+        boolean mostrarDebugF3 = mc.debugEntries != null && mc.debugEntries.isOverlayVisible();
 
         extractor.pose().pushMatrix();
         extractor.pose().scale(scale.scaleFactor(), scale.scaleFactor());
         renderizarRelojSuperior(extractor, mc, scale, data, now);
-        if (!mostrarDebugF3) {
-            renderizarPanelMision(extractor, mc, data, now);
-        }
+        renderizarPanelMision(extractor, mc, scale, data, now, mostrarDebugF3);
         extractor.pose().popMatrix();
     }
 
@@ -239,20 +237,25 @@ public class OguhChallengeHudOverlay implements HudElement {
     private void renderizarPanelMision(
             GuiGraphicsExtractor extractor,
             Minecraft mc,
+            OguhHudScale scale,
             MomentoOguhRetoSyncPayload data,
-            long now
+            long now,
+            boolean mostrarDebugF3
     ) {
-        int leftX = 10;
-        int topY = 10;
+        float opacity = mostrarDebugF3 ? 0.78f : 1.0f;
+        int tintColor = (Math.round(255.0f * opacity) << 24) | 0x00FFFFFF;
         String tecla = Ruleta_HardcoreClient.getNombreTeclaAvisoOguh();
 
         if (avisoOculto) {
+            if (mostrarDebugF3) {
+                return;
+            }
             Component hintHidden = Component.empty()
                     .append(estilo("Presiona [", 0xC8CCD4, false))
                     .append(estilo(tecla, 0xE8D08A, false))
                     .append(estilo("] para ver aviso", 0xC8CCD4, false));
             extractor.pose().pushMatrix();
-            extractor.pose().translate(leftX, topY);
+            extractor.pose().translate(10, 10);
             extractor.pose().scale(0.75f, 0.75f);
             extractor.text(mc.font, hintHidden, 0, 0, 0xCCFFFFFF, true);
             extractor.pose().popMatrix();
@@ -311,18 +314,28 @@ public class OguhChallengeHudOverlay implements HudElement {
         }
         totalH += 4 + 8;
 
-        int veilW = 240;
-        int veilSteps = 12;
-        for (int s = 0; s < veilSteps; s++) {
-            float u = (float) s / veilSteps;
-            float fade = 1.0f - u;
-            int a = Math.round(0x36 * fade * fade);
-            if (a <= 1) {
-                continue;
+        int blockW = 260;
+        int leftX = mostrarDebugF3 ? Math.max(10, (scale.virtualW() - blockW) / 2) : 10;
+        int timerBottomY = Math.max(28, scale.getVidasBottomVirtualY(mc) + 6) + 24;
+        int topY = mostrarDebugF3 ? (timerBottomY + 8) : 10;
+
+        if (mostrarDebugF3) {
+            franjaDifuminada(extractor, leftX - 12, topY - 4, blockW + 24, totalH + 7,
+                    0x09060D, Math.round(0x52 * opacity), Math.round(0x36 * opacity));
+        } else {
+            int veilW = 240;
+            int veilSteps = 12;
+            for (int s = 0; s < veilSteps; s++) {
+                float u = (float) s / veilSteps;
+                float fade = 1.0f - u;
+                int a = Math.round(0x36 * fade * fade * opacity);
+                if (a <= 1) {
+                    continue;
+                }
+                int x0 = leftX - 4 + Math.round(u * veilW);
+                int x1 = leftX - 4 + Math.round(((float) (s + 1) / veilSteps) * veilW);
+                extractor.fill(x0, topY - 3, x1, topY + totalH + 2, argb(a, 0x09060D));
             }
-            int x0 = leftX - 4 + Math.round(u * veilW);
-            int x1 = leftX - 4 + Math.round(((float) (s + 1) / veilSteps) * veilW);
-            extractor.fill(x0, topY - 3, x1, topY + totalH + 2, argb(a, 0x09060D));
         }
 
         extractor.pose().pushMatrix();
@@ -330,20 +343,20 @@ public class OguhChallengeHudOverlay implements HudElement {
         float is = iconSize / (float) OGUH_SHEET_FRAME;
         extractor.pose().scale(is, is);
         extractor.blit(RenderPipelines.GUI_TEXTURED, TEX_OGUH_ICON, 0, 0, 0.0f, 0.0f,
-                OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_H, 0xFFFFFFFF);
+                OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_FRAME, OGUH_SHEET_H, tintColor);
         extractor.pose().popMatrix();
 
         int tx = leftX + iconSize + 5;
         extractor.pose().pushMatrix();
         extractor.pose().translate(tx, topY + 1);
         extractor.pose().scale(headerScale, headerScale);
-        extractor.text(mc.font, etiqueta, 0, 0, 0xFFFFFFFF, true);
+        extractor.text(mc.font, etiqueta, 0, 0, tintColor, true);
         extractor.pose().popMatrix();
 
         extractor.pose().pushMatrix();
         extractor.pose().translate(tx, topY + 10);
         extractor.pose().scale(headerScale, headerScale);
-        extractor.text(mc.font, titulo, 0, 0, 0xFFFFFFFF, true);
+        extractor.text(mc.font, titulo, 0, 0, tintColor, true);
         extractor.pose().popMatrix();
 
         int y = topY + iconSize + 4;
@@ -351,7 +364,7 @@ public class OguhChallengeHudOverlay implements HudElement {
             extractor.pose().pushMatrix();
             extractor.pose().translate(leftX, y);
             extractor.pose().scale(bodyScale, bodyScale);
-            extractor.text(mc.font, line, 0, 0, 0xFFFFFFFF, true);
+            extractor.text(mc.font, line, 0, 0, tintColor, true);
             extractor.pose().popMatrix();
             y += bodyLineH;
         }
@@ -363,21 +376,21 @@ public class OguhChallengeHudOverlay implements HudElement {
             extractor.pose().pushMatrix();
             extractor.pose().translate(leftX, y);
             extractor.pose().scale(hs, hs);
-            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 8.0f, 8.0f, 8, 8, 64, 64, 0xFFFFFFFF);
-            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 40.0f, 8.0f, 8, 8, 64, 64, 0xFFFFFFFF);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 8.0f, 8.0f, 8, 8, 64, 64, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, 40.0f, 8.0f, 8, 8, 64, 64, tintColor);
             extractor.pose().popMatrix();
 
             int ttx = leftX + headSize + 5;
             extractor.pose().pushMatrix();
             extractor.pose().translate(ttx, y + 1);
             extractor.pose().scale(0.80f, 0.80f);
-            extractor.text(mc.font, tarjetaSup, 0, 0, 0xFFFFFFFF, true);
+            extractor.text(mc.font, tarjetaSup, 0, 0, tintColor, true);
             extractor.pose().popMatrix();
 
             extractor.pose().pushMatrix();
             extractor.pose().translate(ttx, y + 9);
             extractor.pose().scale(0.80f, 0.80f);
-            extractor.text(mc.font, tarjetaCoords, 0, 0, 0xFFFFFFFF, true);
+            extractor.text(mc.font, tarjetaCoords, 0, 0, tintColor, true);
             extractor.pose().popMatrix();
             y += headSize;
         }
@@ -388,7 +401,7 @@ public class OguhChallengeHudOverlay implements HudElement {
                 extractor.pose().pushMatrix();
                 extractor.pose().translate(leftX, y);
                 extractor.pose().scale(bodyScale, bodyScale);
-                extractor.text(mc.font, sLine, 0, 0, 0xFFFFFFFF, true);
+                extractor.text(mc.font, sLine, 0, 0, tintColor, true);
                 extractor.pose().popMatrix();
                 y += bodyLineH;
             }
@@ -402,7 +415,7 @@ public class OguhChallengeHudOverlay implements HudElement {
         extractor.pose().pushMatrix();
         extractor.pose().translate(leftX, y);
         extractor.pose().scale(hintScale, hintScale);
-        extractor.text(mc.font, hint, 0, 0, 0xFFFFFFFF, true);
+        extractor.text(mc.font, hint, 0, 0, tintColor, true);
         extractor.pose().popMatrix();
     }
 
