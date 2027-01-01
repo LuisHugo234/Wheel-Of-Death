@@ -5,6 +5,7 @@ import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.oguh.caliz.CalizSangreManager;
+import com.luishugomod01.ruleta.AntiRelogManager;
 import com.luishugomod01.ruleta.CampeonCaosAccessor;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
 import com.luishugomod01.ruleta.CursosActivos;
@@ -184,7 +185,7 @@ public abstract class LivingEntityMixin {
         if (self instanceof ServerPlayer victim
                 && damageSource.getEntity() instanceof Rabbit rabbit
                 && (rabbit.entityTags().contains("conejo_conejismo") || CursosActivos.isConejismo())) {
-            ServerPlayNetworking.send(victim, new ConejismoInvertSyncPayload(200));
+            AntiRelogManager.registrarConejismo(victim, 200);
             level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
                     SoundEvents.RABBIT_ATTACK, SoundSource.HOSTILE, 1.0f, 1.15f);
             level.sendParticles(ParticleTypes.WITCH, victim.getX(), victim.getY() + 1.1, victim.getZ(),

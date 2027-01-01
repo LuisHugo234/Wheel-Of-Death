@@ -432,15 +432,13 @@ public final class MomentoOguhServerManager {
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
-        if (!secuenciaActiva) {
+        if (!secuenciaActiva || player == null) {
             return;
         }
         ServerPlayNetworking.send(player, new MomentoOguhPayload("mantener"));
-        if (retoAbierto && retoActual == TipoMomentoOguh.SUPERNOVA_OGUH) {
-            MinecraftServer srv = player.level().getServer();
-            if (srv != null) {
-                ServerPlayNetworking.send(player, construirPayloadSupernova(srv, player, srv.getTickCount()));
-            }
+        MinecraftServer srv = player.level().getServer();
+        if (retoAbierto && retoActual == TipoMomentoOguh.SUPERNOVA_OGUH && srv != null) {
+            ServerPlayNetworking.send(player, construirPayloadSupernova(srv, player, srv.getTickCount()));
         }
         if (retoAbierto && retoActual == TipoMomentoOguh.CALIZ_SANGRE) {
             CalizSangreManager.sincronizarJugador(player);
@@ -449,7 +447,26 @@ public final class MomentoOguhServerManager {
             TornadosAbismoManager.sincronizarJugador(player);
         }
         if (retoAbierto && retoActual == TipoMomentoOguh.FORJA_OGUH) {
-            ForjaOguhManager.onPlayerJoin(player.level().getServer(), player);
+            ForjaOguhManager.onPlayerJoin(srv, player);
+        }
+        if (retoAbierto && retoActual == TipoMomentoOguh.RITUAL_DE_SILENCIO && srv != null) {
+            UUID id = player.getUUID();
+            long now = srv.getTickCount();
+            if (now < tickCambioFase) {
+                ServerPlayNetworking.send(player, new OguhSilencioSyncPayload(true, 0.0f, false, true, "Prepárate para guardar silencio"));
+            } else if (DESTIERROS_ACTIVOS.containsKey(id)) {
+                ServerPlayNetworking.send(player, new OguhSilencioSyncPayload(true, 100.0f, true, false, "¡DESATADO EL DESTIERRO!"));
+            } else if (JUGADORES_YA_CASTIGADOS.contains(id)) {
+                ServerPlayNetworking.send(player, OguhSilencioSyncPayload.inactivo());
+            } else {
+                float ruido = RUIDO_JUGADOR.getOrDefault(id, 0.0f);
+                boolean enSilencio = estaSobreLana(player) || player.isShiftKeyDown();
+                String motivo = ULTIMO_MOTIVO_RUIDO.getOrDefault(id, enSilencio ? "En silencio" : "");
+                ServerPlayNetworking.send(player, new OguhSilencioSyncPayload(true, ruido, false, enSilencio, motivo));
+            }
+        }
+        if (retoAbierto && retoActual != null && srv != null) {
+            sincronizarHudJugadorInmediato(srv, player);
         }
     }
 

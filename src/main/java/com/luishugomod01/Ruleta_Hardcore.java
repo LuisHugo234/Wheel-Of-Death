@@ -76,6 +76,7 @@ import com.luishugomod01.network.SpectatorSwitchPayload;
 import com.luishugomod01.network.SpectatorSyncPayload;
 import com.luishugomod01.network.VidasJugadorPayload;
 import com.luishugomod01.network.VidasSyncPayload;
+import com.luishugomod01.ruleta.AntiRelogManager;
 import com.luishugomod01.ruleta.CatalogoCastigos;
 import com.luishugomod01.ruleta.CampeonCaosAccessor;
 import com.luishugomod01.ruleta.ColosoRuinaAccessor;
@@ -1127,6 +1128,36 @@ public class Ruleta_Hardcore implements ModInitializer {
         return DESCANSO_PESADILLAS;
     }
 
+    public static Map<UUID, Integer> getCorduraJugador() {
+        return CORDURA_JUGADOR;
+    }
+
+    public static void purgarEstadosExpirados(MinecraftServer server, long currentTick) {
+        if (server == null) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        DESESTABILIZACION_HOGLIN_EXPIRY.entrySet().removeIf(e -> e.getValue() <= now);
+        BLOQUEO_SPRINT_SOMNIFERO.entrySet().removeIf(e -> e.getValue() <= now);
+        ULTIMO_GRITO_PRIMAL_JUGADOR.entrySet().removeIf(e -> now - e.getValue() >= 900L);
+        ULTIMA_PARANOIA_NOTIFICACION.entrySet().removeIf(e -> now - e.getValue() >= 800L);
+        TICKS_INSOLACION_DESIERTO.entrySet().removeIf(e -> e.getValue() <= 0);
+        TICKS_EXPOSICION_NIEVE.entrySet().removeIf(e -> e.getValue() <= 0);
+        TICKS_OSCURIDAD_PARANOIA.entrySet().removeIf(e -> e.getValue() <= 0);
+        SOMBRA_TARGET_SYNC_JUGADOR.entrySet().removeIf(e -> {
+            ServerPlayer sp = server.getPlayerList().getPlayer(e.getKey());
+            return sp == null || sp.hasDisconnected();
+        });
+        SOMBRA_SILENCIO_SYNC_JUGADOR.entrySet().removeIf(e -> {
+            ServerPlayer sp = server.getPlayerList().getPlayer(e.getKey());
+            return sp == null || sp.hasDisconnected();
+        });
+        ULTIMO_PULSO_SOMBRA_JUGADOR.entrySet().removeIf(e -> {
+            ServerPlayer sp = server.getPlayerList().getPlayer(e.getKey());
+            return sp == null || sp.hasDisconnected();
+        });
+    }
+
     public static int getDescansoPct(UUID id) {
         if (!CursosActivos.isPesadillas() || id == null) {
             return -1;
@@ -1889,6 +1920,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                         ultimoAnguloCamaraRana.clear();
                         limpiarTareasProgramadas();
                         ParasitoSculkEntity.limpiarEstadoEnMemoria();
+                        AntiRelogManager.limpiarTodo(srv);
                         srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
                         for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
                             limpiarSorderaYSombraJugador(sp);
@@ -2224,6 +2256,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             CalizSangreManager.aplicarModificadorVida(newPlayer);
             limpiarSorderaYSombraJugador(newPlayer);
+            AntiRelogManager.limpiarJugador(newPlayer, true);
             limpiarEstadosTemporalesRespawn(newPlayer);
         });
 
@@ -2283,6 +2316,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                 int vidasActuales = accessor.ruleta$getVidas();
                 int nuevasVidas = Math.max(0, vidasActuales - 1);
                 accessor.ruleta$setVidas(nuevasVidas);
+                limpiarSorderaYSombraJugador(sp);
+                AntiRelogManager.limpiarJugador(sp, true);
                 sincronizarVidasJugador(sp);
 
                 MinecraftServer srv = sp.level().getServer();
@@ -2441,31 +2476,16 @@ public class Ruleta_Hardcore implements ModInitializer {
             MomentoLugoServerManager.onPlayerDisconnect(player, server);
             ControlledSpectatorServerManager.onPlayerDisconnect(player, server);
             UUID uuid = player.getUUID();
-            FrogzillaEntity.liberarSiEstaDevorado(player);
-            ParasitoSculkEntity.liberarSiEstaPoseido(player);
-            ultimoAnguloCamaraRana.remove(uuid);
+            boolean devoradoFrogzilla = FrogzillaEntity.liberarSiEstaDevorado(player);
+            boolean poseidoParasito = ParasitoSculkEntity.liberarSiEstaPoseido(player);
             TICKS_AVISO_RAYO.remove(uuid);
             RAPTOS_PHANTOM.remove(uuid);
             ARRASTRES_PYKETE.remove(uuid);
-            TICKS_INSOLACION_DESIERTO.remove(uuid);
-            TICKS_OSCURIDAD_PARANOIA.remove(uuid);
-            ULTIMA_PARANOIA_NOTIFICACION.remove(uuid);
-            DESESTABILIZACION_HOGLIN_EXPIRY.remove(uuid);
             JUGADORES_SUELO_PREVIO.remove(uuid);
             ULTIMO_AVISO_ESCUDO_BLEAZE.remove(uuid);
-            BLOQUEO_ELYTRA_CIELO_HOSTIL.remove(uuid);
             HISTORIAL_COHETES_CIELO_HOSTIL.remove(uuid);
-            ULTIMO_GRITO_PRIMAL_JUGADOR.remove(uuid);
-            SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
-            SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
-            ULTIMO_PULSO_SOMBRA_JUGADOR.remove(uuid);
-            TICKS_EXPOSICION_NIEVE.remove(uuid);
             ULTIMA_EXPLOSION_MINERIA.remove(uuid);
-            CORDURA_JUGADOR.remove(uuid);
-            ULTIMA_BAJADA_CORDURA.remove(uuid);
-            ULTIMO_SONIDO_CORDURA.remove(uuid);
-            ULTIMA_ALUCINACION_CORDURA.remove(uuid);
-            BLOQUEO_SPRINT_SOMNIFERO.remove(uuid);
+            AntiRelogManager.onPlayerDisconnect(player, server, devoradoFrogzilla, poseidoParasito);
             if (BLOQUEO_ESCUDO_BLEAZE.containsKey(uuid)) {
                 RuletaPersistencia.guardar(server);
             }
@@ -2487,8 +2507,9 @@ public class Ruleta_Hardcore implements ModInitializer {
                     CursosActivos.isGritoPrimal(),
                     CursosActivos.isSombraParpadeante(),
                     CursosActivos.isReyDeLoProfundo(),
-                    0
+                    AntiRelogManager.getSorderaRemainingTicks(player.getUUID())
             ));
+            AntiRelogManager.onPlayerJoin(player, server);
             MomentoOguhServerManager.onPlayerJoin(player);
             CalizSangreManager.aplicarModificadorVida(player);
             MomentoLugoServerManager.onPlayerJoin(player, server);
@@ -2743,6 +2764,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             BunkerOguhManager.tick(server);
             MomentoLugoServerManager.tick(server);
             ControlledSpectatorServerManager.tick(server);
+            AntiRelogManager.tick(server, currentTick);
             if (CursosActivos.isMochilaMaldita() && currentTick % 20 == 0) {
                 aplicarMochilaMalditaATodos(server);
             }
@@ -7505,6 +7527,10 @@ public class Ruleta_Hardcore implements ModInitializer {
         ULTIMA_BAJADA_CORDURA.remove(uuid);
         ULTIMO_SONIDO_CORDURA.remove(uuid);
         ULTIMA_ALUCINACION_CORDURA.remove(uuid);
+        ULTIMO_GRITO_PRIMAL_JUGADOR.remove(uuid);
+        SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
+        SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
+        ULTIMO_PULSO_SOMBRA_JUGADOR.remove(uuid);
         ultimoAnguloCamaraRana.remove(uuid);
         if (CursosActivos.isCordura()) {
             CORDURA_JUGADOR.put(uuid, 100);
@@ -8110,6 +8136,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         level.sendParticles(ParticleTypes.SONIC_BOOM, sp.getX(), sp.getY() + 1.2, sp.getZ(), 1, 0.0, 0.0, 0.0, 0.0);
         level.sendParticles(ParticleTypes.PORTAL, sp.getX(), sp.getY() + 1.0, sp.getZ(), 35, 0.4, 0.6, 0.4, 0.25);
 
+        AntiRelogManager.registrarSordera(sp, 600);
         ServerPlayNetworking.send(sp, new BloodMoonSyncPayload(
                 CursosActivos.isBloodMoonActive(),
                 CursosActivos.isEclipseActive(),
@@ -8142,6 +8169,7 @@ public class Ruleta_Hardcore implements ModInitializer {
 
     public static void limpiarSorderaYSombraJugador(ServerPlayer player) {
         UUID uuid = player.getUUID();
+        AntiRelogManager.limpiarSordera(uuid);
         ULTIMO_GRITO_PRIMAL_JUGADOR.remove(uuid);
         SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
         SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
@@ -9650,6 +9678,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         MomentoLugoSavedData.limpiarMemoria();
         ControlledSpectatorServerManager.limpiarEstadoEnMemoria();
         CarceleroCadenasEntity.limpiarEncadenados();
+        AntiRelogManager.limpiarMemoria();
         limpiarBossBars();
         proximoTickGiroAutomaticoPermitido = 0L;
         TICKS_EXPOSICION_NIEVE.clear();
@@ -10108,7 +10137,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                     float prevAngle = ultimoAnguloCamaraRana.getOrDefault(impactado.getUUID(), 0.0F);
                     float nextAngle = elegirAnguloCamaraRana(st.level.getRandom(), prevAngle);
                     ultimoAnguloCamaraRana.put(impactado.getUUID(), nextAngle);
-                    ServerPlayNetworking.send(impactado, new RanaCamaraRollPayload(nextAngle, 200));
+                    AntiRelogManager.registrarRanaRoll(impactado, nextAngle, 200);
                 } else if (hitBlock) {
                     st.impacted = true;
                     st.level.sendParticles(ParticleTypes.ITEM_SLIME,

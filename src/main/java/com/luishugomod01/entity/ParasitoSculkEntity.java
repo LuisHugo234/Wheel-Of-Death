@@ -145,16 +145,18 @@ public class ParasitoSculkEntity extends Monster {
         }
     }
 
-    public static void liberarSiEstaPoseido(ServerPlayer player) {
+    public static boolean liberarSiEstaPoseido(ServerPlayer player) {
         if (player == null) {
-            return;
+            return false;
         }
         ParasitoSculkEntity parasito = POSEIDOS.remove(player.getUUID());
-        if (parasito != null && parasito.isAlive() && parasito.getEstado() == ESTADO_MONTADO) {
+        boolean estabaMontado = parasito != null && parasito.isAlive() && parasito.getEstado() == ESTADO_MONTADO;
+        if (estabaMontado) {
             parasito.desmontarLimpiamente();
             detenerMovimientoResidual(player);
         }
         enviarDesactivacion(player);
+        return estabaMontado;
     }
 
     public static void limpiarEstadoEnMemoria() {

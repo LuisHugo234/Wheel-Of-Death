@@ -71,6 +71,52 @@ public class RuletaPersistencia {
             }
             root.put("PesadillasDescanso", pesadillasTag);
 
+            CompoundTag corduraTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : Ruleta_Hardcore.getCorduraJugador().entrySet()) {
+                corduraTag.putInt(entry.getKey().toString(), Math.clamp(entry.getValue(), 0, 100));
+            }
+            root.put("CorduraJugador", corduraTag);
+
+            CompoundTag sorderaTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : AntiRelogManager.getSorderaTicks().entrySet()) {
+                if (entry.getValue() > 0) {
+                    sorderaTag.putInt(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("SorderaTicks", sorderaTag);
+
+            CompoundTag conejismoTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : AntiRelogManager.getConejismoTicks().entrySet()) {
+                if (entry.getValue() > 0) {
+                    conejismoTag.putInt(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("ConejismoTicks", conejismoTag);
+
+            CompoundTag ranaTicksTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : AntiRelogManager.getRanaRollTicks().entrySet()) {
+                if (entry.getValue() > 0) {
+                    ranaTicksTag.putInt(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("RanaRollTicks", ranaTicksTag);
+
+            CompoundTag ranaAngleTag = new CompoundTag();
+            for (Map.Entry<UUID, Float> entry : AntiRelogManager.getRanaRollAngles().entrySet()) {
+                if (AntiRelogManager.getRanaRollTicks().getOrDefault(entry.getKey(), 0) > 0) {
+                    ranaAngleTag.putFloat(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("RanaRollAngle", ranaAngleTag);
+
+            CompoundTag combatLogCcTag = new CompoundTag();
+            for (Map.Entry<UUID, Integer> entry : AntiRelogManager.getCombatLogCcPenalties().entrySet()) {
+                if (entry.getValue() > 0) {
+                    combatLogCcTag.putInt(entry.getKey().toString(), entry.getValue());
+                }
+            }
+            root.put("CombatLogCcPenalty", combatLogCcTag);
+
             NbtIo.writeCompressed(root, file);
         } catch (Exception e) {
             Ruleta_Hardcore.LOGGER.error("Error al guardar estado de la ruleta en disco", e);
@@ -135,6 +181,68 @@ public class RuletaPersistencia {
                     int ticks = Math.clamp(pesadillasTag.getIntOr(key, Ruleta_Hardcore.DESCANSO_MAX_TICKS), 0, Ruleta_Hardcore.DESCANSO_MAX_TICKS);
                     Ruleta_Hardcore.getDescansoPesadillas().put(uuid, ticks);
                     Ruleta_Hardcore.inicializarFlagsDescansoCargado(uuid, ticks);
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag corduraTag = root.getCompoundOrEmpty("CorduraJugador");
+            for (String key : corduraTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    Ruleta_Hardcore.getCorduraJugador().put(uuid, Math.clamp(corduraTag.getIntOr(key, 100), 0, 100));
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag sorderaTag = root.getCompoundOrEmpty("SorderaTicks");
+            for (String key : sorderaTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = sorderaTag.getIntOr(key, 0);
+                    if (ticks > 0) {
+                        AntiRelogManager.getSorderaTicks().put(uuid, ticks);
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag conejismoTag = root.getCompoundOrEmpty("ConejismoTicks");
+            for (String key : conejismoTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = conejismoTag.getIntOr(key, 0);
+                    if (ticks > 0) {
+                        AntiRelogManager.getConejismoTicks().put(uuid, ticks);
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag ranaTicksTag = root.getCompoundOrEmpty("RanaRollTicks");
+            for (String key : ranaTicksTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = ranaTicksTag.getIntOr(key, 0);
+                    if (ticks > 0) {
+                        AntiRelogManager.getRanaRollTicks().put(uuid, ticks);
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag ranaAngleTag = root.getCompoundOrEmpty("RanaRollAngle");
+            for (String key : ranaAngleTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    if (AntiRelogManager.getRanaRollTicks().getOrDefault(uuid, 0) > 0) {
+                        AntiRelogManager.getRanaRollAngles().put(uuid, ranaAngleTag.getFloatOr(key, 180.0F));
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+
+            CompoundTag combatLogCcTag = root.getCompoundOrEmpty("CombatLogCcPenalty");
+            for (String key : combatLogCcTag.keySet()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int flags = combatLogCcTag.getIntOr(key, 0);
+                    if (flags > 0) {
+                        AntiRelogManager.getCombatLogCcPenalties().put(uuid, flags);
+                    }
                 } catch (IllegalArgumentException ignored) {}
             }
 

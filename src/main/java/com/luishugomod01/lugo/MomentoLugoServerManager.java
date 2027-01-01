@@ -2041,8 +2041,12 @@ public final class MomentoLugoServerManager {
         ESPECTADORES_PREINSCRITOS.remove(uuid);
         if (estado == Estado.BRIEFING) {
             PARTICIPANTES_VIVOS.remove(uuid);
-        } else if (estado == Estado.EJECUCION && PARTICIPANTES_VIVOS.contains(uuid)) {
-            eliminarParticipante(server, sp, "desconexión");
+            PARTICIPANTES_TOTALES.remove(uuid);
+        } else if (estado == Estado.EJECUCION) {
+            if (PARTICIPANTES_VIVOS.contains(uuid)) {
+                eliminarParticipante(server, sp, "desconexión");
+            }
+            PARTICIPANTES_TOTALES.remove(uuid);
         }
     }
 

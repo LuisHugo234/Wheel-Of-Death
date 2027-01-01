@@ -24,6 +24,7 @@ public final class ConejismoClientState {
     public static void apply(int durationTicks) {
         int clamped = Math.max(0, durationTicks);
         if (clamped <= 0) {
+            reset();
             return;
         }
         remainingTicks = Math.max(remainingTicks, clamped);

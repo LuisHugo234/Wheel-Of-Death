@@ -176,11 +176,13 @@ public class FrogzillaEntity extends Monster {
         }
     }
 
-    public static void liberarSiEstaDevorado(ServerPlayer player) {
+    public static boolean liberarSiEstaDevorado(ServerPlayer player) {
         FrogzillaEntity frog = DEVOUR_BY_PLAYER.get(player.getUUID());
         if (frog != null) {
             frog.expulsarJugador(true);
+            return true;
         }
+        return false;
     }
 
     public static boolean estaDevorado(UUID playerUuid) {

@@ -11,6 +11,10 @@ public class RanaCamaraClientState {
     private static int remainingTicks = 0;
 
     public static void aplicarRotacion(float degrees, int durationTicks) {
+        if (durationTicks <= 0) {
+            reset();
+            return;
+        }
         targetRollDegrees = degrees;
         remainingTicks = Math.max(remainingTicks, durationTicks);
     }
