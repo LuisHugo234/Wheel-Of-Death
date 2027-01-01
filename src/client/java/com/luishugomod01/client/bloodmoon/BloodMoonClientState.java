@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.level.Level;
 
 public final class BloodMoonClientState {
@@ -28,6 +27,8 @@ public final class BloodMoonClientState {
     private static volatile boolean serverSombraParpadeanteActive = false;
     private static volatile boolean serverReyDeLoProfundoActive = false;
     private static volatile int sorderaTicksRemaining = 0;
+    private static volatile int sorderaGraceTicks = 0;
+    private static volatile int sorderaElapsedTicks = 0;
     private static volatile boolean silencioSepulcralActive = false;
     private static boolean fadeOutLatch = false;
     private static boolean eclipseFadeOutLatch = false;
@@ -85,12 +86,16 @@ public final class BloodMoonClientState {
                 }
             }
         }
-        if (sorderaTicks > 0) {
-            sorderaTicksRemaining = Math.max(sorderaTicksRemaining, sorderaTicks);
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.getSoundManager() != null) {
-                mc.getSoundManager().stop();
+        if (sorderaTicks < 0) {
+            sorderaTicksRemaining = 0;
+            sorderaGraceTicks = 0;
+            sorderaElapsedTicks = 0;
+        } else if (sorderaTicks > 0) {
+            if (sorderaTicksRemaining <= 0) {
+                sorderaGraceTicks = 6;
+                sorderaElapsedTicks = 0;
             }
+            sorderaTicksRemaining = Math.max(sorderaTicksRemaining, sorderaTicks);
         }
     }
 
@@ -159,11 +164,39 @@ public final class BloodMoonClientState {
     }
 
     public static boolean isPlayerDeafened() {
-        return sorderaTicksRemaining > 0;
+        return sorderaTicksRemaining > 0 && sorderaGraceTicks <= 0;
+    }
+
+    public static int getSorderaTicksRemaining() {
+        return sorderaTicksRemaining;
+    }
+
+    public static int getSorderaElapsedTicks() {
+        return sorderaElapsedTicks;
     }
 
     public static boolean isSilencioSepulcralActive() {
-        return silencioSepulcralActive;
+        return SombraParpadeanteClientState.isSilencioSepulcralActive();
+    }
+
+    private static void detenerSonidosMundoSordera(Minecraft mc) {
+        if (mc == null || mc.getSoundManager() == null) {
+            return;
+        }
+        SoundSource[] categorias = {
+                SoundSource.HOSTILE,
+                SoundSource.NEUTRAL,
+                SoundSource.PLAYERS,
+                SoundSource.BLOCKS,
+                SoundSource.AMBIENT,
+                SoundSource.WEATHER,
+                SoundSource.RECORDS,
+                SoundSource.MUSIC,
+                SoundSource.VOICE
+        };
+        for (SoundSource categoria : categorias) {
+            mc.getSoundManager().stop(null, categoria);
+        }
     }
 
     /**
@@ -228,6 +261,8 @@ public final class BloodMoonClientState {
         serverSombraParpadeanteActive = false;
         serverReyDeLoProfundoActive = false;
         sorderaTicksRemaining = 0;
+        sorderaGraceTicks = 0;
+        sorderaElapsedTicks = 0;
         silencioSepulcralActive = false;
         fadeOutLatch = false;
         eclipseFadeOutLatch = false;
@@ -334,20 +369,24 @@ public final class BloodMoonClientState {
             return;
         }
 
-        if (!client.isPaused()) {
+        if (!player.isAlive() || player.isSpectator()) {
+            sorderaTicksRemaining = 0;
+            sorderaGraceTicks = 0;
+            sorderaElapsedTicks = 0;
+        } else if (!client.isPaused()) {
+            if (sorderaGraceTicks > 0) {
+                sorderaGraceTicks--;
+                if (sorderaGraceTicks == 0 && sorderaTicksRemaining > 0) {
+                    detenerSonidosMundoSordera(client);
+                }
+            }
             if (sorderaTicksRemaining > 0) {
+                if (sorderaGraceTicks <= 0) {
+                    sorderaElapsedTicks++;
+                }
                 sorderaTicksRemaining--;
             }
-            if (serverSombraParpadeanteActive && !player.isCreative() && !player.isSpectator()) {
-                var nearbyAngryEndermen = level.getEntitiesOfClass(
-                        Enderman.class,
-                        player.getBoundingBox().inflate(12.0),
-                        e -> e.isAlive() && e.isCreepy() && e.distanceToSqr(player) <= 144.0
-                );
-                silencioSepulcralActive = !nearbyAngryEndermen.isEmpty();
-            } else {
-                silencioSepulcralActive = false;
-            }
+            silencioSepulcralActive = SombraParpadeanteClientState.isSilencioSepulcralActive();
         }
 
         if (!level.dimension().equals(Level.OVERWORLD)) {

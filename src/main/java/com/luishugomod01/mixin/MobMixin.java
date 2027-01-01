@@ -166,7 +166,8 @@ public abstract class MobMixin implements WallClimberAccessor, NigromanteAccesso
                 if (self.getEntityData().get(RULETA$DATA_ESCUDO_REFLEJANTE) != wantShield) {
                     self.getEntityData().set(RULETA$DATA_ESCUDO_REFLEJANTE, wantShield);
                 }
-            } else if (self instanceof net.minecraft.world.entity.monster.Enemy && self.level() instanceof ServerLevel sLvl) {
+            } else if (self instanceof net.minecraft.world.entity.monster.Enemy && self.level() instanceof ServerLevel sLvl
+                    && (self.tickCount + self.getId()) % 10 == 0) {
                 boolean wantShield = CursosActivos.isBrujaReflejante() && Ruleta_Hardcore.tieneEscudoReflejante(self, sLvl);
                 if (self.getEntityData().get(RULETA$DATA_ESCUDO_REFLEJANTE) != wantShield) {
                     self.getEntityData().set(RULETA$DATA_ESCUDO_REFLEJANTE, wantShield);

@@ -2,6 +2,7 @@ package com.luishugomod01.client;
 
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.client.bloodmoon.BloodMoonClientState;
+import com.luishugomod01.client.bloodmoon.SombraParpadeanteClientState;
 import com.luishugomod01.client.gui.AdminConfigScreen;
 import com.luishugomod01.client.gui.CalizSangreHudOverlay;
 import com.luishugomod01.client.gui.ConejismoHudOverlay;
@@ -16,6 +17,8 @@ import com.luishugomod01.client.gui.SupernovaOguhHudOverlay;
 import com.luishugomod01.client.gui.TornadosAbismoHudOverlay;
 import com.luishugomod01.client.gui.RuletaEstadoScreen;
 import com.luishugomod01.client.gui.RuletaHudOverlay;
+import com.luishugomod01.client.gui.SombraParpadeanteHudOverlay;
+import com.luishugomod01.client.gui.SorderaHudOverlay;
 import com.luishugomod01.client.gui.SpectatorHudOverlay;
 import com.luishugomod01.client.coloso.ColosoRuinaModel;
 import com.luishugomod01.client.creeper.CreeperAntimateriaModel;
@@ -86,6 +89,7 @@ import com.luishugomod01.network.AbrirMenuAdminPayload;
 import com.luishugomod01.network.AbrirMenuEstadoPayload;
 import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
+import com.luishugomod01.network.SombraParpadeanteSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.ImpactoEscudoPayload;
 import com.luishugomod01.network.MomentoLugoAnuncioPayload;
@@ -247,6 +251,16 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         );
 
         HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("sordera_hud"),
+                new SorderaHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
+                Ruleta_Hardcore.id("sombra_parpadeante_hud"),
+                new SombraParpadeanteHudOverlay()
+        );
+
+        HudElementRegistry.addLast(
                 Ruleta_Hardcore.id("parasito_sculk_hud"),
                 new ParasitoSculkHudOverlay()
         );
@@ -296,6 +310,15 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
                         payload.sombraParpadeanteActive(),
                         payload.reyDeLoProfundoActive(),
                         payload.sorderaTicks()
+                );
+            });
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(SombraParpadeanteSyncPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> {
+                SombraParpadeanteClientState.updateFromPayload(
+                        payload.targetEndermanId(),
+                        payload.silencioSepulcral()
                 );
             });
         });
@@ -465,6 +488,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BloodMoonClientState.tick(client);
+            SombraParpadeanteClientState.tick(client);
             FrogzillaClientState.tick(client);
             RanaCamaraClientState.tick(client);
             OguhMomentClientManager.tick(client);
@@ -522,6 +546,7 @@ public class Ruleta_HardcoreClient implements ClientModInitializer {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             BloodMoonClientState.reset();
+            SombraParpadeanteClientState.reset();
             VidasClientState.reset();
             ReviveRitualClientManager.reset();
             EventCinematicOverlay.reset();

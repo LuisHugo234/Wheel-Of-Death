@@ -16,6 +16,13 @@ public class RanaCamaraClientState {
     }
 
     public static void tick(Minecraft client) {
+        if (client == null || client.player == null || !client.player.isAlive() || client.player.isSpectator()) {
+            reset();
+            return;
+        }
+        if (client.isPaused()) {
+            return;
+        }
         prevRollDegrees = currentRollDegrees;
         if (remainingTicks > 0) {
             remainingTicks--;

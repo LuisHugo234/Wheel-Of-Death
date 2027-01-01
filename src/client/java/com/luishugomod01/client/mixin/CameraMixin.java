@@ -1,5 +1,6 @@
 package com.luishugomod01.client.mixin;
 
+import com.luishugomod01.client.bloodmoon.SombraParpadeanteClientState;
 import com.luishugomod01.client.frogzilla.RanaCamaraClientState;
 import com.luishugomod01.client.lugo.ConstruirMemoriaClientManager;
 import com.luishugomod01.client.lugo.BarridoInfernalClientManager;
@@ -70,6 +71,11 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void setPosition(net.minecraft.world.phys.Vec3 pos);
 
+    @Inject(method = "alignWithEntity", at = @At("HEAD"))
+    private void ruleta$arrastreSombraParpadeante(float partialTick, CallbackInfo ci) {
+        SombraParpadeanteClientState.applyFramePull(Minecraft.getInstance(), partialTick);
+    }
+
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void ruleta$aplicarCamaraCinematicaYShake(float partialTick, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
@@ -99,7 +105,8 @@ public abstract class CameraMixin {
                 + ChoqueEsferasClientManager.getShakePitchOffset()
                 + PescaTesorosClientManager.getShakePitchOffset()
                 + SupernovaOguhClientManager.getShakePitchOffset()
-                + TornadosAbismoClientManager.getShakePitchOffset();
+                + TornadosAbismoClientManager.getShakePitchOffset()
+                + SombraParpadeanteClientState.getMicroShakePitch();
 
         if (player != null) {
             ReviveRitualClientManager.CameraPose cine = ReviveRitualClientManager.computeCinematicCamera(player, partialTick);
@@ -161,10 +168,14 @@ public abstract class CameraMixin {
             );
         }
 
-        if (RanaCamaraClientState.hasActiveRoll() || ConejismoClientState.hasActiveRoll() || MomentoLugoAnuncioClientManager.isWorldFilterActive()) {
+        if (RanaCamaraClientState.hasActiveRoll()
+                || ConejismoClientState.hasActiveRoll()
+                || MomentoLugoAnuncioClientManager.isWorldFilterActive()
+                || SombraParpadeanteClientState.getPullIntensity() > 0.55F) {
             float rollDeg = RanaCamaraClientState.getInterpolatedRollDegrees(partialTick)
                     + ConejismoClientState.getInterpolatedRollDegrees(partialTick)
-                    + MomentoLugoAnuncioClientManager.getCameraRollDegrees();
+                    + MomentoLugoAnuncioClientManager.getCameraRollDegrees()
+                    + SombraParpadeanteClientState.getMicroShakeRoll();
             if (Math.abs(rollDeg) > 0.01f) {
                 this.rotation.rotateZ((float) Math.toRadians(rollDeg));
                 UP.rotate(this.rotation, this.up);
@@ -225,6 +236,11 @@ public abstract class CameraMixin {
                 float cur = cir.getReturnValue();
                 cir.setReturnValue(Mth.clamp(cur + lugoDelta, 38.0f, 110.0f));
             }
+        }
+        float pull = SombraParpadeanteClientState.getPullIntensity();
+        if (pull > 0.001F) {
+            float cur = cir.getReturnValue();
+            cir.setReturnValue(Mth.clamp(cur * (1.0F - 0.20F * pull), 35.0F, 110.0F));
         }
     }
 }

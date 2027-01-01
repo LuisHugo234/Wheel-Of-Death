@@ -21,6 +21,7 @@ import com.luishugomod01.network.AbrirMenuEstadoPayload;
 import com.luishugomod01.network.AbrirMenuRevivirPayload;
 import com.luishugomod01.network.AccionAdminPayload;
 import com.luishugomod01.network.BloodMoonSyncPayload;
+import com.luishugomod01.network.SombraParpadeanteSyncPayload;
 import com.luishugomod01.network.ConejismoInvertSyncPayload;
 import com.luishugomod01.network.FrogzillaDevourSyncPayload;
 import com.luishugomod01.network.FrogzillaEscapeTapPayload;
@@ -228,7 +229,10 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
@@ -616,6 +620,12 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static final Map<UUID, ArrastrePykete> ARRASTRES_PYKETE = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_GRITO_ENDERMAN = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_PARPADEO_SOMBRA = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_GRITO_PRIMAL_JUGADOR = new HashMap<>();
+    private static final Map<UUID, Integer> SOMBRA_TARGET_SYNC_JUGADOR = new HashMap<>();
+    private static final Map<UUID, Boolean> SOMBRA_SILENCIO_SYNC_JUGADOR = new HashMap<>();
+    private static final Map<UUID, Long> ULTIMO_PULSO_SOMBRA_JUGADOR = new HashMap<>();
+    private static final int MAX_COFRES_MIMIC_EVALUADOS = 8192;
+    private static final Set<GlobalPos> COFRES_MIMIC_EVALUADOS = new HashSet<>();
     private static final Map<UUID, Integer> CORDURA_JUGADOR = new HashMap<>();
     private static final Map<UUID, Long> ULTIMA_BAJADA_CORDURA = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_SONIDO_CORDURA = new HashMap<>();
@@ -1318,6 +1328,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(RuletaAnimacionPayload.TYPE, RuletaAnimacionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MuerteFantasmaPayload.TYPE, MuerteFantasmaPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BloodMoonSyncPayload.TYPE, BloodMoonSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SombraParpadeanteSyncPayload.TYPE, SombraParpadeanteSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbrirMenuAdminPayload.TYPE, AbrirMenuAdminPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbrirMenuEstadoPayload.TYPE, AbrirMenuEstadoPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(VidasSyncPayload.TYPE, VidasSyncPayload.STREAM_CODEC);
@@ -1840,6 +1851,11 @@ public class Ruleta_Hardcore implements ModInitializer {
                         limpiarBossBars();
                         ULTIMO_GRITO_ENDERMAN.clear();
                         ULTIMO_PARPADEO_SOMBRA.clear();
+                        ULTIMO_GRITO_PRIMAL_JUGADOR.clear();
+                        SOMBRA_TARGET_SYNC_JUGADOR.clear();
+                        SOMBRA_SILENCIO_SYNC_JUGADOR.clear();
+                        ULTIMO_PULSO_SOMBRA_JUGADOR.clear();
+                        COFRES_MIMIC_EVALUADOS.clear();
                         ESCUDO_REFLEJANTE_BRUJA.clear();
                         ULTIMO_AURA_BRUJA_REFLEJANTE.clear();
                         BERSERKER_SALTO_ACTIVO.clear();
@@ -1856,9 +1872,28 @@ public class Ruleta_Hardcore implements ModInitializer {
                         AVISO_0_PESADILLAS.clear();
                         COOLDOWN_OLEADA_PESADILLAS.clear();
                         BLOQUEO_SPRINT_SOMNIFERO.clear();
+                        TICKS_EXPOSICION_NIEVE.clear();
+                        TICKS_INSOLACION_DESIERTO.clear();
+                        ULTIMA_EXPLOSION_MINERIA.clear();
+                        TICKS_OSCURIDAD_PARANOIA.clear();
+                        ULTIMA_PARANOIA_NOTIFICACION.clear();
+                        TICKS_AVISO_RAYO.clear();
+                        RAYOS_IMPACTADOS.clear();
+                        BLOQUEO_ESCUDO_BLEAZE.clear();
+                        ULTIMO_AVISO_ESCUDO_BLEAZE.clear();
+                        BLOQUEO_ELYTRA_CIELO_HOSTIL.clear();
+                        HISTORIAL_COHETES_CIELO_HOSTIL.clear();
+                        JUGADORES_SUELO_PREVIO.clear();
+                        ranaTraviesaCooldowns.clear();
+                        ranaTraviesaAtaques.clear();
+                        ultimoAnguloCamaraRana.clear();
+                        limpiarTareasProgramadas();
                         ParasitoSculkEntity.limpiarEstadoEnMemoria();
                         srv.overworld().getGameRules().set(GameRules.PLAYERS_SLEEPING_PERCENTAGE, 100, srv);
-                        sincronizarLunaSangreClientes(srv);
+                        for (ServerPlayer sp : srv.getPlayerList().getPlayers()) {
+                            limpiarSorderaYSombraJugador(sp);
+                            sincronizarEstadoPeligrosJugador(sp);
+                        }
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
                         CalizSangreManager.limpiarCorazonesTodos(srv);
                         MomentoLugoServerManager.detenerYRestaurarSeguro(srv);
@@ -2186,7 +2221,11 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
         });
 
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> CalizSangreManager.aplicarModificadorVida(newPlayer));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            CalizSangreManager.aplicarModificadorVida(newPlayer);
+            limpiarSorderaYSombraJugador(newPlayer);
+            limpiarEstadosTemporalesRespawn(newPlayer);
+        });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (entity instanceof ServerPlayer victima && MomentoLugoServerManager.estaEnMomentoLugo(victima.getUUID())) {
@@ -2416,6 +2455,17 @@ public class Ruleta_Hardcore implements ModInitializer {
             ULTIMO_AVISO_ESCUDO_BLEAZE.remove(uuid);
             BLOQUEO_ELYTRA_CIELO_HOSTIL.remove(uuid);
             HISTORIAL_COHETES_CIELO_HOSTIL.remove(uuid);
+            ULTIMO_GRITO_PRIMAL_JUGADOR.remove(uuid);
+            SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
+            SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
+            ULTIMO_PULSO_SOMBRA_JUGADOR.remove(uuid);
+            TICKS_EXPOSICION_NIEVE.remove(uuid);
+            ULTIMA_EXPLOSION_MINERIA.remove(uuid);
+            CORDURA_JUGADOR.remove(uuid);
+            ULTIMA_BAJADA_CORDURA.remove(uuid);
+            ULTIMO_SONIDO_CORDURA.remove(uuid);
+            ULTIMA_ALUCINACION_CORDURA.remove(uuid);
+            BLOQUEO_SPRINT_SOMNIFERO.remove(uuid);
             if (BLOQUEO_ESCUDO_BLEAZE.containsKey(uuid)) {
                 RuletaPersistencia.guardar(server);
             }
@@ -3719,9 +3769,20 @@ public class Ruleta_Hardcore implements ModInitializer {
             // Sombra Parpadeante (Nivel 5): Teletransporte a la espalda al mirarlos y pulso psíquico hacia sus ojos si miras al suelo
             if (CursosActivos.isSombraParpadeante() && currentTick % 4 == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+                    if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
+                        sincronizarSombraParpadeanteJugador(player, -1, false);
+                        continue;
+                    }
                     procesarSombraParpadeanteJugador(player, (ServerLevel) player.level(), currentTick);
                 }
+            } else if (!CursosActivos.isSombraParpadeante()
+                    && (!SOMBRA_TARGET_SYNC_JUGADOR.isEmpty() || !SOMBRA_SILENCIO_SYNC_JUGADOR.isEmpty())) {
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    sincronizarSombraParpadeanteJugador(player, -1, false);
+                }
+                SOMBRA_TARGET_SYNC_JUGADOR.clear();
+                SOMBRA_SILENCIO_SYNC_JUGADOR.clear();
+                ULTIMO_PULSO_SOMBRA_JUGADOR.clear();
             }
 
             if (!HIELO_TEMPORAL_NIGROMANTE.isEmpty() && currentTick % 5 == 0) {
@@ -4459,7 +4520,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             }
 
             // Mimic (Nivel 5): Reemplazo de cofres naturales sin abrir (en cualquier dimensión) o aparición en cuevas
-            if (CursosActivos.isMimic() && currentTick % 200 == 0) {
+            if (CursosActivos.isMimic() && currentTick % 40 == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                     if (!player.isAlive() || player.isCreative() || player.isSpectator()) continue;
                     ServerLevel sLvl = (ServerLevel) player.level();
@@ -4470,9 +4531,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                             Entity::isAlive
                     );
                     if (!nearbyMimics.isEmpty()) continue;
-                    if (ThreadLocalRandom.current().nextFloat() < 0.25f) {
-                        intentarSpawnearMimicSubterraneo(sLvl, player.blockPosition());
-                    }
+                    intentarSpawnearMimicSubterraneo(sLvl, player.blockPosition());
                 }
             }
 
@@ -5412,25 +5471,40 @@ public class Ruleta_Hardcore implements ModInitializer {
     private static void intentarSpawnearMimicSubterraneo(ServerLevel level, BlockPos center) {
         var rng = ThreadLocalRandom.current();
 
-        // 1. Intentar reemplazar un cofre natural sin abrir (con LootTable) cercano, heredando su loot exacto
-        for (int attempt = 0; attempt < 24; attempt++) {
-            int dx = rng.nextInt(-22, 23);
-            int dz = rng.nextInt(-22, 23);
-            if (dx * dx + dz * dz < 64) continue;
-            int dy = rng.nextInt(-10, 11);
-            BlockPos pos = center.offset(dx, dy, dz);
-            BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof ChestBlock) {
-                BlockEntity be = level.getBlockEntity(pos);
-                if (be instanceof ChestBlockEntity chest && chest.getLootTable() != null) {
+        int centerChunkX = center.getX() >> 4;
+        int centerChunkZ = center.getZ() >> 4;
+        for (int cx = centerChunkX - 2; cx <= centerChunkX + 2; cx++) {
+            for (int cz = centerChunkZ - 2; cz <= centerChunkZ + 2; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
+                    if (!(be instanceof ChestBlockEntity chest)) continue;
+                    if (chest.getLootTable() == null) continue;
+                    BlockPos pos = be.getBlockPos();
+                    double distSq = pos.distSqr(center);
+                    if (distSq < 49.0 || distSq > 1444.0) continue;
+                    if (level.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 7.0, false) != null) continue;
+                    BlockState state = level.getBlockState(pos);
+                    if (!(state.getBlock() instanceof ChestBlock)) continue;
+                    if (!state.hasProperty(ChestBlock.TYPE) || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) continue;
+
+                    GlobalPos key = GlobalPos.of(level.dimension(), pos.immutable());
+                    if (COFRES_MIMIC_EVALUADOS.contains(key)) continue;
+                    if (COFRES_MIMIC_EVALUADOS.size() >= MAX_COFRES_MIMIC_EVALUADOS) {
+                        COFRES_MIMIC_EVALUADOS.clear();
+                    }
+                    COFRES_MIMIC_EVALUADOS.add(key);
+                    if (rng.nextFloat() >= 0.28F) continue;
+
                     ResourceKey<LootTable> lootTable = chest.getLootTable();
                     long lootSeed = chest.getLootTableSeed();
                     Direction facing = state.hasProperty(ChestBlock.FACING) ? state.getValue(ChestBlock.FACING) : Direction.NORTH;
                     float yaw = facing.toYRot();
 
-                    // Limpiar lootTable antes de remover el bloque para evitar drops al reemplazarlo
                     chest.setLootTable(null);
-                    level.removeBlock(pos, false);
+                    chest.setLootTableSeed(0L);
+                    chest.clearContent();
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 
                     MimicEntity mimic = MIMIC.create(level, EntitySpawnReason.NATURAL);
                     if (mimic != null) {
@@ -5442,35 +5516,6 @@ public class Ruleta_Hardcore implements ModInitializer {
                         level.addFreshEntity(mimic);
                         return;
                     }
-                }
-            }
-        }
-
-        // 2. Si no hay cofre natural sin abrir cerca, spawnear camuflado en cuevas del Overworld (Y < 48)
-        if (!level.dimension().equals(Level.OVERWORLD) || center.getY() >= 48) {
-            return;
-        }
-        for (int attempt = 0; attempt < 16; attempt++) {
-            int dx = rng.nextInt(-24, 25);
-            int dz = rng.nextInt(-24, 25);
-            if (dx * dx + dz * dz < 100) continue;
-            int dy = rng.nextInt(-8, 9);
-            BlockPos pos = center.offset(dx, dy, dz);
-            if (pos.getY() >= 45 || pos.getY() <= level.getMinY() + 4) continue;
-
-            if (level.getBlockState(pos).isAir()
-                    && level.getBlockState(pos.above()).isAir()
-                    && level.getBlockState(pos.below()).isSolidRender()
-                    && level.getMaxLocalRawBrightness(pos) <= 7) {
-                MimicEntity mimic = MIMIC.create(level, EntitySpawnReason.NATURAL);
-                if (mimic != null) {
-                    float yaw = (rng.nextInt(4) * 90.0f);
-                    mimic.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0f);
-                    mimic.setYHeadRot(yaw);
-                    mimic.setYBodyRot(yaw);
-                    mimic.setPersistenceRequired();
-                    level.addFreshEntity(mimic);
-                    return;
                 }
             }
         }
@@ -7005,7 +7050,7 @@ public class Ruleta_Hardcore implements ModInitializer {
                 SoundEvents.SPIDER_AMBIENT, SoundSource.HOSTILE, 1.0f, 1.4f);
         MinecraftServer srv = level.getServer();
         if (srv != null) {
-            programarTarea(srv.getTickCount() + 50, () -> {
+            programarReversionBloque(srv.getTickCount() + 50, () -> {
                 if (level.isLoaded(targetPos) && level.getBlockState(targetPos).is(Blocks.COBWEB)) {
                     level.removeBlock(targetPos, false);
                     level.sendParticles(ParticleTypes.POOF,
@@ -7420,10 +7465,53 @@ public class Ruleta_Hardcore implements ModInitializer {
     }
 
     private static final List<RunnableTask> TAREAS_PROGRAMADAS = new ArrayList<>();
-    record RunnableTask(long tickEjecucion, Runnable accion) {}
+    record RunnableTask(long tickEjecucion, Runnable accion, boolean reversionBloque) {}
 
     public static void programarTarea(long tickEjecucion, Runnable accion) {
-        TAREAS_PROGRAMADAS.add(new RunnableTask(tickEjecucion, accion));
+        TAREAS_PROGRAMADAS.add(new RunnableTask(tickEjecucion, accion, false));
+    }
+
+    public static void programarReversionBloque(long tickEjecucion, Runnable accion) {
+        TAREAS_PROGRAMADAS.add(new RunnableTask(tickEjecucion, accion, true));
+    }
+
+    private static void limpiarTareasProgramadas() {
+        List<RunnableTask> pendientes = new ArrayList<>(TAREAS_PROGRAMADAS);
+        TAREAS_PROGRAMADAS.clear();
+        for (RunnableTask task : pendientes) {
+            if (task.reversionBloque()) {
+                task.accion().run();
+            }
+        }
+    }
+
+    private static void limpiarEstadosTemporalesRespawn(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        TICKS_EXPOSICION_NIEVE.remove(uuid);
+        TICKS_INSOLACION_DESIERTO.remove(uuid);
+        ULTIMA_EXPLOSION_MINERIA.remove(uuid);
+        TICKS_OSCURIDAD_PARANOIA.remove(uuid);
+        ULTIMA_PARANOIA_NOTIFICACION.remove(uuid);
+        TICKS_AVISO_RAYO.remove(uuid);
+        BLOQUEO_ESCUDO_BLEAZE.remove(uuid);
+        ULTIMO_AVISO_ESCUDO_BLEAZE.remove(uuid);
+        BLOQUEO_ELYTRA_CIELO_HOSTIL.remove(uuid);
+        HISTORIAL_COHETES_CIELO_HOSTIL.remove(uuid);
+        JUGADORES_SUELO_PREVIO.remove(uuid);
+        DESESTABILIZACION_HOGLIN_EXPIRY.remove(uuid);
+        RAPTOS_PHANTOM.remove(uuid);
+        ARRASTRES_PYKETE.remove(uuid);
+        BLOQUEO_SPRINT_SOMNIFERO.remove(uuid);
+        ULTIMA_BAJADA_CORDURA.remove(uuid);
+        ULTIMO_SONIDO_CORDURA.remove(uuid);
+        ULTIMA_ALUCINACION_CORDURA.remove(uuid);
+        ultimoAnguloCamaraRana.remove(uuid);
+        if (CursosActivos.isCordura()) {
+            CORDURA_JUGADOR.put(uuid, 100);
+        } else {
+            CORDURA_JUGADOR.remove(uuid);
+        }
+        sincronizarEstadoPeligrosJugador(player);
     }
 
     public static float calcularAnguloRuleta(NivelRuleta nivel) {
@@ -7521,6 +7609,7 @@ public class Ruleta_Hardcore implements ModInitializer {
             case "mimic" -> {
                 MimicEntity mimic = MIMIC.create(level, EntitySpawnReason.COMMAND);
                 if (mimic != null) {
+                    mimic.setSavedLootTable(mimic.resolverTablaLootCofrePorUbicacion(level, BlockPos.containing(pos)), ThreadLocalRandom.current().nextLong());
                     entity = mimic;
                     mobNombre = "§6§l📦 Mimic";
                 }
@@ -8008,11 +8097,18 @@ public class Ruleta_Hardcore implements ModInitializer {
 
     // --- GRITO PRIMAL (Nivel 2) ---
     public static void aplicarGritoPrimal(ServerPlayer sp, ServerLevel level) {
+        long now = level.getGameTime();
+        long last = ULTIMO_GRITO_PRIMAL_JUGADOR.getOrDefault(sp.getUUID(), -2000L);
+        if (now - last < 900L) {
+            return;
+        }
+        ULTIMO_GRITO_PRIMAL_JUGADOR.put(sp.getUUID(), now);
+
         sp.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 3));
         sp.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0));
+        level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ENDERMAN_SCREAM, SoundSource.MASTER, 1.3F, 0.55F);
         level.sendParticles(ParticleTypes.SONIC_BOOM, sp.getX(), sp.getY() + 1.2, sp.getZ(), 1, 0.0, 0.0, 0.0, 0.0);
         level.sendParticles(ParticleTypes.PORTAL, sp.getX(), sp.getY() + 1.0, sp.getZ(), 35, 0.4, 0.6, 0.4, 0.25);
-        sp.sendSystemMessage(Component.literal("§5§l🔊 ¡GRITO PRIMAL! §dEl alarido del Enderman te ha aturdido y dejado sordo por 30 segundos..."), true);
 
         ServerPlayNetworking.send(sp, new BloodMoonSyncPayload(
                 CursosActivos.isBloodMoonActive(),
@@ -8025,6 +8121,43 @@ public class Ruleta_Hardcore implements ModInitializer {
                 CursosActivos.isReyDeLoProfundo(),
                 600 // 30 segundos (600 ticks) de sordera total en el cliente
         ));
+    }
+
+    public static void sincronizarSombraParpadeanteJugador(ServerPlayer player, int targetEndermanId, boolean silencio) {
+        UUID uuid = player.getUUID();
+        int prevTarget = SOMBRA_TARGET_SYNC_JUGADOR.getOrDefault(uuid, -1);
+        boolean prevSilencio = SOMBRA_SILENCIO_SYNC_JUGADOR.getOrDefault(uuid, false);
+        if (prevTarget == targetEndermanId && prevSilencio == silencio) {
+            return;
+        }
+        if (targetEndermanId == -1 && !silencio) {
+            SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
+            SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
+        } else {
+            SOMBRA_TARGET_SYNC_JUGADOR.put(uuid, targetEndermanId);
+            SOMBRA_SILENCIO_SYNC_JUGADOR.put(uuid, silencio);
+        }
+        ServerPlayNetworking.send(player, new SombraParpadeanteSyncPayload(targetEndermanId, silencio));
+    }
+
+    public static void limpiarSorderaYSombraJugador(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        ULTIMO_GRITO_PRIMAL_JUGADOR.remove(uuid);
+        SOMBRA_TARGET_SYNC_JUGADOR.remove(uuid);
+        SOMBRA_SILENCIO_SYNC_JUGADOR.remove(uuid);
+        ULTIMO_PULSO_SOMBRA_JUGADOR.remove(uuid);
+        ServerPlayNetworking.send(player, new BloodMoonSyncPayload(
+                CursosActivos.isBloodMoonActive(),
+                CursosActivos.isEclipseActive(),
+                CursosActivos.isContaminacion() && !MomentoOguhServerManager.isPausandoContaminacion(),
+                CursosActivos.isCuevasTenebrosas(),
+                CursosActivos.isMaresAcidos(),
+                CursosActivos.isGritoPrimal(),
+                CursosActivos.isSombraParpadeante(),
+                CursosActivos.isReyDeLoProfundo(),
+                -1
+        ));
+        ServerPlayNetworking.send(player, new SombraParpadeanteSyncPayload(-1, false));
     }
 
     // --- COMO PEDRO (Nivel 3) ---
@@ -8181,7 +8314,7 @@ public class Ruleta_Hardcore implements ModInitializer {
         MinecraftServer srv = level.getServer();
         if (srv != null && !bloquesOriginales.isEmpty()) {
             // Restaurar los bloques circundantes tras 8 segundos (160 ticks)
-            programarTarea(srv.getTickCount() + 160, () -> {
+            programarReversionBloque(srv.getTickCount() + 160, () -> {
                 for (var entry : bloquesOriginales.entrySet()) {
                     BlockPos pos = entry.getKey();
                     if (level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.MAGMA_BLOCK)) {
@@ -8375,49 +8508,95 @@ public class Ruleta_Hardcore implements ModInitializer {
     }
 
     public static void procesarSombraParpadeanteJugador(ServerPlayer player, ServerLevel level, long currentTick) {
+        if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
+            sincronizarSombraParpadeanteJugador(player, -1, false);
+            return;
+        }
         List<Enderman> nearby = level.getEntitiesOfClass(
                 Enderman.class,
                 player.getBoundingBox().inflate(28.0),
                 Entity::isAlive
         );
-        if (nearby.isEmpty()) return;
+        if (nearby.isEmpty()) {
+            sincronizarSombraParpadeanteJugador(player, -1, false);
+            return;
+        }
 
         Vec3 playerLook = player.getLookAngle().normalize();
         Vec3 playerEye = player.getEyePosition();
+        boolean llevaCalabaza = player.getItemBySlot(EquipmentSlot.HEAD).is(Items.CARVED_PUMPKIN);
+        boolean enCombateConEnderman = false;
+        boolean silencioCombate = false;
+        Enderman mejorPasivo = null;
+        double mejorPasivoDistSq = 144.0001;
+        double mejorPasivoDotEyes = -1.0;
 
         for (Enderman enderman : nearby) {
             if (!CursosActivos.isSombraParpadeante() && !enderman.entityTags().contains("sombra_parpadeante")) continue;
             double distSq = enderman.distanceToSqr(player);
 
-            // 1. Si el jugador intenta mirar al Enderman, éste se teletransporta instantáneamente a su espalda exacta
-            Vec3 toEnderman = new Vec3(
-                    enderman.getX() - playerEye.x,
-                    (enderman.getY() + enderman.getBbHeight() * 0.65) - playerEye.y,
-                    enderman.getZ() - playerEye.z
-            );
-            double dist = toEnderman.length();
-            if (dist > 1.2 && dist <= 28.0) {
-                double dot = playerLook.dot(toEnderman.scale(1.0 / dist));
-                if (dot > 0.94 && player.hasLineOfSight(enderman)) {
-                    long lastBlink = ULTIMO_PARPADEO_SOMBRA.getOrDefault(enderman.getUUID(), -100L);
-                    if (currentTick - lastBlink >= 25L) {
-                        ULTIMO_PARPADEO_SOMBRA.put(enderman.getUUID(), currentTick);
-                        teletransportarEndermanAEspalda(enderman, player, level);
+            if (enderman.getTarget() == player) {
+                enCombateConEnderman = true;
+                if (distSq <= 144.0) {
+                    silencioCombate = true;
+                }
+                Vec3 toEnderman = new Vec3(
+                        enderman.getX() - playerEye.x,
+                        (enderman.getY() + enderman.getBbHeight() * 0.65) - playerEye.y,
+                        enderman.getZ() - playerEye.z
+                );
+                double dist = toEnderman.length();
+                if (dist > 1.2 && dist <= 28.0) {
+                    double dot = playerLook.dot(toEnderman.scale(1.0 / dist));
+                    if (dot > 0.94 && player.hasLineOfSight(enderman)) {
+                        long lastBlink = ULTIMO_PARPADEO_SOMBRA.getOrDefault(enderman.getUUID(), -100L);
+                        if (currentTick - lastBlink >= 25L) {
+                            ULTIMO_PARPADEO_SOMBRA.put(enderman.getUUID(), currentTick);
+                            teletransportarEndermanAEspalda(enderman, player, level);
+                        }
+                    }
+                }
+            } else if (!llevaCalabaza && enderman.getTarget() == null && !enderman.isCreepy()) {
+                if (distSq <= 144.0 && enderman.hasLineOfSight(player)) {
+                    Vec3 toEyes = enderman.getEyePosition().subtract(playerEye);
+                    double eyeDist = toEyes.length();
+                    double dotEyes = eyeDist > 0.01 ? playerLook.dot(toEyes.scale(1.0 / eyeDist)) : -1.0;
+                    Vec3 lookEnd = playerEye.add(player.getLookAngle().scale(13.5));
+                    AABB headBox = AABB.ofSize(enderman.getEyePosition(), 0.62, 0.58, 0.62);
+                    boolean mirandoOjos = headBox.clip(playerEye, lookEnd).isPresent() && enderman.hasLineOfSight(player);
+                    if (mirandoOjos) {
+                        enderman.setTarget(player);
+                        enCombateConEnderman = true;
+                        silencioCombate = true;
+                    } else if (distSq < mejorPasivoDistSq) {
+                        mejorPasivoDistSq = distSq;
+                        mejorPasivo = enderman;
+                        mejorPasivoDotEyes = dotEyes;
                     }
                 }
             }
+        }
 
-            // 2. Mientras te ataca en un radio de 12 bloques, si intentas mirar al suelo fuerza tu vista hacia sus ojos
-            if (distSq <= 144.0 && (enderman.getTarget() == player || enderman.isCreepy())) {
-                if (player.getXRot() > 24.0f) {
-                    player.lookAt(EntityAnchorArgument.Anchor.EYES, enderman, EntityAnchorArgument.Anchor.EYES);
-                    level.sendParticles(ParticleTypes.WITCH, player.getX(), player.getEyeY(), player.getZ(), 8, 0.25, 0.25, 0.25, 0.05);
-                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE, 0.9f, 0.6f);
-                    player.sendSystemMessage(Component.literal("§5👁 ¡El pulso psíquico de la Sombra fuerza tu mirada hacia sus ojos!"), true);
-                }
+        if (enCombateConEnderman) {
+            mejorPasivo = null;
+        }
+
+        if (mejorPasivo != null) {
+            mejorPasivo.getLookControl().setLookAt(player, 30.0F, 30.0F);
+            mejorPasivo.getNavigation().stop();
+            long lastPulse = ULTIMO_PULSO_SOMBRA_JUGADOR.getOrDefault(player.getUUID(), -100L);
+            if (currentTick - lastPulse >= 40L) {
+                ULTIMO_PULSO_SOMBRA_JUGADOR.put(player.getUUID(), currentTick);
+                float align = (float) Math.clamp((mejorPasivoDotEyes + 1.0) * 0.5, 0.0, 1.0);
+                float pitch = 0.85F + 0.30F * align;
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.WARDEN_HEARTBEAT, SoundSource.AMBIENT, 0.55F, pitch);
+                level.sendParticles(ParticleTypes.WITCH, player.getX(), player.getEyeY(), player.getZ(), 5, 0.22, 0.22, 0.22, 0.03);
             }
         }
+
+        int targetId = mejorPasivo != null ? mejorPasivo.getId() : -1;
+        sincronizarSombraParpadeanteJugador(player, targetId, silencioCombate);
     }
 
     public static void configurarSombraParpadeante(Enderman enderman) {
@@ -9496,6 +9675,11 @@ public class Ruleta_Hardcore implements ModInitializer {
         ARRASTRES_PYKETE.clear();
         ULTIMO_GRITO_ENDERMAN.clear();
         ULTIMO_PARPADEO_SOMBRA.clear();
+        ULTIMO_GRITO_PRIMAL_JUGADOR.clear();
+        SOMBRA_TARGET_SYNC_JUGADOR.clear();
+        SOMBRA_SILENCIO_SYNC_JUGADOR.clear();
+        ULTIMO_PULSO_SOMBRA_JUGADOR.clear();
+        COFRES_MIMIC_EVALUADOS.clear();
         CORDURA_JUGADOR.clear();
         ULTIMA_BAJADA_CORDURA.clear();
         ULTIMO_SONIDO_CORDURA.clear();

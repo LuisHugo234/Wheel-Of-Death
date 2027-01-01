@@ -77,7 +77,7 @@ public abstract class SmallFireballMixin {
             }
             if (!firePositions.isEmpty() && serverLevel.getServer() != null) {
                 long clearTick = serverLevel.getServer().getTickCount() + 70L;
-                Ruleta_Hardcore.programarTarea(clearTick, () -> {
+                Ruleta_Hardcore.programarReversionBloque(clearTick, () -> {
                     for (BlockPos fp : firePositions) {
                         if (serverLevel.isLoaded(fp) && serverLevel.getBlockState(fp).is(Blocks.FIRE)) {
                             serverLevel.setBlock(fp, Blocks.AIR.defaultBlockState(), 3);
@@ -142,7 +142,7 @@ public abstract class SmallFireballMixin {
 
         if (!savedBlocks.isEmpty() && serverLevel.getServer() != null) {
             long revertTick = serverLevel.getServer().getTickCount() + 160L;
-            Ruleta_Hardcore.programarTarea(revertTick, () -> {
+            Ruleta_Hardcore.programarReversionBloque(revertTick, () -> {
                 for (SavedBlock sb : savedBlocks) {
                     if (serverLevel.isLoaded(sb.pos())) {
                         BlockState nowState = serverLevel.getBlockState(sb.pos());

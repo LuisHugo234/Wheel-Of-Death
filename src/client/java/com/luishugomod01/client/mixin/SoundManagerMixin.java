@@ -37,9 +37,17 @@ public abstract class SoundManagerMixin {
                 || id.equals(SoundEvents.WARDEN_SONIC_CHARGE.location());
     }
 
+    private static boolean esCanalSilenciadoPorSordera(SoundInstance sound) {
+        if (sound == null) {
+            return false;
+        }
+        SoundSource src = sound.getSource();
+        return src != SoundSource.UI && src != SoundSource.MASTER;
+    }
+
     @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearSonidosSorderaYSombra(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-        if (BloodMoonClientState.isPlayerDeafened()) {
+        if (BloodMoonClientState.isPlayerDeafened() && esCanalSilenciadoPorSordera(sound)) {
             cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
             return;
         }
@@ -62,7 +70,7 @@ public abstract class SoundManagerMixin {
 
     @Inject(method = "playDelayed(Lnet/minecraft/client/resources/sounds/SoundInstance;I)V", at = @At("HEAD"), cancellable = true)
     private void ruleta$bloquearSonidosDiferidosSorderaYSombra(SoundInstance sound, int delay, CallbackInfo ci) {
-        if (BloodMoonClientState.isPlayerDeafened()) {
+        if (BloodMoonClientState.isPlayerDeafened() && esCanalSilenciadoPorSordera(sound)) {
             ci.cancel();
             return;
         }

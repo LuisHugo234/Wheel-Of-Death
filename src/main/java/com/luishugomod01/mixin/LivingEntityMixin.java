@@ -314,16 +314,21 @@ public abstract class LivingEntityMixin {
         if (CursosActivos.isElVerdugo() && cir.getReturnValueZ()
                 && damageSource.getEntity() instanceof PiglinBrute brute && brute.entityTags().contains("piglin_verdugo")
                 && self instanceof ServerPlayer sp) {
-            ItemStack held = sp.getMainHandItem();
-            if (!held.isEmpty()) {
-                level.sendParticles(ParticleTypes.CRIT, sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.3, 0.4, 0.3, 0.15);
-                level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.2f, 0.8f);
-                level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.PIGLIN_BRUTE_ANGRY, SoundSource.HOSTILE, 1.2f, 0.9f);
-                ItemEntity dropped = new ItemEntity(level, sp.getX(), sp.getY() + 0.5, sp.getZ(), held.copy());
-                dropped.setDefaultPickUpDelay();
-                level.addFreshEntity(dropped);
-                sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-                sp.getCooldowns().addCooldown(held, 60);
+            boolean esCriticoVerdugo = (!brute.onGround() && brute.fallDistance > 0.0F)
+                    || ThreadLocalRandom.current().nextFloat() < 0.28F;
+            if (esCriticoVerdugo) {
+                ItemStack held = sp.getMainHandItem();
+                if (!held.isEmpty()) {
+                    level.sendParticles(ParticleTypes.CRIT, sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.3, 0.4, 0.3, 0.15);
+                    level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.2f, 0.9f);
+                    level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.2f, 0.8f);
+                    level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.PIGLIN_BRUTE_ANGRY, SoundSource.HOSTILE, 1.2f, 0.9f);
+                    ItemEntity dropped = new ItemEntity(level, sp.getX(), sp.getY() + 0.5, sp.getZ(), held.copy());
+                    dropped.setDefaultPickUpDelay();
+                    level.addFreshEntity(dropped);
+                    sp.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                    sp.getCooldowns().addCooldown(held, 60);
+                }
             }
         }
 
@@ -479,7 +484,8 @@ public abstract class LivingEntityMixin {
                 }
             }
             // Berserker (Nivel 5): Vindicador rompe el escudo por 10 segundos y aplica Lentitud III por 2 segundos debido al impacto cinético
-            if (CursosActivos.isBerserker() && damageSource.getEntity() instanceof Vindicator) {
+            if (CursosActivos.isBerserker() && damageSource.getEntity() instanceof Vindicator vindicator
+                    && vindicator.entityTags().contains("berserker_equipado")) {
                 ItemStack blockingStack = sp.getItemBlockingWith();
                 if (blockingStack == null || blockingStack.isEmpty()) {
                     blockingStack = new ItemStack(Items.SHIELD);
@@ -857,7 +863,8 @@ public abstract class LivingEntityMixin {
 
     @Inject(method = "getDamageAfterArmorAbsorb", at = @At("RETURN"), cancellable = true)
     private void ruleta$berserkerIgnorarMitadArmadura(DamageSource damageSource, float damage, CallbackInfoReturnable<Float> cir) {
-        if (CursosActivos.isBerserker() && damageSource.getEntity() instanceof Vindicator) {
+        if (CursosActivos.isBerserker() && damageSource.getEntity() instanceof Vindicator vindicator
+                && vindicator.entityTags().contains("berserker_equipado")) {
             float postArmor = cir.getReturnValueF();
             if (postArmor < damage) {
                 cir.setReturnValue((damage + postArmor) * 0.5f);

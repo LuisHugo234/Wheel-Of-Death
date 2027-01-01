@@ -347,10 +347,15 @@ public class MimicEntity extends Monster {
                 : resolverTablaLootCofrePorUbicacion(level, this.blockPosition());
 
         LootTable table = level.getServer().reloadableRegistries().getLootTable(lootKey);
+        Player killer = damageSource.getEntity() instanceof Player p
+                ? p
+                : this.getLastHurtByPlayer();
         LootParams.Builder paramsBuilder = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, this.position());
-        if (damageSource.getEntity() instanceof Player killer) {
+        if (killer != null) {
             paramsBuilder.withLuck(killer.getLuck()).withParameter(LootContextParams.THIS_ENTITY, killer);
+        } else {
+            paramsBuilder.withParameter(LootContextParams.THIS_ENTITY, this);
         }
         LootParams params = paramsBuilder.create(LootContextParamSets.CHEST);
 
@@ -358,7 +363,7 @@ public class MimicEntity extends Monster {
                 ? table.getRandomItems(params, this.savedLootTableSeed)
                 : table.getRandomItems(params);
 
-        if (items.isEmpty() && !lootKey.equals(BuiltInLootTables.SIMPLE_DUNGEON)) {
+        if (items.isEmpty()) {
             LootTable fallback = level.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.SIMPLE_DUNGEON);
             items = fallback.getRandomItems(params);
         }
@@ -370,7 +375,7 @@ public class MimicEntity extends Monster {
         }
     }
 
-    private ResourceKey<LootTable> resolverTablaLootCofrePorUbicacion(ServerLevel level, BlockPos pos) {
+    public ResourceKey<LootTable> resolverTablaLootCofrePorUbicacion(ServerLevel level, BlockPos pos) {
         // 1. Si está dentro de una estructura vanilla, usar exactamente el loot de cofre de esa estructura
         Registry<Structure> structureRegistry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         Map<Structure, ?> structuresAt = level.structureManager().getAllStructuresAt(pos);
@@ -429,7 +434,23 @@ public class MimicEntity extends Monster {
                 return BuiltInLootTables.TRIAL_CHAMBERS_REWARD;
             }
             if (path.contains("village")) {
-                return BuiltInLootTables.VILLAGE_TOOLSMITH;
+                Optional<ResourceKey<Biome>> vBiome = level.getBiome(pos).unwrapKey();
+                if (vBiome.isPresent()) {
+                    String b = vBiome.get().identifier().getPath();
+                    if (b.contains("desert")) {
+                        return BuiltInLootTables.VILLAGE_DESERT_HOUSE;
+                    }
+                    if (b.contains("savanna")) {
+                        return BuiltInLootTables.VILLAGE_SAVANNA_HOUSE;
+                    }
+                    if (b.contains("snow") || b.contains("ice") || b.contains("frozen")) {
+                        return BuiltInLootTables.VILLAGE_SNOWY_HOUSE;
+                    }
+                    if (b.contains("taiga")) {
+                        return BuiltInLootTables.VILLAGE_TAIGA_HOUSE;
+                    }
+                }
+                return this.random.nextBoolean() ? BuiltInLootTables.VILLAGE_TOOLSMITH : BuiltInLootTables.VILLAGE_PLAINS_HOUSE;
             }
         }
 
