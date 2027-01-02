@@ -155,92 +155,112 @@ public final class PremiosLugoManager {
         switch (idx) {
             case 0 -> {
                 items.add(new ItemStack(Ruleta_Hardcore.CORAZON_ROJO, 1));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
+                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
                 return new LotePremio("Latido Extra", items);
             }
             case 1 -> {
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 4));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
                 return new LotePremio("Trío Inmortal", items);
             }
             case 2 -> {
-                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
+                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 3));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 16));
+                items.add(new ItemStack(Items.GOLDEN_CARROT, 32));
                 return new LotePremio("Bendición Dorada", items);
             }
             case 3 -> {
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
-                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+                items.add(pocion(Items.POTION, Potions.STRONG_TURTLE_MASTER));
+                items.add(pocion(Items.POTION, Potions.STRONG_TURTLE_MASTER));
                 return new LotePremio("Doble Seguro", items);
             }
             case 4 -> {
-                items.add(new ItemStack(Items.NETHERITE_INGOT, 1));
-                items.add(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1));
-                items.add(new ItemStack(Items.DIAMOND, 6));
+                items.add(new ItemStack(Items.NETHERITE_INGOT, 2));
+                items.add(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 2));
+                items.add(new ItemStack(Items.DIAMOND, 12));
                 return new LotePremio("Forja de Netherite", items);
             }
             case 5 -> {
                 ItemStack elytra = new ItemStack(Items.ELYTRA, 1);
                 elytra.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
+                elytra.enchant(ench.getOrThrow(Enchantments.MENDING), 1);
                 items.add(elytra);
-                items.add(cohetes(32, 3));
+                items.add(cohetes(64, 3));
+                items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
+                items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
                 return new LotePremio("Alas del Cielo", items);
             }
             case 6 -> {
                 items.add(new ItemStack(Items.HEAVY_CORE, 1));
-                items.add(new ItemStack(Items.BREEZE_ROD, 4));
+                items.add(new ItemStack(Items.BREEZE_ROD, 8));
+                items.add(libro(ench, Enchantments.DENSITY, 4));
+                items.add(libro(ench, Enchantments.UNBREAKING, 3));
                 return new LotePremio("Reliquia de la Maza", items);
             }
             case 7 -> {
-                items.add(new ItemStack(Items.NETHER_STAR, 1));
-                items.add(new ItemStack(Items.IRON_BLOCK, 16));
+                items.add(new ItemStack(Items.BEACON, 1));
+                items.add(new ItemStack(Items.IRON_BLOCK, 20));
+                items.add(new ItemStack(Items.GOLD_BLOCK, 4));
                 return new LotePremio("Corazón de Faro", items);
             }
             case 8 -> {
-                items.add(libro(ench, Enchantments.MENDING, 1));
                 items.add(libro(ench, Enchantments.PROTECTION, 4));
+                items.add(libro(ench, Enchantments.PROTECTION, 4));
+                items.add(libro(ench, Enchantments.MENDING, 1));
                 items.add(libro(ench, Enchantments.UNBREAKING, 3));
+                items.add(libro(ench, Enchantments.FEATHER_FALLING, 4));
                 return new LotePremio("Grimorio Defensivo", items);
             }
             case 9 -> {
                 items.add(libro(ench, Enchantments.SHARPNESS, 5));
                 items.add(libro(ench, Enchantments.LOOTING, 3));
+                items.add(libro(ench, Enchantments.MENDING, 1));
+                items.add(libro(ench, Enchantments.FIRE_ASPECT, 2));
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 return new LotePremio("Grimorio de Guerra", items);
             }
             case 10 -> {
-                items.add(libro(ench, Enchantments.FORTUNE, 3));
                 items.add(libro(ench, Enchantments.EFFICIENCY, 5));
+                items.add(libro(ench, Enchantments.FORTUNE, 3));
+                items.add(libro(ench, Enchantments.SILK_TOUCH, 1));
                 items.add(libro(ench, Enchantments.MENDING, 1));
-                items.add(new ItemStack(Items.DIAMOND, 12));
+                items.add(new ItemStack(Items.DIAMOND_BLOCK, 2));
                 return new LotePremio("Grimorio Minero", items);
             }
             case 11 -> {
                 ItemStack trident = new ItemStack(Items.TRIDENT, 1);
                 trident.enchant(ench.getOrThrow(Enchantments.LOYALTY), 3);
                 trident.enchant(ench.getOrThrow(Enchantments.CHANNELING), 1);
+                trident.enchant(ench.getOrThrow(Enchantments.IMPALING), 5);
                 trident.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
+                trident.enchant(ench.getOrThrow(Enchantments.MENDING), 1);
                 items.add(trident);
                 return new LotePremio("Tridente de Tormenta", items);
             }
             case 12 -> {
-                items.add(new ItemStack(Items.SHULKER_SHELL, 4));
-                items.add(new ItemStack(Items.CHEST, 2));
-                items.add(new ItemStack(Items.ENDER_CHEST, 1));
-                items.add(new ItemStack(Items.ENDER_PEARL, 16));
-                return new LotePremio("Logística Suprema", items);
+                items.add(new ItemStack(Ruleta_Hardcore.CORAZON_DORADO, 1));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
+                return new LotePremio("Ritual de Resurrección", items);
             }
             case 13 -> {
-                items.add(new ItemStack(Items.DIAMOND_BLOCK, 4));
-                items.add(new ItemStack(Items.GOLD_BLOCK, 3));
-                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 32));
+                items.add(new ItemStack(Items.DIAMOND_BLOCK, 6));
+                items.add(new ItemStack(Items.GOLD_BLOCK, 4));
+                items.add(new ItemStack(Items.NETHERITE_INGOT, 1));
+                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 64));
                 return new LotePremio("Bóveda Real", items);
             }
             default -> {
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
-                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 6));
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
@@ -256,93 +276,112 @@ public final class PremiosLugoManager {
         switch (idx) {
             case 0 -> {
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 5));
+                items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 8));
                 return new LotePremio("Salvavidas", items);
             }
             case 1 -> {
                 items.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
-                items.add(new ItemStack(Items.GOLDEN_CARROT, 16));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 8));
+                items.add(new ItemStack(Items.GOLDEN_CARROT, 32));
                 return new LotePremio("Fruta Encantada", items);
             }
             case 2 -> {
-                items.add(new ItemStack(Items.NETHERITE_SCRAP, 3));
+                items.add(new ItemStack(Items.NETHERITE_INGOT, 1));
                 items.add(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1));
+                items.add(new ItemStack(Items.DIAMOND, 4));
                 return new LotePremio("Chatarra Ancestral", items);
             }
             case 3 -> {
                 items.add(libro(ench, Enchantments.MENDING, 1));
-                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 32));
+                items.add(libro(ench, Enchantments.MENDING, 1));
+                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 48));
+                items.add(new ItemStack(Items.LAPIS_LAZULI, 16));
                 return new LotePremio("Reparación y Magia", items);
             }
             case 4 -> {
-                items.add(new ItemStack(Items.SHULKER_SHELL, 2));
-                items.add(new ItemStack(Items.CHEST, 1));
-                items.add(cohetes(24, 1));
-                items.add(new ItemStack(Items.ENDER_PEARL, 8));
-                return new LotePremio("Transporte del End", items);
+                items.add(new ItemStack(Ruleta_Hardcore.CRISTAL_ENERGIA, 1));
+                items.add(new ItemStack(Ruleta_Hardcore.NUCLEO_SLIME, 1));
+                items.add(new ItemStack(Ruleta_Hardcore.COLMILLO_HOGLIN, 1));
+                items.add(new ItemStack(Ruleta_Hardcore.ESENCIA_ENDERMITE, 1));
+                return new LotePremio("Esencia de la Ruleta", items);
             }
             case 5 -> {
                 items.add(libro(ench, Enchantments.PROTECTION, 4));
+                items.add(libro(ench, Enchantments.PROTECTION, 4));
                 items.add(libro(ench, Enchantments.FEATHER_FALLING, 4));
-                items.add(new ItemStack(Items.DIAMOND, 8));
+                items.add(new ItemStack(Items.DIAMOND, 12));
                 return new LotePremio("Escudo Encantado", items);
             }
             case 6 -> {
                 items.add(libro(ench, Enchantments.EFFICIENCY, 5));
                 items.add(libro(ench, Enchantments.FORTUNE, 3));
+                items.add(libro(ench, Enchantments.UNBREAKING, 3));
+                items.add(new ItemStack(Items.DIAMOND, 10));
                 return new LotePremio("Riqueza Minera", items);
             }
             case 7 -> {
-                items.add(libro(ench, Enchantments.SHARPNESS, 4));
+                items.add(libro(ench, Enchantments.SHARPNESS, 5));
                 items.add(libro(ench, Enchantments.UNBREAKING, 3));
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 return new LotePremio("Filo y Respaldo", items);
             }
             case 8 -> {
                 ItemStack bow = new ItemStack(Items.BOW, 1);
-                bow.enchant(ench.getOrThrow(Enchantments.POWER), 4);
+                bow.enchant(ench.getOrThrow(Enchantments.POWER), 5);
                 bow.enchant(ench.getOrThrow(Enchantments.INFINITY), 1);
                 bow.enchant(ench.getOrThrow(Enchantments.FLAME), 1);
+                bow.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
                 items.add(bow);
                 items.add(new ItemStack(Items.ARROW, 16));
+                items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
                 return new LotePremio("Arco del Vigía", items);
             }
             case 9 -> {
-                items.add(new ItemStack(Items.DIAMOND_BLOCK, 2));
-                items.add(new ItemStack(Items.GOLD_INGOT, 24));
+                items.add(new ItemStack(Items.DIAMOND_BLOCK, 3));
+                items.add(new ItemStack(Items.GOLD_BLOCK, 3));
+                items.add(new ItemStack(Items.EMERALD, 16));
                 return new LotePremio("Cofre de Diamantes", items);
             }
             case 10 -> {
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 8));
                 items.add(pocion(Items.POTION, Potions.STRONG_STRENGTH));
                 items.add(pocion(Items.POTION, Potions.STRONG_STRENGTH));
                 items.add(pocion(Items.POTION, Potions.STRONG_SWIFTNESS));
                 items.add(pocion(Items.POTION, Potions.STRONG_SWIFTNESS));
                 items.add(pocion(Items.POTION, Potions.STRONG_REGENERATION));
                 items.add(pocion(Items.POTION, Potions.STRONG_REGENERATION));
+                items.add(pocion(Items.POTION, Potions.TURTLE_MASTER));
+                items.add(pocion(Items.POTION, Potions.TURTLE_MASTER));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 4));
                 return new LotePremio("Alquimia de Combate", items);
             }
             case 11 -> {
-                items.add(new ItemStack(Items.ECHO_SHARD, 4));
+                items.add(new ItemStack(Ruleta_Hardcore.CRISTAL_ENERGIA, 1));
                 items.add(new ItemStack(Items.RECOVERY_COMPASS, 1));
                 items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
                 items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 4));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 8));
                 return new LotePremio("Explorador Profundo", items);
             }
             case 12 -> {
-                items.add(libro(ench, Enchantments.UNBREAKING, 3));
-                items.add(libro(ench, Enchantments.UNBREAKING, 3));
-                items.add(libro(ench, Enchantments.SILK_TOUCH, 1));
+                ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE, 1);
+                pickaxe.enchant(ench.getOrThrow(Enchantments.EFFICIENCY), 5);
+                pickaxe.enchant(ench.getOrThrow(Enchantments.SILK_TOUCH), 1);
+                pickaxe.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
+                items.add(pickaxe);
                 items.add(new ItemStack(Items.ANVIL, 1));
+                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 16));
                 return new LotePremio("Taller del Herrero", items);
             }
             default -> {
-                items.add(new ItemStack(Items.SHULKER_SHELL, 2));
-                items.add(new ItemStack(Items.SLIME_BALL, 16));
-                items.add(new ItemStack(Items.DIAMOND, 10));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
-                return new LotePremio("Reserva de Shulker", items);
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 8));
+                items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
+                items.add(pocion(Items.POTION, Potions.LONG_NIGHT_VISION));
+                items.add(pocion(Items.POTION, Potions.LONG_NIGHT_VISION));
+                return new LotePremio("Mente Blindada", items);
             }
         }
     }
@@ -351,31 +390,37 @@ public final class PremiosLugoManager {
         List<ItemStack> items = new ArrayList<>();
         switch (idx) {
             case 0 -> {
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
-                items.add(new ItemStack(Items.GOLDEN_CARROT, 24));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 10));
+                items.add(new ItemStack(Items.GOLDEN_CARROT, 32));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 2));
                 return new LotePremio("Reserva Dorada", items);
             }
             case 1 -> {
-                items.add(new ItemStack(Items.DIAMOND, 10));
-                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 20));
+                items.add(new ItemStack(Items.DIAMOND, 18));
+                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 32));
+                items.add(new ItemStack(Items.EMERALD, 16));
                 return new LotePremio("Bolsa de Gemas", items);
             }
             case 2 -> {
                 items.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
                 return new LotePremio("Golpe de Suerte", items);
             }
             case 3 -> {
-                items.add(libro(ench, Enchantments.EFFICIENCY, 4));
+                items.add(libro(ench, Enchantments.EFFICIENCY, 5));
                 items.add(libro(ench, Enchantments.UNBREAKING, 3));
+                items.add(new ItemStack(Items.DIAMOND, 6));
                 return new LotePremio("Herramienta Eficiente", items);
             }
             case 4 -> {
-                items.add(libro(ench, Enchantments.PROTECTION, 3));
+                items.add(libro(ench, Enchantments.PROTECTION, 4));
                 items.add(libro(ench, Enchantments.FEATHER_FALLING, 4));
+                items.add(libro(ench, Enchantments.DEPTH_STRIDER, 3));
                 return new LotePremio("Botas Seguras", items);
             }
             case 5 -> {
-                items.add(new ItemStack(Items.NETHERITE_SCRAP, 2));
+                items.add(new ItemStack(Items.NETHERITE_SCRAP, 3));
+                items.add(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1));
                 items.add(pocion(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
                 items.add(pocion(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
                 return new LotePremio("Expedición Nether", items);
@@ -384,53 +429,63 @@ public final class PremiosLugoManager {
                 items.add(new ItemStack(Items.ENDER_PEARL, 16));
                 items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
                 items.add(pocion(Items.POTION, Potions.LONG_SLOW_FALLING));
-                items.add(cohetes(24, 1));
+                items.add(cohetes(48, 3));
                 return new LotePremio("Escape Aéreo", items);
             }
             case 7 -> {
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
                 items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
-                items.add(pocion(Items.POTION, Potions.LONG_REGENERATION));
-                items.add(pocion(Items.POTION, Potions.LONG_REGENERATION));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
+                items.add(pocion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+                items.add(pocion(Items.POTION, Potions.STRONG_REGENERATION));
+                items.add(pocion(Items.POTION, Potions.STRONG_REGENERATION));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 3));
                 return new LotePremio("Primeros Auxilios", items);
             }
             case 8 -> {
-                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 48));
-                items.add(new ItemStack(Items.LAPIS_LAZULI, 24));
-                items.add(new ItemStack(Items.BOOKSHELF, 4));
+                items.add(new ItemStack(Items.EXPERIENCE_BOTTLE, 64));
+                items.add(new ItemStack(Items.LAPIS_LAZULI, 32));
+                items.add(libro(ench, Enchantments.MENDING, 1));
                 return new LotePremio("Fuente de XP", items);
             }
             case 9 -> {
                 items.add(libro(ench, Enchantments.SILK_TOUCH, 1));
-                items.add(new ItemStack(Items.DIAMOND, 6));
+                items.add(libro(ench, Enchantments.FORTUNE, 3));
+                items.add(new ItemStack(Items.DIAMOND, 8));
                 return new LotePremio("Toque Preciso", items);
             }
             case 10 -> {
-                items.add(new ItemStack(Items.GOLD_INGOT, 24));
-                items.add(new ItemStack(Items.IRON_INGOT, 32));
-                items.add(new ItemStack(Items.EMERALD, 20));
+                items.add(new ItemStack(Items.GOLD_BLOCK, 4));
+                items.add(new ItemStack(Items.IRON_BLOCK, 4));
+                items.add(new ItemStack(Items.EMERALD, 32));
                 return new LotePremio("Lingotes y Comercio", items);
             }
             case 11 -> {
-                items.add(libro(ench, Enchantments.POWER, 4));
+                ItemStack crossbow = new ItemStack(Items.CROSSBOW, 1);
+                crossbow.enchant(ench.getOrThrow(Enchantments.MULTISHOT), 1);
+                crossbow.enchant(ench.getOrThrow(Enchantments.QUICK_CHARGE), 3);
+                crossbow.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
+                items.add(crossbow);
                 items.add(new ItemStack(Items.ARROW, 32));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 4));
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 6));
                 return new LotePremio("Tirador Rápido", items);
             }
             case 12 -> {
                 items.add(new ItemStack(Items.ENDER_CHEST, 1));
-                items.add(new ItemStack(Items.CHORUS_FRUIT, 12));
-                items.add(new ItemStack(Items.ENDER_PEARL, 8));
+                items.add(new ItemStack(Items.CHORUS_FRUIT, 16));
+                items.add(new ItemStack(Items.ENDER_PEARL, 16));
+                items.add(new ItemStack(Ruleta_Hardcore.CRISTAL_ENERGIA, 1));
                 return new LotePremio("Kit del End", items);
             }
             default -> {
-                items.add(new ItemStack(Items.COOKED_BEEF, 32));
-                items.add(new ItemStack(Items.GOLDEN_APPLE, 5));
                 ItemStack shield = new ItemStack(Items.SHIELD, 1);
                 shield.enchant(ench.getOrThrow(Enchantments.UNBREAKING), 3);
+                shield.enchant(ench.getOrThrow(Enchantments.MENDING), 1);
                 items.add(shield);
+                items.add(new ItemStack(Items.GOLDEN_APPLE, 8));
+                items.add(new ItemStack(Items.COOKED_BEEF, 32));
+                items.add(new ItemStack(Ruleta_Hardcore.PASTILLA_CORDURA, 3));
                 return new LotePremio("Ración de Batalla", items);
             }
         }
