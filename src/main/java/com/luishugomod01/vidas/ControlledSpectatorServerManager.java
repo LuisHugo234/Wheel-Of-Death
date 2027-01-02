@@ -11,8 +11,10 @@ import com.luishugomod01.oguh.caliz.CalizSangreManager;
 import com.luishugomod01.ruleta.CursosActivos;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -86,6 +88,85 @@ public final class ControlledSpectatorServerManager {
     public static void limpiarEstadoEnMemoria() {
         ESTADOS.clear();
         PROCESANDO_MUERTE.clear();
+    }
+
+    public static void onServerStarted(MinecraftServer srv) {
+        if (srv == null) {
+            return;
+        }
+        ESTADOS.clear();
+        Map<UUID, ControlledSpectatorSavedData.TempSpectatorRecord> cargados =
+                ControlledSpectatorSavedData.get(srv.overworld()).getMapaCopia();
+        long now = srv.getTickCount();
+        boolean oguhActivo = MomentoOguhServerManager.isSecuenciaActiva();
+        for (Map.Entry<UUID, ControlledSpectatorSavedData.TempSpectatorRecord> e : cargados.entrySet()) {
+            UUID uuid = e.getKey();
+            ControlledSpectatorSavedData.TempSpectatorRecord rec = e.getValue();
+            if (rec == null || (rec.mode() != MODE_TIMER && rec.mode() != MODE_WAIT_OGUH)) {
+                continue;
+            }
+            SpectatorEntry entry = new SpectatorEntry();
+            entry.mode = rec.mode();
+            Identifier dimId = Identifier.tryParse(rec.returnDim());
+            entry.anchorDim = dimId != null ? ResourceKey.create(Registries.DIMENSION, dimId) : Level.OVERWORLD;
+            entry.anchorX = rec.x();
+            entry.anchorY = rec.y();
+            entry.anchorZ = rec.z();
+            entry.returnYRot = rec.yRot();
+            entry.returnXRot = rec.xRot();
+            if (rec.mode() == MODE_WAIT_OGUH && !oguhActivo) {
+                entry.pendingRespawnOnJoin = true;
+            } else if (rec.mode() == MODE_TIMER) {
+                if (rec.ticksRestantes() <= 0) {
+                    entry.pendingRespawnOnJoin = true;
+                } else {
+                    entry.respawnAtTick = now + rec.ticksRestantes();
+                }
+            }
+            ESTADOS.put(uuid, entry);
+        }
+    }
+
+    public static void guardarPersistente(MinecraftServer srv) {
+        if (srv == null) {
+            return;
+        }
+        long now = srv.getTickCount();
+        Map<UUID, ControlledSpectatorSavedData.TempSpectatorRecord> out = new HashMap<>();
+        for (Map.Entry<UUID, SpectatorEntry> e : ESTADOS.entrySet()) {
+            SpectatorEntry entry = e.getValue();
+            if (entry == null || (entry.mode != MODE_TIMER && entry.mode != MODE_WAIT_OGUH)) {
+                continue;
+            }
+            int ticksRestantes = entry.mode == MODE_TIMER
+                    ? (int) Math.max(0L, entry.respawnAtTick - now)
+                    : 0;
+            String dim = entry.anchorDim != null ? entry.anchorDim.identifier().toString() : Level.OVERWORLD.identifier().toString();
+            out.put(e.getKey(), new ControlledSpectatorSavedData.TempSpectatorRecord(
+                    entry.mode,
+                    ticksRestantes,
+                    entry.mode == MODE_WAIT_OGUH,
+                    dim,
+                    entry.anchorX,
+                    entry.anchorY,
+                    entry.anchorZ,
+                    entry.returnYRot,
+                    entry.returnXRot
+            ));
+        }
+        ControlledSpectatorSavedData.get(srv.overworld()).reemplazarTodos(out);
+    }
+
+    public static void onServerStopping(MinecraftServer srv) {
+        guardarPersistente(srv);
+        limpiarEstadoEnMemoria();
+    }
+
+    public static void limpiarPersistente(MinecraftServer srv) {
+        if (srv == null) {
+            return;
+        }
+        ControlledSpectatorSavedData.get(srv.overworld()).limpiarTodos();
     }
 
     public static void manejarMuerteSinPantalla(ServerPlayer sp, DamageSource damageSource, Component deathMessageOverride, Runnable dropLootCallback) {
@@ -199,6 +280,9 @@ public final class ControlledSpectatorServerManager {
             }
 
             ESTADOS.put(uuid, entry);
+            if (entry.mode == MODE_TIMER || entry.mode == MODE_WAIT_OGUH) {
+                guardarPersistente(srv);
+            }
 
             if (entry.mode == MODE_TIMER) {
                 entry.targetUuid = null;
@@ -269,6 +353,7 @@ public final class ControlledSpectatorServerManager {
                     respawnearJugadorEnSpawn(sp, srv);
                 } else {
                     entry.pendingRespawnOnJoin = true;
+                    guardarPersistente(srv);
                 }
                 continue;
             }
@@ -278,6 +363,7 @@ public final class ControlledSpectatorServerManager {
                     respawnearJugadorEnSpawn(sp, srv);
                 } else {
                     entry.pendingRespawnOnJoin = true;
+                    guardarPersistente(srv);
                 }
                 continue;
             }
@@ -381,6 +467,7 @@ public final class ControlledSpectatorServerManager {
                 entry.pendingRespawnOnJoin = true;
             }
         }
+        guardarPersistente(srv);
     }
 
     public static void respawnearJugadorEnSpawn(ServerPlayer sp, MinecraftServer srv) {
@@ -388,6 +475,7 @@ public final class ControlledSpectatorServerManager {
             return;
         }
         ESTADOS.remove(sp.getUUID());
+        guardarPersistente(srv);
         ServerPlayNetworking.send(sp, SpectatorSyncPayload.inactivo());
 
         if (sp instanceof VidasJugadorAccessor acc && acc.ruleta$isVidasInicializadas() && acc.ruleta$getVidas() <= 0) {
@@ -422,6 +510,9 @@ public final class ControlledSpectatorServerManager {
             return;
         }
         ESTADOS.remove(sp.getUUID());
+        if (sp.level() instanceof ServerLevel sLvl) {
+            guardarPersistente(sLvl.getServer());
+        }
         if (!sp.hasDisconnected() && sp.connection != null) {
             ServerPlayNetworking.send(sp, SpectatorSyncPayload.inactivo());
         }

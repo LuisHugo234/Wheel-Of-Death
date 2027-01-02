@@ -3,6 +3,7 @@ package com.luishugomod01.oguh.caliz;
 import com.luishugomod01.Ruleta_Hardcore;
 import com.luishugomod01.network.CalizSangreOrbePayload;
 import com.luishugomod01.network.CalizSangreSyncPayload;
+import com.luishugomod01.oguh.MomentoOguhServerManager;
 import com.luishugomod01.oguh.OguhCompletadoFeedback;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -495,6 +496,16 @@ public final class CalizSangreManager {
         }
     }
 
+    public static boolean debeCastigarAlFinal(UUID uuid) {
+        if (uuid == null) {
+            return false;
+        }
+        if (!sellado) {
+            return true;
+        }
+        return APORTE_INDIVIDUAL.getOrDefault(uuid, 0.0f) < minimoPersonalCorazones - 0.001f;
+    }
+
     private static void resolverEnCero(MinecraftServer srv, long currentTick) {
         CalizSangreSavedData data = CalizSangreSavedData.get(srv.overworld());
         if (!sellado) {
@@ -506,6 +517,7 @@ public final class CalizSangreManager {
             for (ServerPlayer sp : vivos) {
                 data.incrementarCorazonPerdido(sp.getUUID());
                 aplicarModificadorVida(sp);
+                MomentoOguhServerManager.marcarCastigadoLegalmente(sp.getUUID());
                 sp.sendOverlayMessage(Component.literal("§4-1 CORAZON DE VIDA MAXIMA"));
             }
             reproducirSonidoQuiebre(srv);
@@ -536,6 +548,7 @@ public final class CalizSangreManager {
             ServerPlayer sp = deudores.get(i);
             data.incrementarCorazonPerdido(sp.getUUID());
             aplicarModificadorVida(sp);
+            MomentoOguhServerManager.marcarCastigadoLegalmente(sp.getUUID());
             sp.sendOverlayMessage(Component.literal("§4DEUDA IMPAGA: -1 CORAZON MAXIMO"));
             if (i > 0) {
                 names.append(", ");

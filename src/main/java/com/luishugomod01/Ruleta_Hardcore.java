@@ -1550,6 +1550,8 @@ public class Ruleta_Hardcore implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             RuletaPersistencia.cargar(server);
             MomentoLugoSavedData.cargar(server);
+            MomentoOguhServerManager.onServerStarted(server);
+            ControlledSpectatorServerManager.onServerStarted(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             restaurarTodoHieloTemporal();
@@ -1557,6 +1559,8 @@ public class Ruleta_Hardcore implements ModInitializer {
             proximoTickGiroAutomaticoPermitido = 0L;
             MomentoLugoServerManager.detenerYRestaurarSeguro(server);
             MomentoLugoSavedData.guardar(server);
+            MomentoOguhServerManager.onServerStopping(server);
+            ControlledSpectatorServerManager.onServerStopping(server);
             RuletaPersistencia.guardar(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> limpiarEstadoEnMemoria());
@@ -1927,6 +1931,8 @@ public class Ruleta_Hardcore implements ModInitializer {
                             sincronizarEstadoPeligrosJugador(sp);
                         }
                         MomentoOguhServerManager.detenerYLimpiar(srv, false);
+                        MomentoOguhServerManager.limpiarPendientesPersistentes(srv);
+                        ControlledSpectatorServerManager.limpiarPersistente(srv);
                         CalizSangreManager.limpiarCorazonesTodos(srv);
                         MomentoLugoServerManager.detenerYRestaurarSeguro(srv);
                         for (ServerLevel lvl : srv.getAllLevels()) {

@@ -15,6 +15,7 @@ import com.luishugomod01.network.SupernovaOguhSyncPayload;
 import com.luishugomod01.network.TornadosAbismoSyncPayload;
 import com.luishugomod01.oguh.bunker.BunkerOguhManager;
 import com.luishugomod01.oguh.caliz.CalizSangreManager;
+import com.luishugomod01.oguh.caliz.CalizSangreSavedData;
 import com.luishugomod01.oguh.diamante.FiebreDiamanteManager;
 import com.luishugomod01.oguh.forja.ForjaOguhManager;
 import com.luishugomod01.oguh.tornados.TornadosAbismoManager;
@@ -30,6 +31,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,6 +106,9 @@ public final class MomentoOguhServerManager {
     // Registro para evitar que un jugador pierda más de 1 vida en un mismo Momento Oguh tras reaparecer
     private static final Set<UUID> JUGADORES_YA_CASTIGADOS = new HashSet<>();
     private static final Set<UUID> JUGADORES_CON_CASTIGO_PENDIENTE = new HashSet<>();
+    private static final Set<UUID> PARTICIPANTES_INICIALES = new HashSet<>();
+    private static final Map<UUID, Integer> TICKS_DESCONECTADO_EVENTO = new HashMap<>();
+    private static boolean fugitivosEvaluados = false;
     private static final Map<UUID, Integer> TICKS_FUERA_AGUA_GRACIA = new HashMap<>();
     private static final Map<UUID, Vec3> ULTIMA_POS_SEGURA_OVERWORLD = new HashMap<>();
 
@@ -245,6 +250,9 @@ public final class MomentoOguhServerManager {
 
         JUGADORES_YA_CASTIGADOS.clear();
         JUGADORES_CON_CASTIGO_PENDIENTE.clear();
+        PARTICIPANTES_INICIALES.clear();
+        TICKS_DESCONECTADO_EVENTO.clear();
+        fugitivosEvaluados = false;
         TICKS_FUERA_AGUA_GRACIA.clear();
         ULTIMA_POS_SEGURA_OVERWORLD.clear();
         PAREJA_OBJETIVO.clear();
@@ -342,6 +350,9 @@ public final class MomentoOguhServerManager {
         ControlledSpectatorServerManager.alFinalizarMomentoOguh(srv);
         JUGADORES_YA_CASTIGADOS.clear();
         JUGADORES_CON_CASTIGO_PENDIENTE.clear();
+        PARTICIPANTES_INICIALES.clear();
+        TICKS_DESCONECTADO_EVENTO.clear();
+        fugitivosEvaluados = false;
         TICKS_FUERA_AGUA_GRACIA.clear();
         ULTIMA_POS_SEGURA_OVERWORLD.clear();
         PAREJA_OBJETIVO.clear();
@@ -403,6 +414,9 @@ public final class MomentoOguhServerManager {
         huboSupervivientesEnReto = false;
         JUGADORES_YA_CASTIGADOS.clear();
         JUGADORES_CON_CASTIGO_PENDIENTE.clear();
+        PARTICIPANTES_INICIALES.clear();
+        TICKS_DESCONECTADO_EVENTO.clear();
+        fugitivosEvaluados = false;
         TICKS_FUERA_AGUA_GRACIA.clear();
         ULTIMA_POS_SEGURA_OVERWORLD.clear();
         BLOQUES_TEMPORALES_SANTUARIO.clear();
@@ -432,11 +446,21 @@ public final class MomentoOguhServerManager {
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
-        if (!secuenciaActiva || player == null) {
+        if (player == null) {
             return;
         }
-        ServerPlayNetworking.send(player, new MomentoOguhPayload("mantener"));
         MinecraftServer srv = player.level().getServer();
+        if (srv != null && OguhPendientesSavedData.get(srv.overworld()).tiene(player.getUUID())) {
+            UUID pendingUuid = player.getUUID();
+            Ruleta_Hardcore.programarTarea(srv.getTickCount() + 20L, () -> ejecutarCastigoPendienteAlReconectar(srv, pendingUuid));
+        }
+        if (!secuenciaActiva) {
+            return;
+        }
+        if (retoAbierto && player.isAlive() && !player.isCreative() && !player.isSpectator()) {
+            PARTICIPANTES_INICIALES.add(player.getUUID());
+        }
+        ServerPlayNetworking.send(player, new MomentoOguhPayload("mantener"));
         if (retoAbierto && retoActual == TipoMomentoOguh.SUPERNOVA_OGUH && srv != null) {
             ServerPlayNetworking.send(player, construirPayloadSupernova(srv, player, srv.getTickCount()));
         }
@@ -470,6 +494,141 @@ public final class MomentoOguhServerManager {
         }
     }
 
+    public static void onServerStarted(MinecraftServer srv) {
+        if (srv == null || secuenciaActiva) {
+            return;
+        }
+        SantuarioOguhSavedData data = SantuarioOguhSavedData.get(srv.overworld());
+        if (data.isEmpty()) {
+            return;
+        }
+        for (SantuarioOguhSavedData.BloqueSnapshot snap : data.getBloques()) {
+            Identifier dimId = Identifier.tryParse(snap.dimensionId());
+            ServerLevel lvl = dimId != null
+                    ? srv.getLevel(ResourceKey.create(Registries.DIMENSION, dimId))
+                    : srv.overworld();
+            if (lvl == null) {
+                lvl = srv.overworld();
+            }
+            lvl.setBlockAndUpdate(snap.pos(), snap.state());
+        }
+        data.limpiar();
+    }
+
+    public static void onServerStopping(MinecraftServer srv) {
+        if (srv != null) {
+            OguhPendientesSavedData.get(srv.overworld()).forzarGuardado();
+            SantuarioOguhSavedData.get(srv.overworld()).forzarGuardado();
+        }
+        limpiarEstadoEnMemoria();
+    }
+
+    public static void limpiarPendientesPersistentes(MinecraftServer srv) {
+        if (srv == null) {
+            return;
+        }
+        OguhPendientesSavedData.get(srv.overworld()).limpiarTodos();
+    }
+
+    public static void marcarCastigadoLegalmente(UUID uuid) {
+        if (uuid != null) {
+            JUGADORES_YA_CASTIGADOS.add(uuid);
+        }
+    }
+
+    public static void registrarCastigoPendienteOguh(MinecraftServer srv, UUID uuid, String tipoCastigo, String tituloCorto, String causaMuerte) {
+        if (srv == null || uuid == null || JUGADORES_YA_CASTIGADOS.contains(uuid)) {
+            return;
+        }
+        JUGADORES_YA_CASTIGADOS.add(uuid);
+        OguhPendientesSavedData.get(srv.overworld()).registrar(uuid, tipoCastigo, tituloCorto, causaMuerte);
+    }
+
+    private static void ejecutarCastigoPendienteAlReconectar(MinecraftServer srv, UUID uuid) {
+        if (srv == null || uuid == null) {
+            return;
+        }
+        ServerPlayer sp = srv.getPlayerList().getPlayer(uuid);
+        if (sp == null || sp.hasDisconnected() || sp.connection == null || !sp.isAlive() || sp.isCreative() || sp.isSpectator()) {
+            return;
+        }
+        OguhPendientesSavedData.CastigoPendiente pending = OguhPendientesSavedData.get(srv.overworld()).consumir(uuid);
+        if (pending == null) {
+            return;
+        }
+        String titulo = !pending.tituloCorto().isBlank() ? pending.tituloCorto() : "Momento Oguh";
+        String causa = !pending.causaMuerte().isBlank()
+                ? pending.causaMuerte()
+                : sp.getScoreboardName() + " huyo de " + titulo + " desconectandose";
+        if (OguhPendientesSavedData.TIPO_CORAZON_CALIZ.equals(pending.tipoCastigo())) {
+            CalizSangreSavedData.get(srv.overworld()).incrementarCorazonPerdido(uuid);
+            CalizSangreManager.aplicarModificadorVida(sp);
+            sp.sendOverlayMessage(Component.literal("§4-1 CORAZON DE VIDA MAXIMA"));
+            sp.sendSystemMessage(Component.literal("§c[Momento Oguh] §7Castigo pendiente aplicado (" + titulo + "): pierdes 1 corazon de vida maxima."));
+            return;
+        }
+        sp.sendSystemMessage(Component.literal("§c[Momento Oguh] §7Castigo pendiente aplicado (" + titulo + "): huyendo del evento no evitas la sentencia."));
+        if (sp instanceof VidasJugadorAccessor accessor) {
+            accessor.ruleta$setMensajeMuerteOverride(Component.literal(causa));
+        }
+        if (sp.level() instanceof ServerLevel sLvl) {
+            sp.hurtServer(sLvl, sLvl.damageSources().fellOutOfWorld(), 1.0E6f);
+        }
+    }
+
+    private static void evaluarFugitivosOguh(MinecraftServer srv) {
+        if (fugitivosEvaluados || srv == null || retoActual == null) {
+            return;
+        }
+        fugitivosEvaluados = true;
+        String titulo = retoActual.getNombreVisible();
+        for (UUID uuid : new ArrayList<>(PARTICIPANTES_INICIALES)) {
+            if (JUGADORES_YA_CASTIGADOS.contains(uuid)) {
+                continue;
+            }
+            ServerPlayer sp = srv.getPlayerList().getPlayer(uuid);
+            boolean offline = (sp == null || sp.hasDisconnected());
+            int ticksOffline = TICKS_DESCONECTADO_EVENTO.getOrDefault(uuid, 0);
+            switch (retoActual) {
+                case FORJA_OGUH -> {
+                    if (offline && !ForjaOguhManager.esJugadorSalvado(uuid)) {
+                        registrarCastigoPendienteOguh(srv, uuid, OguhPendientesSavedData.TIPO_VIDA, titulo,
+                                "Castigo pendiente de " + titulo + " por desconexion");
+                    }
+                }
+                case FIEBRE_DIAMANTE -> {
+                    if (offline && !FiebreDiamanteManager.esJugadorSalvado(uuid)) {
+                        registrarCastigoPendienteOguh(srv, uuid, OguhPendientesSavedData.TIPO_VIDA, titulo,
+                                "Castigo pendiente de " + titulo + " por desconexion");
+                    }
+                }
+                case CALIZ_SANGRE -> {
+                    if (offline && CalizSangreManager.debeCastigarAlFinal(uuid)) {
+                        registrarCastigoPendienteOguh(srv, uuid, OguhPendientesSavedData.TIPO_CORAZON_CALIZ, titulo,
+                                "Deuda pendiente de " + titulo + " por desconexion");
+                    }
+                }
+                case MIASMA_ABISAL, ENTIERRO_EN_VIDA, AHOGO_RITUAL, SANTUARIO_EFIMERO,
+                     RULETA_ESPACIAL, SUPERNOVA_OGUH, TORNADOS_ABISMO -> {
+                    if (offline) {
+                        registrarCastigoPendienteOguh(srv, uuid, OguhPendientesSavedData.TIPO_VIDA, titulo,
+                                "Castigo pendiente de " + titulo + " por desconexion");
+                    }
+                }
+                case MIRADA_PROHIBIDA, EL_SUELO_TE_RECLAMA, CARNE_EXPUESTA,
+                     LLUVIA_CARMESI, RITUAL_DE_SILENCIO, PORTADOR_DE_LA_MARCA -> {
+                    if (offline) {
+                        registrarCastigoPendienteOguh(srv, uuid, OguhPendientesSavedData.TIPO_VIDA, titulo,
+                                "Castigo pendiente de " + titulo + " por desconexion");
+                    } else if (ticksOffline > 400 && sp != null && sp.isAlive() && !sp.isCreative() && !sp.isSpectator()) {
+                        aplicarCastigoFatalOguh(sp, "§cEVASION DE MOMENTO OGUH (-1 VIDA)",
+                                Component.literal(sp.getScoreboardName() + " intento evadir " + titulo + " desconectandose"));
+                    }
+                }
+            }
+        }
+    }
+
     public static void onPlayerDisconnect(ServerPlayer player, MinecraftServer srv) {
         if (player == null) {
             return;
@@ -489,6 +648,29 @@ public final class MomentoOguhServerManager {
                 ));
             }
             player.hurtServer(destierro.level(), destierro.level().damageSources().fellOutOfWorld(), 1.0E6f);
+        }
+
+        if (secuenciaActiva && retoAbierto && retoActual == TipoMomentoOguh.PORTADOR_DE_LA_MARCA
+                && !portadorFalloDisparado && id.equals(portadorMarcaUuid) && srv != null) {
+            registrarCastigoPendienteOguh(
+                    srv,
+                    id,
+                    OguhPendientesSavedData.TIPO_VIDA,
+                    "El Portador de la Marca",
+                    player.getScoreboardName() + " deserto siendo el Portador de la Marca"
+            );
+            srv.getPlayerList().broadcastSystemMessage(
+                    Component.literal("§c[Momento Oguh] §e" + player.getScoreboardName()
+                            + " §cdeserto siendo el Portador de la Marca y recibira su castigo al reconectar. La marca pasa a otro superviviente."),
+                    false
+            );
+            List<ServerPlayer> otrosVivos = new ArrayList<>();
+            for (ServerPlayer sp : obtenerJugadoresSupervivenciaVivos(srv)) {
+                if (!sp.getUUID().equals(id)) {
+                    otrosVivos.add(sp);
+                }
+            }
+            elegirPortadorDeLaMarca(otrosVivos);
         }
     }
 
@@ -580,6 +762,16 @@ public final class MomentoOguhServerManager {
             return;
         }
 
+        for (UUID uuid : PARTICIPANTES_INICIALES) {
+            if (JUGADORES_YA_CASTIGADOS.contains(uuid)) {
+                continue;
+            }
+            ServerPlayer sp = srv.getPlayerList().getPlayer(uuid);
+            if (sp == null || sp.hasDisconnected()) {
+                TICKS_DESCONECTADO_EVENTO.put(uuid, TICKS_DESCONECTADO_EVENTO.getOrDefault(uuid, 0) + 1);
+            }
+        }
+
         // Procesar castigos letales pendientes (p.ej. caída del Portador de la Marca)
         if (!JUGADORES_CON_CASTIGO_PENDIENTE.isEmpty() && currentTick % 8 == 0) {
             for (UUID uuid : new ArrayList<>(JUGADORES_CON_CASTIGO_PENDIENTE)) {
@@ -638,6 +830,7 @@ public final class MomentoOguhServerManager {
         }
 
         if (currentTick >= tickFinReto) {
+            evaluarFugitivosOguh(srv);
             enviarCierreNarrativoOguh(srv, retoActual);
             detenerYLimpiar(srv, true);
         }
@@ -647,6 +840,12 @@ public final class MomentoOguhServerManager {
         retoAbierto = true;
         List<ServerPlayer> vivos = obtenerJugadoresSupervivenciaVivos(srv);
         huboSupervivientesEnReto = !vivos.isEmpty();
+        PARTICIPANTES_INICIALES.clear();
+        TICKS_DESCONECTADO_EVENTO.clear();
+        fugitivosEvaluados = false;
+        for (ServerPlayer sp : vivos) {
+            PARTICIPANTES_INICIALES.add(sp.getUUID());
+        }
 
         switch (retoActual) {
             case MIASMA_ABISAL -> {
@@ -972,11 +1171,18 @@ public final class MomentoOguhServerManager {
                     }
                 }
             }
+            if (!BLOQUES_TEMPORALES_SANTUARIO.isEmpty()) {
+                SantuarioOguhSavedData.get(overworld).guardarBloques(
+                        overworld.dimension().identifier().toString(),
+                        BLOQUES_TEMPORALES_SANTUARIO
+                );
+            }
         }
     }
 
     private static void restaurarBloquesSantuario(MinecraftServer srv) {
         if (BLOQUES_TEMPORALES_SANTUARIO.isEmpty()) {
+            SantuarioOguhSavedData.get(srv.overworld()).limpiar();
             return;
         }
         ServerLevel overworld = srv.overworld();
@@ -984,6 +1190,7 @@ public final class MomentoOguhServerManager {
             overworld.setBlockAndUpdate(e.getKey(), e.getValue());
         }
         BLOQUES_TEMPORALES_SANTUARIO.clear();
+        SantuarioOguhSavedData.get(overworld).limpiar();
     }
 
     private static void tickSantuarioEfimero(MinecraftServer srv, long currentTick) {
